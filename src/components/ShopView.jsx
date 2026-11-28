@@ -1,5 +1,5 @@
 import PriceTag, { DiscountBadge } from './PriceTag';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Img from './Img';
 import { Heart } from 'lucide-react';
 import WhatsAppButton from './WhatsAppButton';
@@ -16,8 +16,30 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
   const allPage = selectedCategory === 'All';
   const railCol = selectedCategory === 'Men' || selectedCategory === 'Women' || allPage;
   const railCollection = allPage ? 'Men' : selectedCategory;
-  const railOn = railCol && !String(searchQuery || '').trim();
+  // the rail hangs only on the collection's own page (All chip); a sub-category (Shirt, Jacket, …) shows the card grid only
+  const railOn = railCol && !String(searchQuery || '').trim() && !selectedSubCategory;
   const [railIds, setRailIds] = useState([]);
+  // side menu pages (Winter, Wallets, Watches): 3 cards a row next to the menu, 4 a row once the menu ends.
+  // One 4-column grid; the menu takes column 1 for as many rows as it is tall (measured), the cards fill the rest.
+  const sideRef = useRef(null);
+  const gridRef = useRef(null);
+  const [sideRows, setSideRows] = useState(2);
+  useEffect(() => {
+    const side = sideRef.current, grid = gridRef.current;
+    if (!side || !grid || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const card = grid.querySelector(':scope > [data-card]');
+      if (!card || !side.offsetHeight) return;
+      const gap = parseFloat(getComputedStyle(grid).rowGap) || 24;
+      setSideRows(Math.max(1, Math.ceil((side.offsetHeight + gap) / (card.offsetHeight + gap))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(side);
+    const card = grid.querySelector(':scope > [data-card]');
+    if (card) ro.observe(card);
+    return () => ro.disconnect();
+  });
   // the pieces on the rail are listed too, at the end (the others first)
   const gridProducts = railOn && railIds.length
     ? [...filteredProducts.filter((p) => !railIds.includes(String(p.id))), ...filteredProducts.filter((p) => railIds.includes(String(p.id)))]
@@ -25,7 +47,7 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
   const openProduct = (p) => { setSelectedProduct(p); setCurrentView('product-detail'); };
   const seeAll = () => { try { document.getElementById('dorzi-shop-grid').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* no grid */ } };
   const card = (product) => (
-                  <div key={product.id} className={`group rounded-lg overflow-hidden border flex flex-col ${isDarkMode ? 'bg-[#181818] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`}>
+                  <div key={product.id} data-card="" className={`group rounded-lg overflow-hidden border flex flex-col ${isDarkMode ? 'bg-[#181818] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`}>
                     <div className="relative h-64 overflow-hidden bg-gray-900 cursor-pointer" onClick={() => { setSelectedProduct(product); setCurrentView('product-detail'); }}>
                       <Img src={product.image} w={400} loading="lazy" alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
                       <button
@@ -173,8 +195,8 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
               </div>
             </>
           ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-            <div className="space-y-6 hidden lg:block">
+          <div ref={gridRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div ref={sideRef} className="space-y-6 hidden lg:block lg:col-start-1 lg:row-start-1 self-start" style={{ gridRowEnd: `span ${sideRows}` }}>
               <div className={`p-6 rounded-lg border ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`}>
                 <h3 className="text-sm font-serif font-bold mb-4 uppercase tracking-wider">Categories</h3>
                 <div className="flex flex-col space-y-1 text-xs">
@@ -226,11 +248,7 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
               </div>
             </div>
 
-            <div className="lg:col-span-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProducts.map(card)}
-              </div>
-            </div>
+            {filteredProducts.map(card)}
           </div>
           )}
         </div>
