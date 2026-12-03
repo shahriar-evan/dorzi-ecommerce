@@ -14,8 +14,9 @@ import OrdersPanel from './OrdersPanel';
 import TeamStats from './TeamStats';
 import MyShop from './MyShop';
 import { watchAllShops, isPendingShop } from '../shops';
-import { MAX_COMMISSION } from '../adminAuth';
+import { MAX_COMMISSION, listAdmins } from '../adminAuth';
 import MyProducts from './MyProducts';
+import HeadFilter, { categoryGroups, matchCategory, categoryLabel } from './HeadFilter';
 import StoreSettings from './StoreSettings';
 import PlanSettings from './PlanSettings';
 import SellerDashBannerSettings from './SellerDashBannerSettings';
@@ -72,10 +73,17 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
   const autoShowcase = (url) => setNewProductForm((f) => ({ ...f, showcaseEdit: addAutoShowcase(f.showcaseEdit, url) }));
   const [productSearch, setProductSearch] = React.useState('');
   const psq = productSearch.trim().toLowerCase();
-  const [catFilter, setCatFilter] = React.useState('All');
   const [openId, setOpenId] = React.useState(null);
   const catLabel = (p) => (p.gender === p.category ? p.category : `${p.gender} / ${p.category}`);
-  const catList = [...products.reduce((m, p) => m.set(catLabel(p), (m.get(catLabel(p)) || 0) + 1), new Map())].sort((a, b) => a[0].localeCompare(b[0]));
+  // Products table header filters: "Added by" (team names come in by themselves) and "Category" (collection → category)
+  const [addedFilter, setAddedFilter] = React.useState('');
+  const [catKey, setCatKey] = React.useState('');
+  const [teamNames, setTeamNames] = React.useState([]);
+  React.useEffect(() => {
+    if (adminRole !== 'owner' && adminRole !== 'manager') return;
+    listAdmins().then((list) => setTeamNames(list.map((a) => [String(a.email).toLowerCase(), a.name || a.email]))).catch(() => {});
+  }, [adminRole]);
+  const addedKey = (p) => String(p.addedBy || p.addedByName || '').toLowerCase();
   // Owner / Manager can also paste a supplier link (ShopBase, SelfShop...) to find the product it belongs to
   const linkIds = (adminRole === 'owner' || adminRole === 'manager') ? productIdsForLink(productSearch, productCosts) : null;
   // supplier stock sync: filter chips, the Owner / Manager "Check supplier stock" button, Hide and Approve per product
@@ -137,7 +145,14 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
     : psq ? products.filter((p) => [p.name, p.category, p.gender, p.brand, p.id, p.supplierName].some((v) => String(v || '').toLowerCase().includes(psq))) : products;
   // products that wait for an Approve (pending, hidden, colours back in stock) come first; the rest keep their order
   const needsApprove = (p) => (p.status || 'approved') !== 'approved' || backColours(p).length > 0;
-  const shownProducts = (catFilter === 'All' ? searched : searched.filter((p) => catLabel(p) === catFilter))
+  const byAdded = addedFilter ? searched.filter((p) => addedKey(p) === addedFilter) : searched;
+  const addedNames = new Map(teamNames);
+  products.forEach((p) => { const k = addedKey(p); if (k && !addedNames.has(k)) addedNames.set(k, p.addedByName || p.addedBy); });
+  const addedCount = (k) => searched.filter((p) => addedKey(p) === k).length;
+  const addedGroups = [{ items: [{ key: '', label: 'All', n: searched.length },
+    ...[...addedNames].map(([k, name]) => ({ key: k, label: name, n: addedCount(k) })).sort((x, y) => y.n - x.n || x.label.localeCompare(y.label))] }];
+  const shownProducts = byAdded
+    .filter((p) => matchCategory(p, catKey))
     .map((p, i) => [p, i]).sort((a, b) => (needsApprove(b[0]) - needsApprove(a[0])) || (a[1] - b[1])).map(([p]) => p);
   const [approving, setApproving] = React.useState({});
   const approveNow = async (p) => {
@@ -459,7 +474,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                 ] },
                 ...(isOwner ? [{ title: 'Settings', items: [{ key: 'settings', label: 'Banner, Discount & Promo', icon: Settings }, { key: 'theme', label: 'Store Theme', icon: Palette }] }] : []),
               ]}>
-              {adminTab === 'dashboard' && <AdminDashboard orders={orders} products={products} adminRole={adminRole} adminName={adminName} formatPrice={formatPrice} isDarkMode={isDarkMode} goTab={goTab} canSeeProfit={canSeeSupplier} openStock={(k) => goTab('products', () => { setStockFilter(k); setCatFilter('All'); setProductSearch(''); })} />}
+              {adminTab === 'dashboard' && <AdminDashboard orders={orders} products={products} adminRole={adminRole} adminName={adminName} formatPrice={formatPrice} isDarkMode={isDarkMode} goTab={goTab} canSeeProfit={canSeeSupplier} openStock={(k) => goTab('products', () => { setStockFilter(k); setCatKey(''); setAddedFilter(''); setProductSearch(''); })} />}
               {adminTab === 'looks' && canManageTeam && <ShopTheLookAdmin products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {adminTab === 'theme' && isOwner && <SiteThemePage isDarkMode={isDarkMode} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {(adminTab === 'crm' || adminTab === 'analytics') && <AdminCRM orders={orders} formatPrice={formatPrice} isDarkMode={isDarkMode} adminRole={adminRole} adminName={adminName} loggedInUserEmail={loggedInUserEmail} startTab={crmStart} orderTools={{ products, productCosts, canUnblock: adminRole === 'owner' || adminRole === 'manager', isOwner: adminRole === 'owner', canDeliver: adminRole === 'owner' || adminRole === 'manager', showSupplier: canSeeSupplier }} />}
@@ -486,21 +501,11 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                   {products.filter((p) => p.deleteRequested).length} delete request(s) waiting for your decision. Use Delete or Keep on the highlighted rows below.
                 </div>
               )}
-              {adminTab === 'products' && catList.length > 1 && (
-                <div className="mb-3 flex flex-wrap gap-2">
-                  {[['All', products.length], ...catList].map(([name, n]) => (
-                    <button key={name} type="button" onClick={() => setCatFilter(name)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${catFilter === name ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300 hover:border-[#D4AF37]' : 'border-gray-300 text-gray-700 hover:border-[#D4AF37]'}`}>
-                      {name} <span className="opacity-70">({n})</span>
-                    </button>
-                  ))}
-                </div>
-              )}
               {adminTab === 'products' && (
                 <div className="mb-3 flex items-center gap-3">
                   <input type="text" value={productSearch} onChange={(e) => setProductSearch(e.target.value)} placeholder="Search products by name, category, brand..." className={`flex-1 border px-4 py-2.5 text-sm rounded focus:outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#181818] border-gray-700 text-white' : 'bg-white border-gray-300 text-black'}`} />
                   {psq && <button type="button" onClick={() => setProductSearch('')} className="text-xs font-bold text-[#D4AF37] whitespace-nowrap">Clear ({shownProducts.length} found)</button>}
-                  {!psq && catFilter !== 'All' && <span className="text-xs text-gray-500 whitespace-nowrap">{shownProducts.length} product(s)</span>}
+                  {!psq && (catKey || addedFilter) && <span className="text-xs text-gray-500 whitespace-nowrap">{shownProducts.length} product(s)</span>}
                 </div>
               )}
               {adminTab === 'products' && (outCount > 0 || backCount > 0 || lowCount > 0 || noneCount > 0 || canSeeSupplier) && (
@@ -528,8 +533,8 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                   <table className="w-full text-left text-xs">
                     <thead className={`uppercase tracking-wider border-b ${isDarkMode ? 'bg-[#1f1f1f] text-gray-400 border-gray-800' : 'bg-gray-100 text-gray-700 border-gray-200'}`}>
                       <tr>
-                        <th className="p-4">Product</th>
-                        <th className="p-4">Category</th>
+                        <th className="p-4"><HeadFilter label="Added by" current={addedFilter ? addedNames.get(addedFilter) : ''} groups={addedGroups} value={addedFilter} onPick={setAddedFilter} isDarkMode={isDarkMode} /></th>
+                        <th className="p-4"><HeadFilter label="Category" current={categoryLabel(catKey)} groups={categoryGroups(byAdded)} value={catKey} onPick={setCatKey} isDarkMode={isDarkMode} /></th>
                         <th className="p-4">Price</th>
                         <th className="p-4">Stock</th>
                         <th className="p-4 text-center">Actions</th>
