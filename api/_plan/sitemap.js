@@ -29,6 +29,8 @@ export default async function handler(req, res) {
     const plans = await readPlans(token);
     const [products, shops] = await Promise.all([list(token, 'products'), list(token, 'shops')]);
     const urls = [{ loc: `${BASE}/`, pri: '1.0' }];
+    // collection pages (same ?c= links the social posts and Messenger replies use)
+    for (const c of ['men', 'women', 'winter', 'shoes']) urls.push({ loc: `${BASE}/?c=${c}`, pri: '0.9' });
     for (const p of products) {
       if ((p.status || 'approved') !== 'approved') continue;
       urls.push({ loc: `${BASE}/?product=${encodeURIComponent(p.id)}`, last: day(Date.parse(p.updateTime)), pri: '0.8' });
