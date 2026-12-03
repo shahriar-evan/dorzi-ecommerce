@@ -41,7 +41,7 @@ export default async function handler(req, res) {
       product_category: 'Fashion',
       product_profile: 'general',
       cus_name: String(c.name || 'Customer').slice(0, 50),
-      cus_email: String(order.email || 'noreply@kyvro.store'),
+      cus_email: String(order.email || 'noreply@dorzi.store'),
       cus_add1: String(c.address || 'Bangladesh').slice(0, 50),
       cus_city: 'Dhaka',
       cus_postcode: '1000',

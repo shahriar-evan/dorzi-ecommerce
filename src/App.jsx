@@ -100,8 +100,8 @@ export default function App() {
   const shopProducts = products.filter(isApproved);
   const pendingCount = products.filter(p => p.status === 'pending').length; // waiting for approval only (hidden = stock out at the supplier, not counted)
 
-  // ---- Admin shop link: kyvro.store/?shop=name shows only that shop's products, at that shop's prices ----
-  // kyvro.store/<key> (or the old kyvro.store/?shop=<key>): the shop's link name, an old alias or its id; shopSlug below
+  // ---- Admin shop link: dorzi.store/?shop=name shows only that shop's products, at that shop's prices ----
+  // dorzi.store/<key> (or the old dorzi.store/?shop=<key>): the shop's link name, an old alias or its id; shopSlug below
   // is the shop id it points to. A path that is one of the site's own routes (RESERVED_LINKS) is never a shop.
   const [pathShop] = useState(() => {
     try {
@@ -145,7 +145,7 @@ export default function App() {
   const shopPreview = !!shopRaw && !shopVisibleToAll(shopRaw) && shopPreviewOk;
   const shopCtx = shopSlug && shopDoc ? shopDoc : null; // the active shop (null = the main store)
   const shopLoading = !!shopKey && (!shopSlug || shopDoc === undefined);
-  // the old ?shop=<key> form, an old link name (alias) or the shop id: move the address bar to kyvro.store/<current link>
+  // the old ?shop=<key> form, an old link name (alias) or the shop id: move the address bar to dorzi.store/<current link>
   useEffect(() => {
     if (!shopCtx) return;
     try {
@@ -157,7 +157,7 @@ export default function App() {
       }
     } catch (e) { /* ignore */ }
   }, [shopCtx && shopLinkKey(shopCtx)]); // eslint-disable-line react-hooks/exhaustive-deps
-  // kyvro.store/<something> that is no shop (or a shop that is off): a "not found" page, and the main store afterwards
+  // dorzi.store/<something> that is no shop (or a shop that is off): a "not found" page, and the main store afterwards
   const pathNotFound = !!pathShop && !!shopSlug && shopDoc === null;
   useEffect(() => { if (pathNotFound) { try { sessionStorage.removeItem('dorzi_shop'); } catch (e) { /* ignore */ } } }, [pathNotFound]);
   // shop plans: a shop whose paid plan ran out shows only its best sellers (the rest are hidden, not deleted)
@@ -248,7 +248,7 @@ export default function App() {
     } catch (e) { /* ignore */ }
     return null;
   });
-  // kyvro.store/Admin (any case) opens the team login / admin panel; the site itself has no Admin link
+  // dorzi.store/Admin (any case) opens the team login / admin panel; the site itself has no Admin link
   const isAdminPath = /^\/admin\/?$/i.test(window.location.pathname);
   const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : 'home');
   // Payment done (or being checked): now the cart can be emptied. Cancelled / failed payments keep the cart.
@@ -308,7 +308,7 @@ export default function App() {
     deepLinkDone.current = true;
     setSelectedProduct(found); setCurrentView('product-detail');
     try { window.history.replaceState(window.history.state, '', window.location.pathname); } catch (e) { /* ignore */ }
-    // on a shop link (kyvro.store/<shop>?product=ID, e.g. from a WhatsApp order) the list is empty until the shop loads
+    // on a shop link (dorzi.store/<shop>?product=ID, e.g. from a WhatsApp order) the list is empty until the shop loads
   }, [products, shopLoading, storefrontProducts.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Collection link (?c=saree, ?c=women, ?c=men/t-shirt ... for social posts): open that collection / section page.
@@ -1633,7 +1633,7 @@ export default function App() {
         <div className="w-full max-w-xl mx-auto px-4 py-24 text-center">
           <p className="text-6xl font-extrabold text-[#D4AF37]">404</p>
           <h1 className="mt-3 text-xl font-bold">This page was not found</h1>
-          <p className="mt-2 text-sm text-gray-500">There is no shop at kyvro.store/{pathShop}, or the shop is switched off right now.</p>
+          <p className="mt-2 text-sm text-gray-500">There is no shop at dorzi.store/{pathShop}, or the shop is switched off right now.</p>
           <a href="/" className="mt-6 inline-flex px-6 py-3 rounded-full bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black text-xs font-bold uppercase tracking-widest">Go to Dorzi</a>
         </div>
       )}

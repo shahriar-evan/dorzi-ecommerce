@@ -64,7 +64,7 @@ function SiteThemePage({ isDarkMode, staff }) {
   const [cur, setCur] = React.useState(null);
   React.useEffect(() => watchSiteTheme(setCur), []);
   if (!cur) return <p className="text-sm text-gray-500">Loading...</p>;
-  return <ThemePicker title="Store Theme" note="The design of the main kyvro.store website. Shop links keep their own theme (their owners choose it)."
+  return <ThemePicker title="Store Theme" note="The design of the main dorzi.store website. Shop links keep their own theme (their owners choose it)."
     current={cur} allowAll previewPath="/" onSave={(t, m) => saveSiteTheme(t, m, staff)} isDarkMode={isDarkMode} />;
 }
 
@@ -440,7 +440,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                 </span>
                 <div className="min-w-0">
                   <h1 className="text-2xl font-serif font-bold">Dorzi Management Dashboard</h1>
-                  <p className="text-xs text-gray-500">Logged in as: <strong className="text-[#D4AF37]">{adminName || loggedInUserEmail}</strong>{adminName && <span> ({loggedInUserEmail})</span>} &middot; {roleLabel} | Domain: www.kyvro.store</p>
+                  <p className="text-xs text-gray-500">Logged in as: <strong className="text-[#D4AF37]">{adminName || loggedInUserEmail}</strong>{adminName && <span> ({loggedInUserEmail})</span>} &middot; {roleLabel} | Domain: www.dorzi.store</p>
                 </div>
                 </div>
                 <button 

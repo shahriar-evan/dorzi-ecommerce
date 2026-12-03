@@ -213,7 +213,7 @@ export async function lookColor(req, res, { body, readSource }) {
   const total = Number(((await readDoc(token, all)) || {}).count || 0);
   if (total >= allDay()) return res.status(429).json({ error: 'Colour try-on is busy today. Please try again tomorrow.', code: 'daily-limit' });
 
-  const fix = (u) => (/^\//.test(u || '') ? `https://www.kyvro.store${u}` : u);
+  const fix = (u) => (/^\//.test(u || '') ? `https://www.dorzi.store${u}` : u);
   const model = await readSource(look.image);
   const item = await readSource(fix((product.colorImages || {})[color] || product.image));
   if (!model || !item) return res.status(400).json({ error: 'The pictures could not be opened.' });

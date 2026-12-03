@@ -87,7 +87,7 @@ export default function MobileMenu({ shopBrand = null, navHas = () => true, isDa
             </nav>
           </div>
           <div className={`px-6 py-5 text-xs text-gray-500 border-t ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-            <p className="font-semibold text-[#D4AF37]">www.kyvro.store</p>
+            <p className="font-semibold text-[#D4AF37]">www.dorzi.store</p>
             <p className="mt-0.5">Support: 24/7 Available</p>
           </div>
         </div>

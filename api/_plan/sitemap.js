@@ -1,13 +1,13 @@
 // GET /sitemap.xml (vercel.json rewrite -> /api/plan?action=sitemap): every page Google should know about.
-// Home, every approved product (?product=ID) and every live shop link (kyvro.store/<handle>). Public data only.
+// Home, every approved product (?product=ID) and every live shop link (dorzi.store/<handle>). Public data only.
 import { SITE, FS, accessToken, val } from '../_sslc.js';
 import { readPlans } from '../_plans.js';
 import { basicDue, shopIsPaid, toMillis } from '../../src/data/priceCheck.js';
 
 const fieldsOf = (d) => Object.fromEntries(Object.entries((d && d.fields) || {}).map(([k, v]) => [k, val(v)]));
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
-// the site answers on www (kyvro.store redirects there), so the sitemap lists the www addresses
-const BASE = SITE.replace('://kyvro.store', '://www.kyvro.store');
+// the site answers on www (dorzi.store redirects there), so the sitemap lists the www addresses
+const BASE = SITE.replace('://dorzi.store', '://www.dorzi.store');
 const day = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : '');
 
 async function list(token, col) {

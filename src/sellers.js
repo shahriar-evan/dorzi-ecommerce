@@ -70,7 +70,7 @@ const cleanSubs = (list) => (Array.isArray(list) ? list : []).map((c) => String(
 // Apply to sell: one batch writes the shop and the application (sellers/{uid}). The FIRST shop is live at once (approved,
 // on); the Owner gets a notification and can switch it off (kill switch) or remove it. More shops (Pro / Premium) wait
 // for the Owner's approval. The rules allow it once per account, and again only after a rejection or removal.
-// handle = the shop link name (kyvro.store/<handle>). The shop shows its pretty link name until it creates a
+// handle = the shop link name (dorzi.store/<handle>). The shop shows its pretty link name until it creates a
 // Website Name (Premium). The shop id (slug) is the handle plus 4 random letters and never changes.
 // basicFree: true when Basic costs ৳0 right now (basicCharging is false). The rules check it against settings/plans;
 // a seller who opens the store while Basic is free keeps it free for good.

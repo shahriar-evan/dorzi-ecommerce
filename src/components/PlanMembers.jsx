@@ -168,7 +168,7 @@ export default function PlanMembers({ isOwner, isDarkMode, title = 'Plan Members
               return (
                 <div key={r.slug} className="py-3 flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold">{r.name || r.slug} <span className="font-normal text-gray-500">· {r.member || '-'}{r.kind === 'seller' ? ' (seller)' : ''} · kyvro.store/{r.handle || r.slug}</span></p>
+                    <p className="font-bold">{r.name || r.slug} <span className="font-normal text-gray-500">· {r.member || '-'}{r.kind === 'seller' ? ' (seller)' : ''} · dorzi.store/{r.handle || r.slug}</span></p>
                     <p className="text-gray-500">Removed {new Date(r.removed.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · <strong className={left <= 5 ? 'text-red-500' : ''}>{left} day{left === 1 ? '' : 's'} left</strong></p>
                     {r.removed.note && <p className="mt-1 px-2 py-1 rounded bg-gray-500/10">Reason: {r.removed.note}</p>}
                   </div>

@@ -155,10 +155,10 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     setFormMsg('');
     const f = form;
     if (rules && !rules.open) return setFormMsg('Dorzi is not taking new sellers right now. Please try again later.');
-    // shop link name: kyvro.store/<handle> (3 to 30 letters a-z, 0-9, "-"; free; can be changed later)
+    // shop link name: dorzi.store/<handle> (3 to 30 letters a-z, 0-9, "-"; free; can be changed later)
     const handle = cleanHandle(f.handle);
     if (!HANDLE_RE.test(handle)) return setFormMsg('Write a shop link name: 3 to 30 letters (a-z, 0-9 and -), e.g. zayra-fashion.');
-    if (isReservedLink(handle)) return setFormMsg(`kyvro.store/${handle} is used by the website itself. Please choose another shop link.`);
+    if (isReservedLink(handle)) return setFormMsg(`dorzi.store/${handle} is used by the website itself. Please choose another shop link.`);
     const bad = sellerNameBlocked(handle, '', rules);
     if (bad) return setFormMsg(`The shop link cannot contain "${bad}". Please choose another one.`);
     if (f.name.trim().length < 2) return setFormMsg('Write your full name.');
@@ -170,7 +170,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     if (cats.length > catLimit) return setFormMsg(`The Basic plan sells from up to ${catLimit} categories. Untick some, or choose Pro / Premium for all categories.`);
     if (!f.agreed) return setFormMsg('Please tick the box to confirm you are an independent seller.');
     setApplying(true);
-    try { if (await handleTaken(handle)) { setApplying(false); return setFormMsg(`kyvro.store/${handle} is already taken. Try another link name.`); } }
+    try { if (await handleTaken(handle)) { setApplying(false); return setFormMsg(`dorzi.store/${handle} is already taken. Try another link name.`); } }
     catch (e) { /* checked again by the rules */ }
     try { await applyAsSeller({ uid, email, handle, basicFree: !basicCharging(plans), details: { ...f, categories: cats, subCategories: subs.filter((x) => cats.includes(x.split(' › ')[0])), productNote: plan === 'pro' || plan === 'premium' ? `Chose the ${TIER_LABEL[plan]} plan` : '' } }); }
     catch (e) { setFormMsg(e.code === 'permission-denied' ? 'Could not send the application. The link name may be taken or not allowed, you may already have a shop, or new sellers are paused.' : e.message); }
@@ -285,7 +285,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
           {/* shop link name (any plan) + the shop name shown on the website (Premium) */}
           <label className="block text-xs font-semibold text-gray-500">Shop link *
             <div className={`mt-1 flex items-stretch rounded border overflow-hidden ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>
-              <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>kyvro.store/</span>
+              <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>dorzi.store/</span>
               <input className={`${inputCls} !border-0 !rounded-none flex-1 min-w-0`} value={form.handle} maxLength={30} placeholder="zayra-fashion" onChange={(e) => set('handle', cleanHandle(e.target.value))} />
             </div>
             <span className="block mt-1 font-normal text-[11px]">Your shop's web address. Free on every plan. You can change it later in My Shop (once in 30 days; old links keep working).</span>
@@ -422,14 +422,14 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
       setNsMsg(null);
       const h = cleanHandle(nsHandle);
       if (!HANDLE_RE.test(h)) return setNsMsg({ type: 'err', text: 'Shop link: 3 to 30 letters (a-z, 0-9 and -), e.g. rahim-shoes.' });
-      if (isReservedLink(h)) return setNsMsg({ type: 'err', text: `kyvro.store/${h} is used by the website itself. Try another one.` });
+      if (isReservedLink(h)) return setNsMsg({ type: 'err', text: `dorzi.store/${h} is used by the website itself. Try another one.` });
       const bad = sellerNameBlocked(h, '', rules);
       if (bad) return setNsMsg({ type: 'err', text: `The shop link cannot contain "${bad}".` });
       if (!nsCats.length) return setNsMsg({ type: 'err', text: 'Tick at least one category for this shop.' });
       setNsBusy(true);
       try {
-        if (await handleTaken(h)) setNsMsg({ type: 'err', text: `kyvro.store/${h} is already taken. Try another one.` });
-        else { await requestSellerShop({ uid, seller, handle: h, categories: nsCats }); setNsMsg({ type: 'ok', text: `Done! kyvro.store/${h} is live. Switch to it to choose its products.` }); setNsHandle(''); setNsCats([]); setNsOpen(false); }
+        if (await handleTaken(h)) setNsMsg({ type: 'err', text: `dorzi.store/${h} is already taken. Try another one.` });
+        else { await requestSellerShop({ uid, seller, handle: h, categories: nsCats }); setNsMsg({ type: 'ok', text: `Done! dorzi.store/${h} is live. Switch to it to choose its products.` }); setNsHandle(''); setNsCats([]); setNsOpen(false); }
       } catch (e) { setNsMsg({ type: 'err', text: e.code === 'permission-denied' ? 'Could not send: your plan allows no more shops, or the link is taken.' : e.message }); }
       setNsBusy(false);
     };
@@ -445,7 +445,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
         <div className="divide-y divide-gray-500/15 text-xs">
           {list.map((x) => (
             <div key={x.slug} className="py-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold">{x.missing ? x.slug : (x.handle ? prettyHandle(x.handle) : x.name)} <a href={`/${x.handle || x.slug}`} target="_blank" rel="noopener noreferrer" className="font-normal text-gray-500 hover:underline">· kyvro.store/{x.handle || x.slug}</a></span>
+              <span className="font-semibold">{x.missing ? x.slug : (x.handle ? prettyHandle(x.handle) : x.name)} <a href={`/${x.handle || x.slug}`} target="_blank" rel="noopener noreferrer" className="font-normal text-gray-500 hover:underline">· dorzi.store/{x.handle || x.slug}</a></span>
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${x.removed && x.removed.at ? 'bg-red-500/15 text-red-600' : x.status === 'pending' ? 'bg-amber-500/15 text-amber-600' : x.active === false ? 'bg-gray-500/15 text-gray-500' : 'bg-green-600/15 text-green-600'}`}>{x.removed && x.removed.at ? 'Removed' : x.status === 'pending' ? 'Waiting for Dorzi' : x.active === false ? 'Off' : 'Live'}</span>
             </div>
           ))}
@@ -456,7 +456,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
           <div className={`rounded-xl border p-4 space-y-3 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
             <label className="block text-xs font-semibold text-gray-500">Shop link *
               <div className={`mt-1 flex items-stretch rounded border overflow-hidden ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>
-                <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>kyvro.store/</span>
+                <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>dorzi.store/</span>
                 <input className={`${inputCls} !border-0 !rounded-none flex-1 min-w-0`} value={nsHandle} maxLength={30} placeholder="rahim-shoes" onChange={(e) => setNsHandle(cleanHandle(e.target.value))} />
               </div>
             </label>

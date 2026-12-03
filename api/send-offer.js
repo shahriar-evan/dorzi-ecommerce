@@ -2,17 +2,17 @@
 //
 // Environment variables (Vercel -> Project -> Settings -> Environment Variables):
 //   RESEND_API_KEY            API key from resend.com
-//   MAIL_FROM                 e.g.  Dorzi <offers@kyvro.store>   (the domain must be verified in Resend)
+//   MAIL_FROM                 e.g.  Dorzi <offers@dorzi.store>   (the domain must be verified in Resend)
 //   FIREBASE_SERVICE_ACCOUNT  the whole JSON of a Firebase service account key (for the notifications)
 //   FIREBASE_PROJECT_ID       optional, default kyvro-admin-auth
-//   SITE_URL                  optional, default https://kyvro.store
+//   SITE_URL                  optional, default https://www.dorzi.store (dorzi.store redirects there; a payment callback must not be redirected)
 
 import crypto from 'node:crypto';
 
 export const config = { maxDuration: 30 };
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID || 'kyvro-admin-auth';
-const SITE = (process.env.SITE_URL || 'https://kyvro.store').replace(/\/$/, '');
+const SITE = (process.env.SITE_URL || 'https://www.dorzi.store').replace(/\/$/, '');
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -148,7 +148,7 @@ function buildMail(subject, message, sub, link, hasProduct) {
     <p style="text-align:center;margin:26px 0"><a href="${link}" style="background:#D4AF37;color:#000;text-decoration:none;font-weight:bold;padding:14px 30px;border-radius:4px;letter-spacing:2px;font-size:13px">${hasProduct ? 'VIEW THIS PRODUCT' : 'SHOP NOW'}</a></p>
   </div>
   <div style="padding:16px 24px;background:#fafafa;color:#888;font-size:11px;text-align:center;line-height:1.6">
-    You get this email because you signed in to kyvro.store.<br>
+    You get this email because you signed in to dorzi.store.<br>
     Questions? contactdorzifashion@gmail.com &nbsp;|&nbsp; <a href="${unsub}" style="color:#888">Unsubscribe</a>
   </div>
 </div></body></html>`;

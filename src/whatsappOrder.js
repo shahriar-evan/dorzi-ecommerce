@@ -26,7 +26,7 @@ export const waOrderLink = (lines) => waLinkFor(waOrderText(lines));
 let waShop = null;
 export const setWaShop = (s) => { waShop = s && s.url ? { name: String(s.name || ''), url: String(s.url) } : null; };
 const shopLines = () => (waShop ? [`* Shop: ${waShop.name} (${waShop.url})`] : []);
-const productUrl = (id) => (id ? `${waShop ? waShop.url : (typeof window !== 'undefined' ? window.location.origin : 'https://www.kyvro.store')}?product=${encodeURIComponent(id)}` : '');
+const productUrl = (id) => (id ? `${waShop ? waShop.url : (typeof window !== 'undefined' ? window.location.origin : 'https://www.dorzi.store')}?product=${encodeURIComponent(id)}` : '');
 
 // One product (card or detail page). color / size / id are optional.
 export const waProductLines = ({ id, name, color, size, qty = 1, price }) => [

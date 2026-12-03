@@ -5,4 +5,4 @@ Disallow: /admin
 Disallow: /Admin
 Disallow: /api/
 
-Sitemap: https://www.kyvro.store/sitemap.xml
+Sitemap: https://www.dorzi.store/sitemap.xml

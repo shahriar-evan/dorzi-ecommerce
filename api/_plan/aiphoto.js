@@ -147,7 +147,7 @@ async function callGemini(key, model, src, prompt) {
 async function callOpenRouter(key, model, src, prompt) {
   const r = await fetch(OPENROUTER, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://kyvro.store', 'X-Title': 'Dorzi' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://dorzi.store', 'X-Title': 'Dorzi' },
     body: JSON.stringify({
       model,
       modalities: ['image', 'text'],

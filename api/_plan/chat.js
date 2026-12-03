@@ -29,7 +29,7 @@ function providers() {
     .forEach((model) => list.push({ url: OPENAI, key: oa, model, headers: {} }));
   const or = process.env.OPENROUTER_API_KEY;
   if (or) [...new Set([process.env.OPENROUTER_CHAT_MODEL, 'google/gemini-2.5-flash', 'openai/gpt-4o-mini'].filter(Boolean))]
-    .forEach((model) => list.push({ url: OPENROUTER, key: or, model, headers: { 'HTTP-Referer': 'https://kyvro.store', 'X-Title': 'Dorzi' } }));
+    .forEach((model) => list.push({ url: OPENROUTER, key: or, model, headers: { 'HTTP-Referer': 'https://dorzi.store', 'X-Title': 'Dorzi' } }));
   return list;
 }
 const dailyLimit = () => Math.max(1, parseInt(process.env.CHAT_DAILY_LIMIT || '500', 10) || 500);
@@ -105,7 +105,7 @@ async function orderStatus(body) {
   };
 }
 
-const SYSTEM = (catalog, faq, details) => `You are "Dorzi Help", the friendly shopping assistant of Dorzi (kyvro.store), an online fashion store in Bangladesh. Prices are in Taka (৳).
+const SYSTEM = (catalog, faq, details) => `You are "Dorzi Help", the friendly shopping assistant of Dorzi (dorzi.store), an online fashion store in Bangladesh. Prices are in Taka (৳).
 
 Language: answer in the customer's language. If they write Banglish (Bangla in English letters), answer in simple Banglish. If they write Bangla script, answer in Bangla. If English, answer in English. Keep answers short (1-4 sentences), warm and clear.
 

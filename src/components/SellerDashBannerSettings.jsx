@@ -47,7 +47,7 @@ export default function SellerDashBannerSettings({ isDarkMode, staff }) {
             <img src={b.image} alt="" className="w-full sm:w-56 aspect-[3/1] object-cover rounded border" />
             <div className="flex-1 min-w-0 space-y-2">
               <label className="block text-xs font-semibold text-gray-500">Link when clicked <span className="font-normal">(optional, https://)</span>
-                <input className={input} maxLength={300} value={b.link} placeholder="https://kyvro.store/..." onChange={(e) => setList((l) => l.map((x, j) => (j === k ? { ...x, link: e.target.value.trim() } : x)))} />
+                <input className={input} maxLength={300} value={b.link} placeholder="https://dorzi.store/..." onChange={(e) => setList((l) => l.map((x, j) => (j === k ? { ...x, link: e.target.value.trim() } : x)))} />
               </label>
               <div className="flex flex-wrap gap-2 text-xs">
                 <button type="button" onClick={() => move(k, -1)} disabled={k === 0} className="px-3 py-1 rounded border disabled:opacity-40">↑ Up</button>

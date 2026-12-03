@@ -4,7 +4,7 @@ import { askConfirm } from './AlertCenter';
 import { watchPromos, savePromos } from '../storeSettings';
 import { cleanCouponCode, COUPON_MAX_PERCENT, STORE_COUPON_MAX } from '../data/priceCheck';
 
-// Owner: Admin > Settings > Promo codes for the MAIN store (kyvro.store, not shop links; shops have their own).
+// Owner: Admin > Settings > Promo codes for the MAIN store (dorzi.store, not shop links; shops have their own).
 // A code like DORZI10 gives percent % off the products (after the automatic discount), with an optional minimum
 // order, a ৳ cap (maxOff) and an end date. It comes out of Dorzi's own price. Saved in settings/promos.codes.
 export default function StorePromoCodes({ isDarkMode, formatPrice, staff }) {
@@ -49,7 +49,7 @@ export default function StorePromoCodes({ isDarkMode, formatPrice, staff }) {
     <div className={card}>
       <div>
         <h3 className="text-lg font-bold flex items-center gap-2"><TicketPercent size={20} className="text-[#D4AF37]" />Promo codes (main store)</h3>
-        <p className="text-xs text-gray-500 mt-1">Codes like <strong>DORZI10</strong> for your ads and posts. Customers type it at checkout on kyvro.store and get % off the products (after the automatic discount, delivery not included). It comes out of Dorzi&apos;s price, so set a ৳ cap for big orders. Shop links do not take these codes (sellers have their own). Up to {STORE_COUPON_MAX} codes.</p>
+        <p className="text-xs text-gray-500 mt-1">Codes like <strong>DORZI10</strong> for your ads and posts. Customers type it at checkout on dorzi.store and get % off the products (after the automatic discount, delivery not included). It comes out of Dorzi&apos;s price, so set a ৳ cap for big orders. Shop links do not take these codes (sellers have their own). Up to {STORE_COUPON_MAX} codes.</p>
       </div>
       <fieldset disabled={busy} className="space-y-4">
         {Object.keys(codes).length === 0 ? <p className="text-sm text-gray-500">No codes yet.</p> : (
