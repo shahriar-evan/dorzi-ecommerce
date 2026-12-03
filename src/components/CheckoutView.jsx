@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Img from './Img';
+import SearchSelect from './SearchSelect';
+import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { Trash2 } from 'lucide-react';
 import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
 
@@ -35,6 +37,9 @@ export default function CheckoutView({
     import('../data/bdLocations.json').then((m) => { if (alive) setPlaces(m.default || m); });
     return () => { alive = false; };
   }, []);
+  const cityOptions = React.useMemo(() => places.map((d) => ({
+    value: d.n, label: d.n, sub: DISTRICT_BN[d.n] || '', keys: [DISTRICT_BN[d.n] || '', ...(DISTRICT_OLD[d.n] || [])],
+  })), [places]);
   const districtObj = places.find((d) => d.n === checkoutForm.district);
   const upazilaObj = districtObj && districtObj.u.find((u) => u.n === checkoutForm.upazila);
   // picking a place also works out Inside / Outside Dhaka (so the delivery charge cannot be picked by hand)
@@ -113,10 +118,16 @@ export default function CheckoutView({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">City (জেলা) *</label>
-                <select required value={checkoutForm.district} onChange={(e) => setPlace({ district: e.target.value, upazila: '', area: '' })} className={input}>
-                  <option value="">{places.length ? 'Select City' : 'Loading...'}</option>
-                  {places.map((d) => <option key={d.n} value={d.n}>{d.n}</option>)}
-                </select>
+                <SearchSelect
+                  required isDarkMode={isDarkMode} className={input}
+                  value={checkoutForm.district}
+                  onChange={(v) => setPlace({ district: v, upazila: '', area: '' })}
+                  options={cityOptions}
+                  disabled={!places.length}
+                  placeholder={places.length ? 'Select City' : 'Loading...'}
+                  searchPlaceholder="জেলার নাম লিখুন (Dhaka / ঢাকা)"
+                  emptyText="কোনো জেলা পাওয়া যায়নি"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Zone (থানা / উপজেলা) *</label>
