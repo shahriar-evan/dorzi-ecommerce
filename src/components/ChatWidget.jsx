@@ -34,6 +34,21 @@ const WHOLESALE = {
   bn: 'Wholesale অপশন শীঘ্রই আসছে। চালু হওয়ার পর Wholesale এ পন্য অর্ডার করতে ৫০% টাকা অগ্রিম দিয়ে অর্ডার করতে পারবেন অনলাইন থেকেই, বাকি ৫০% পণ্য হাতে পেয়ে দিতে পারবেন। wholesale নিয়ে আগ্রহী হলে এখন WhatsApp এ জানাতে পারেন।',
 };
 
+// "who is Evan / who made this website": answered here (no AI), with Evan's portfolio link
+const PORTFOLIO = 'https://shahriarevan.com';
+const CREATOR = {
+  en: 'This website was built and designed by Shahriar Nafiz Evan, the owner of Dorzi and a full-stack developer. See his work: shahriarevan.com',
+  bn: 'এই ওয়েবসাইটটি বানিয়েছেন ও ডিজাইন করেছেন শাহরিয়ার নাফিস ইভান (Shahriar Nafiz Evan), Dorzi এর মালিক এবং একজন ফুল-স্ট্যাক ডেভেলপার। তাঁর কাজ দেখুন: shahriarevan.com',
+};
+const SITE_W = '(\\bwebsite\\b|\\bweb\\s?site\\b|\\bsite\\b|\\bweb\\b|ওয়েবসাইট|ওয়েব\\s?সাইট|সাইট|পেজ)';
+const MADE_W = '(\\b(made|built|build|creat\\w*|design\\w*|develop\\w*|banai\\w*|baniye\\w*|banan\\w*|toiri|tairi)\\b|বানি|বানা|তৈরি|ডিজাইন|ডেভেলপ)';
+const CREATOR_RE = new RegExp([
+  '\\b(evan|shahriar|nafiz|nafis|shahriarevan)\\b', 'ইভান', 'শাহরিয়ার', 'শাহরিয়ার', 'নাফিজ', 'নাফিস',
+  `${SITE_W}[\\s\\S]{0,40}${MADE_W}`, `${MADE_W}[\\s\\S]{0,40}${SITE_W}`,
+  '\\b(developer|web\\s?dev|founder|owner of (dorzi|this))\\b', 'ডেভেলপার', 'প্রতিষ্ঠাতা', 'মালিক', '\\bmalik\\b',
+].join('|'), 'i');
+const aboutCreator = (q) => CREATOR_RE.test(String(q || ''));
+
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
 const bnNum = (s) => String(s).replace(/[0-9]/g, (d) => BN_DIGITS[d]);
 const dayText = (iso, bn) => {
@@ -204,6 +219,12 @@ export default function ChatWidget({ products = [], storeSettings, formatPrice, 
     setBusy(true);
     const started = Date.now();
     let m;
+    if (aboutCreator(q)) {
+      await wait(1400);
+      setBusy(false);
+      botSay({ text: CREATOR.en, bn: CREATOR.bn, portfolio: true });
+      return;
+    }
     const bits = findOrderBits(q);
     // order tracking only with an order code (now or just before); a phone number alone may be for a new order (agent)
     if (bits.code || (bits.phone && pending.current.code)) {
@@ -226,7 +247,7 @@ export default function ChatWidget({ products = [], storeSettings, formatPrice, 
     try {
       const seen = [...msgs].reverse().flatMap((x) => [...(x.order ? [x.order.id] : []), ...(x.ids || [])]);
       const r = await api({ op: 'ask', message: q, history, catalog: catalogText(products), faq: facts(), details: detailsText(products, [...new Set(seen)]) });
-      m = r.ok ? { text: r.reply, ids: r.order ? [] : (r.ids || []), colors: r.colors || {}, q, order: r.order && byId(r.order.id) ? r.order : null, handoff: !!r.handoff, summary: r.summary || '' }
+      m = r.ok ? { text: r.reply, ids: r.order ? [] : (r.ids || []), colors: r.colors || {}, q, order: r.order && byId(r.order.id) ? r.order : null, handoff: !!r.handoff, summary: r.summary || '', portfolio: !!r.portfolio }
         : { text: r.error === 'too-fast' ? 'Please wait a moment and try again.' : 'Sorry, I cannot answer right now. Please use the buttons below or tap WhatsApp to talk to us.', wa: true };
       // the agent got a phone with an order: save it as an incomplete order for the team (removed from the list once they order)
       if (r.ok && r.order && byId(r.order.id) && !isStaff) {
@@ -305,7 +326,8 @@ export default function ChatWidget({ products = [], storeSettings, formatPrice, 
                   <div key={m.key} className={`max-w-[92%] rounded-lg px-3 py-2 ${bubbleBot}`}>
                     <TypeText text={m.text || ''} bn={m.bn || ''} animate={!!m.anim} onTick={scroll} onDone={() => { settle(m.key); setTimeout(scroll, 30); }} />
                     {!m.anim && m.policy && setCurrentView && <button type="button" onClick={() => { setOpen(false); setCurrentView('refund'); window.scrollTo(0, 0); }} className="mt-1.5 text-xs font-semibold text-[#B8941F] underline">Read the full Return &amp; Refund Policy</button>}
-                    {!m.anim && (m.wa || m.handoff) && <a href={m.handoff ? waWith(m.summary) : wa} target="_blank" rel="noopener noreferrer" className={m.handoff ? 'mt-2 inline-flex items-center gap-1.5 rounded bg-green-600 px-3 py-1.5 text-xs font-bold text-white' : 'mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-green-600'}><WhatsAppIcon size={13} /> {m.handoff ? 'Talk to the Dorzi team on WhatsApp' : 'WhatsApp'}</a>}
+                    {!m.anim && m.portfolio && <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-black">View Evan's portfolio · shahriarevan.com</a>}
+                    {!m.anim && (m.wa || m.handoff) &&<a href={m.handoff ? waWith(m.summary) : wa} target="_blank" rel="noopener noreferrer" className={m.handoff ? 'mt-2 inline-flex items-center gap-1.5 rounded bg-green-600 px-3 py-1.5 text-xs font-bold text-white' : 'mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-green-600'}><WhatsAppIcon size={13} /> {m.handoff ? 'Talk to the Dorzi team on WhatsApp' : 'WhatsApp'}</a>}
                     {!m.anim && m.order && m.order.id && byId(m.order.id) && (() => {
                       const p = byId(m.order.id); const o = m.order;
                       return (
