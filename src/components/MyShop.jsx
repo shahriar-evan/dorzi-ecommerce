@@ -20,7 +20,7 @@ function ReadOnlyBox({ children }) {
   return <fieldset disabled className="min-w-0 m-0 p-0 border-0 space-y-5">{children}</fieldset>;
 }
 
-// key = a shop's link name (handle) or its id: both open the shop at kyvro.store/<key>
+// key = a shop's link name (handle) or its id: both open the shop at dorzi.store/<key>
 const shopUrl = (key) => `${window.location.origin}/${key}`;
 
 // Premium ON / OFF switch (a real button, so Space / Enter work and screen readers hear "switch, on / off")
@@ -43,7 +43,7 @@ function ShopSwitch({ on, busy, onToggle, isDarkMode, label }) {
   );
 }
 
-// "My Shop": every Manager gets their own link (kyvro.store/<link>). They choose which products to show
+// "My Shop": every Manager gets their own link (dorzi.store/<link>). They choose which products to show
 // (by collection or one by one) and the price they sell at, up to the limit for that product. The whole markup is theirs.
 // An Admin the Owner switched "Shop create" ON for can make one too: it stays switched off until the Owner accepts it.
 // Payments (online, delivery charge, cash on delivery) all stay with the store; the Owner pays the markup out later.
@@ -329,16 +329,16 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
     const next = isOwner ? 0 : nextHandleChange(shop);
     if (next > Date.now()) { setHandleMsg({ type: 'err', text: `You can change your link once in 30 days. Next change: ${new Date(next).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.` }); return; }
     if (!HANDLE_RE.test(h)) { setHandleMsg({ type: 'err', text: 'Use 3 to 30 letters: a-z, 0-9 and - (not at the start or end).' }); return; }
-    if (isReservedLink(h)) { setHandleMsg({ type: 'err', text: `Not available: kyvro.store/${h} is used by the website itself. Try another one.` }); return; }
+    if (isReservedLink(h)) { setHandleMsg({ type: 'err', text: `Not available: dorzi.store/${h} is used by the website itself. Try another one.` }); return; }
     if (!isOwner) {
       const bad = sellerNameBlocked(h, '', sellerRules);
       if (bad) { setHandleMsg({ type: 'err', text: `Not available: "${bad}" cannot be used. Not allowed: ${normalizeSellerRules(sellerRules).blockedWords.join(', ')}.` }); return; }
     }
-    if (!(await askConfirm(`Change your link to kyvro.store/${h}? Your old links keep working and open the new one. You can change it again after 30 days.`, { confirmText: 'Change link' }))) return;
+    if (!(await askConfirm(`Change your link to dorzi.store/${h}? Your old links keep working and open the new one. You can change it again after 30 days.`, { confirmText: 'Change link' }))) return;
     setHandleBusy(true);
     try {
-      if (await handleTaken(h, shop.slug)) setHandleMsg({ type: 'err', text: `Not available: kyvro.store/${h} is already taken. Try another one.` });
-      else { await setShopHandle(shop, uid, h); setHandleDraft(h); setHandleMsg({ type: 'ok', text: `Saved: your link is now kyvro.store/${h}` }); }
+      if (await handleTaken(h, shop.slug)) setHandleMsg({ type: 'err', text: `Not available: dorzi.store/${h} is already taken. Try another one.` });
+      else { await setShopHandle(shop, uid, h); setHandleDraft(h); setHandleMsg({ type: 'ok', text: `Saved: your link is now dorzi.store/${h}` }); }
     } catch (err) { setHandleMsg({ type: 'err', text: err.code === 'permission-denied' ? 'Not available: this link is taken or not allowed.' : err.message }); }
     setHandleBusy(false);
   };
@@ -546,7 +546,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
       {/* removed by the Owner: the reason, the last day to ask for it back, and a WhatsApp button */}
       {show('products', 'manage') && shop.removed && shop.removed.at && (() => {
         const last = new Date(Date.parse(shop.removed.at) + 30 * 86400000);
-        const wa = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hello Dorzi, my shop ${shop.name || ''} (kyvro.store/${shopLinkKey(shop)}) was removed. Please restore it. / আমার শপটি ফিরিয়ে দিন।`)}`;
+        const wa = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hello Dorzi, my shop ${shop.name || ''} (dorzi.store/${shopLinkKey(shop)}) was removed. Please restore it. / আমার শপটি ফিরিয়ে দিন।`)}`;
         return (
           <div className="rounded-2xl border border-red-500/50 bg-red-500/10 p-4 text-xs text-red-600 space-y-1.5">
             <p className="font-bold text-sm">This shop was removed by Dorzi · শপটি Dorzi সরিয়ে দিয়েছে</p>
@@ -585,7 +585,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
           <label htmlFor="shop-link" className="block text-xs font-semibold text-gray-500">Shop link <span className="font-normal">(every plan)</span></label>
           <div className="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
             <div className={`flex items-stretch w-full sm:w-auto rounded-lg border overflow-hidden ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>
-              <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>kyvro.store/</span>
+              <span className={`px-2 flex items-center text-[11px] whitespace-nowrap ${isDarkMode ? 'bg-[#1a1a1a] text-gray-400' : 'bg-gray-100 text-gray-500'}`}>dorzi.store/</span>
               <input id="shop-link" className={`${inputCls} !border-0 !rounded-none flex-1 min-w-0 sm:w-56 !text-sm !py-2.5`} maxLength={30} placeholder="your-shop" value={handleDraft} onChange={(e) => { setHandleDraft(cleanHandle(e.target.value)); setHandleMsg(null); }} />
             </div>
             <button type="button" disabled={handleBusy || cleanHandle(handleDraft) === (shop.handle || '')} onClick={saveHandle} className={`${GOLD_BTN} w-full sm:w-auto`}>{handleBusy ? 'Checking...' : 'Save link'}</button>
@@ -610,7 +610,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
           <div className="pt-4 mt-2 border-t border-red-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p className="text-xs text-gray-500">Remove this shop and its link for good. Orders stay. You can create a new shop afterwards.</p>
             <button type="button" disabled={busy} onClick={async () => {
-              if (!(await askConfirm(`Remove your shop "${shop.name || shop.slug}"? Its link kyvro.store/${shopLinkKey(shop)} stops working and this cannot be undone. Orders stay.`, { danger: true, confirmText: 'Remove shop' }))) return;
+              if (!(await askConfirm(`Remove your shop "${shop.name || shop.slug}"? Its link dorzi.store/${shopLinkKey(shop)} stops working and this cannot be undone. Orders stay.`, { danger: true, confirmText: 'Remove shop' }))) return;
               setBusy(true);
               try { await rejectShop(shop.slug); setMsg({ type: 'ok', text: 'Your shop was removed.' }); } catch (e) { setMsg({ type: 'err', text: e.message }); }
               setBusy(false);

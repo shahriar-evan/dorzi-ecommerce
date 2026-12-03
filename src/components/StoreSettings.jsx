@@ -95,14 +95,14 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   const subjectNow = subjectEdited && mailSubject.trim() ? mailSubject.trim() : autoSubject;
 
   const fillMail = () => {
-    setMailBody(`${text || 'We have a new offer for you.'}\n\nVisit kyvro.store to see what is new.`);
+    setMailBody(`${text || 'We have a new offer for you.'}\n\nVisit dorzi.store to see what is new.`);
   };
 
   const pickProduct = (p) => {
     setOfferProduct({ id: p.id, name: p.name });
     const now = formatPrice ? formatPrice(p.price) : p.price;
     const was = p.originalPrice && Number(p.originalPrice) > Number(p.price) ? ` (was ${formatPrice ? formatPrice(p.originalPrice) : p.originalPrice})` : '';
-    setMailBody(`${p.name} - now only ${now}${was}\n\nTap to see it on kyvro.store.`);
+    setMailBody(`${p.name} - now only ${now}${was}\n\nTap to see it on dorzi.store.`);
     setPickOpen(false);
     setPickQ('');
   };
@@ -132,7 +132,7 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
     if (!(await askConfirm(`${confirmText()}\n\n"${t}"\n\nSend now? It cannot be undone.`))) return;
     setMailBusy(true);
     try {
-      const r = await sendOfferEmail({ subject: 'Dorzi: ' + t.slice(0, 90), message: `${t}\n\nVisit kyvro.store to see what is new.`, testOnly: false, pushTitle: 'Dorzi', pushBody: t });
+      const r = await sendOfferEmail({ subject: 'Dorzi: ' + t.slice(0, 90), message: `${t}\n\nVisit dorzi.store to see what is new.`, testOnly: false, pushTitle: 'Dorzi', pushBody: t });
       setMailMsg(resultText(r, false));
       loadCounts();
     } catch (e) { setMailMsg('Error: ' + e.message); }

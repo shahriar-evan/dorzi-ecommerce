@@ -33,7 +33,7 @@ export default async function handler(req, res) {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'RT-UDDOKTAPAY-API-KEY': UDDOKTA_KEY },
       body: JSON.stringify({
         full_name: String(c.name || 'Customer').slice(0, 60),
-        email: String(order.email || 'noreply@kyvro.store'),
+        email: String(order.email || 'noreply@dorzi.store'),
         amount: due.amount.toFixed(2),
         metadata: { orderNumber, kind: due.kind },
         redirect_url: `${SITE}/api/uddokta-callback`,

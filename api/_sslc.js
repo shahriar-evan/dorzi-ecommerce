@@ -7,13 +7,13 @@
 //   SSLCOMMERZ_METHODS         optional, only show these methods, e.g. "bkash,visa,mastercard,amex"
 //   FIREBASE_SERVICE_ACCOUNT   the same service account JSON used for notifications (to mark the order Paid)
 //   FIREBASE_PROJECT_ID        optional, default kyvro-admin-auth
-//   SITE_URL                   optional, default https://kyvro.store
+//   SITE_URL                   optional, default https://www.dorzi.store (dorzi.store redirects there; a payment callback must not be redirected)
 
 import crypto from 'node:crypto';
 import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue } from '../src/data/priceCheck.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID || 'kyvro-admin-auth';
-export const SITE = (process.env.SITE_URL || 'https://kyvro.store').replace(/\/$/, '');
+export const SITE = (process.env.SITE_URL || 'https://www.dorzi.store').replace(/\/$/, '');
 export const LIVE = String(process.env.SSLCOMMERZ_LIVE || '').toLowerCase() === 'true';
 export const SSL_BASE = LIVE ? 'https://securepay.sslcommerz.com' : 'https://sandbox.sslcommerz.com';
 export const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)`;

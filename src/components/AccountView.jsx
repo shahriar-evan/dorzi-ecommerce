@@ -318,7 +318,7 @@ export default function AccountView({
             <div className="flex items-start justify-between gap-4 border-t border-gray-500/20 pt-4">
               <div>
                 <p className="text-xs font-semibold">Notifications on this device</p>
-                <p className="text-xs text-gray-500 mt-1">{push.blocked ? 'Notifications are blocked in your browser settings. Allow them for kyvro.store there, then come back.' : 'A pop-up alert when Dorzi has a new offer.'}</p>
+                <p className="text-xs text-gray-500 mt-1">{push.blocked ? 'Notifications are blocked in your browser settings. Allow them for dorzi.store there, then come back.' : 'A pop-up alert when Dorzi has a new offer.'}</p>
               </div>
               <button type="button" onClick={togglePush} disabled={pushBusy || push.blocked} aria-pressed={push.on}
                 className={`shrink-0 w-14 h-7 rounded-full relative transition-colors disabled:opacity-50 ${push.on ? 'bg-[#D4AF37]' : 'bg-gray-500/40'}`}>

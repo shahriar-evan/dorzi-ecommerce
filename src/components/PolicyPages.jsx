@@ -10,7 +10,7 @@ const PAGES = {
   privacy: {
     en: {
       title: 'Privacy Policy',
-      intro: 'Dorzi (www.kyvro.store) respects your privacy. This page explains what information we collect when you visit or order from our website, why we collect it, and how we look after it.',
+      intro: 'Dorzi (www.dorzi.store) respects your privacy. This page explains what information we collect when you visit or order from our website, why we collect it, and how we look after it.',
       sections: [
         { h: '1. Information we collect', li: [
           'Order details: your name, phone number, delivery address (district, zone, area, street) and any comment you write.',
@@ -52,7 +52,7 @@ const PAGES = {
     },
     bn: {
       title: 'গোপনীয়তা নীতি (Privacy Policy)',
-      intro: 'দর্জি (www.kyvro.store) আপনার গোপনীয়তাকে সম্মান করে। আমাদের ওয়েবসাইট ব্যবহার বা অর্ডার করলে আমরা কী তথ্য নিই, কেন নিই এবং কীভাবে সুরক্ষিত রাখি, তা এই পেজে বলা হয়েছে।',
+      intro: 'দর্জি (www.dorzi.store) আপনার গোপনীয়তাকে সম্মান করে। আমাদের ওয়েবসাইট ব্যবহার বা অর্ডার করলে আমরা কী তথ্য নিই, কেন নিই এবং কীভাবে সুরক্ষিত রাখি, তা এই পেজে বলা হয়েছে।',
       sections: [
         { h: '১. আমরা কী তথ্য সংগ্রহ করি', li: [
           'অর্ডারের তথ্য: আপনার নাম, ফোন নম্বর, ডেলিভারির ঠিকানা (জেলা, থানা/উপজেলা, এলাকা, রাস্তা) এবং আপনার লেখা মন্তব্য।',
@@ -96,7 +96,7 @@ const PAGES = {
   terms: {
     en: {
       title: 'Terms & Conditions',
-      intro: 'By using www.kyvro.store and placing an order, you agree to these terms. Please read them together with our Privacy Policy and Return & Refund Policy.',
+      intro: 'By using www.dorzi.store and placing an order, you agree to these terms. Please read them together with our Privacy Policy and Return & Refund Policy.',
       sections: [
         { h: '1. Your account', p: ['You can browse, save items, add products to your cart and place an order without signing in. Signing in with Google is optional: it lets you see your orders and their status in your account. You are responsible for the information you give us and must provide a correct name, phone number and address.'] },
         { h: '2. Products and prices', li: [
@@ -129,7 +129,7 @@ const PAGES = {
     },
     bn: {
       title: 'শর্তাবলি (Terms & Conditions)',
-      intro: 'www.kyvro.store ব্যবহার করলে এবং অর্ডার দিলে আপনি এই শর্তগুলো মেনে নিচ্ছেন। অনুগ্রহ করে এটি আমাদের গোপনীয়তা নীতি ও রিটার্ন ও রিফান্ড নীতির সাথে পড়ুন।',
+      intro: 'www.dorzi.store ব্যবহার করলে এবং অর্ডার দিলে আপনি এই শর্তগুলো মেনে নিচ্ছেন। অনুগ্রহ করে এটি আমাদের গোপনীয়তা নীতি ও রিটার্ন ও রিফান্ড নীতির সাথে পড়ুন।',
       sections: [
         { h: '১. আপনার অ্যাকাউন্ট', p: ['লগইন ছাড়াই আপনি পণ্য দেখতে, সেভ করতে, কার্টে যোগ করতে ও অর্ডার দিতে পারবেন। Google দিয়ে লগইন করা ঐচ্ছিক: এতে আপনি নিজের অ্যাকাউন্টে অর্ডার ও অর্ডারের অবস্থা দেখতে পারবেন। আপনার দেওয়া তথ্যের দায়িত্ব আপনার, তাই সঠিক নাম, ফোন নম্বর ও ঠিকানা দিন।'] },
         { h: '২. পণ্য ও দাম', li: [
