@@ -43,7 +43,9 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   // load every big photo as soon as the view opens, so changing photo is instant (they came one by one before)
   useEffect(() => { photos.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = thumb(u, 700); }); }, [photos]);
   // trackpad / mouse-wheel sideways swipe on the big photo (a two-finger swipe on a Mac is a wheel event, not a drag)
-  const wheelAt = useRef(0);
+  // a trackpad swipe arrives as many small sideways wheel steps: add them up, change once when they pass 50px,
+  // then wait for that swipe to finish (no step for 250 ms) before the next one counts
+  const wheel = useRef({ sum: 0, done: false, last: 0 });
 
   if (!p) return null;
   const isCut = (u) => !!u && (u === p.cutout || (p.cutoutExtra || []).includes(u));
@@ -89,9 +91,20 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
 
       <div className="mx-auto grid min-h-full max-w-6xl grid-cols-1 md:grid-cols-2 items-center gap-6 md:gap-12 px-5 sm:px-10 pt-16 pb-10">
         {/* left: the product, big */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center"
+          onWheel={(e) => {
+            if (photos.length < 2 || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+            const w = wheel.current, now = Date.now();
+            if (now - w.last > 250) { w.sum = 0; w.done = false; } // a new swipe
+            w.last = now;
+            if (w.done) return;
+            w.sum += e.deltaX;
+            if (Math.abs(w.sum) < 50) return;
+            w.done = true;
+            pickPhoto((photo + (w.sum > 0 ? 1 : -1) + photos.length) % photos.length);
+          }}>
           <div className="w-full max-w-[560px] aspect-[4/5] max-h-[72vh] touch-pan-y select-none cursor-grab active:cursor-grabbing"
-            onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
+            onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } }}
             onPointerUp={(e) => {
               const st = swipe.current; swipe.current = null;
               if (!st || photos.length < 2) return;
@@ -100,14 +113,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
               // right to left = next photo, left to right = previous one (wraps around)
               pickPhoto((photo + (dx < 0 ? 1 : -1) + photos.length) % photos.length);
             }}
-            onPointerCancel={() => { swipe.current = null; }}
-            onWheel={(e) => {
-              if (photos.length < 2 || Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
-              const now = Date.now();
-              if (now - wheelAt.current < 450) return; // one photo per swipe
-              wheelAt.current = now;
-              pickPhoto((photo + (e.deltaX > 0 ? 1 : -1) + photos.length) % photos.length);
-            }}>
+            onPointerCancel={() => { swipe.current = null; }}>
             <Img key={photos[photo] || p.image} src={photos[photo] || p.image} w={700} alt={p.name} draggable={false}
               className={`h-full w-full object-contain ${isCut(photos[photo]) ? (hanging ? 'object-top' : 'object-center') : 'mix-blend-multiply'} drop-shadow-[0_28px_30px_rgba(0,0,0,.18)]`} />
           </div>
