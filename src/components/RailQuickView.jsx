@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Img from './Img';
+import Img, { thumb } from './Img';
 import { X, ArrowLeft, ArrowRight } from 'lucide-react';
 import { hasSizeStock, hasColorStock, stockFor, stockForColor, stockForSize, totalStock, orderedSizes, productColors, colorOfPhoto } from '../data/catalog';
 import StockLabel from './StockLabel';
@@ -38,6 +38,11 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
     const list = [p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
     return [...new Set(list.filter(Boolean))].slice(0, 12);
   }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // load every big photo as soon as the view opens, so changing photo is instant (they came one by one before)
+  useEffect(() => { photos.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = thumb(u, 700); }); }, [photos]);
+  // trackpad / mouse-wheel sideways swipe on the big photo (a two-finger swipe on a Mac is a wheel event, not a drag)
+  const wheelAt = useRef(0);
 
   if (!p) return null;
   const isCut = (u) => !!u && (u === p.cutout || (p.cutoutExtra || []).includes(u));
@@ -102,8 +107,15 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
               // right to left = next photo, left to right = previous one (wraps around)
               pickPhoto((photo + (dx < 0 ? 1 : -1) + photos.length) % photos.length);
             }}
-            onPointerCancel={() => { swipe.current = null; }}>
-            <Img src={photos[photo] || p.image} w={700} alt={p.name} draggable={false}
+            onPointerCancel={() => { swipe.current = null; }}
+            onWheel={(e) => {
+              if (photos.length < 2 || Math.abs(e.deltaX) < 25 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+              const now = Date.now();
+              if (now - wheelAt.current < 450) return; // one photo per swipe
+              wheelAt.current = now;
+              pickPhoto((photo + (e.deltaX > 0 ? 1 : -1) + photos.length) % photos.length);
+            }}>
+            <Img key={photos[photo] || p.image} src={photos[photo] || p.image} w={700} alt={p.name} draggable={false}
               className={`h-full w-full object-contain ${isCut(photos[photo]) ? (hanging ? 'object-top' : 'object-center') : 'mix-blend-multiply'} drop-shadow-[0_28px_30px_rgba(0,0,0,.18)]`} />
           </div>
           {photos.length > 1 && (
