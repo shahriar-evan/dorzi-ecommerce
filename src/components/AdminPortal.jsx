@@ -163,11 +163,13 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
     try { await handleApproveProduct(p); } finally { setApproving((m) => { const n = { ...m }; delete n[k]; return n; }); }
   };
   // Actions header: Approve all / Delete all for the rows shown now (filter, search, category).
-  // Delete all = Owner only. On a narrowed list: the rows shown; on the plain All list: only the same waiting rows as
-  // Approve all (pending / hidden), never every live product by one click.
+  // Delete all, same rule as the row Delete: the Owner any product; a Manager / Admin only what they may delete
+  // (Admin: own products) and only ones not live (a live one needs the Owner, row "Request delete").
+  // On a narrowed list: the rows shown; on the plain All list: only the waiting rows (pending / hidden), never every live product.
   const bulkApprovable = shownProducts.filter((p) => canApproveProduct(p) || (backColours(p).length > 0 && canApproveProduct({ ...p, status: 'pending' })));
   const narrowed = !!(stockFilter || psq || catKey || addedFilter || linkIds);
-  const bulkDeletable = adminRole === 'owner' && isCloud ? (narrowed ? shownProducts : bulkApprovable) : [];
+  const bulkDeletable = !isCloud ? [] : (narrowed ? shownProducts : shownProducts.filter((p) => (p.status || 'approved') !== 'approved'))
+    .filter((p) => canDeleteProduct(p) && !p.deleteRequested && (adminRole === 'owner' || (p.status || 'approved') !== 'approved'));
   const [bulkBusy, setBulkBusy] = React.useState('');
   const approveAll = async () => {
     const list = bulkApprovable;
