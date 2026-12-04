@@ -316,7 +316,7 @@ export default function CheckoutView({
                 <>
                   {spCard ? (
                     <p className="mt-1 font-semibold">অনলাইন পেমেন্ট {Number(grandTotal).toFixed(2)} টাকা বিকাশে (নম্বর → OTP → PIN) পরিশোধ করুন। {showCard
-                      ? <>কার্ডে দিতে চাইলে Pay with Card চাপুন: কার্ডে {toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জ{areaChosen ? ` (${formatPrice(cardFee)})` : ''} যোগ হবে।</>
+                      ? <>কার্ডে দিতে চাইলে Pay with Card চাপুন: কার্ডে {toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জ{areaChosen ? ` (${formatPrice(cardFee)})` : ''} যোগ হবে। কার্ডে পেমেন্ট ডলারে (USD) নেওয়া হবে।</>
                       : !CARD_PAY_ON ? null
                       : CARD_MIN_TOTAL > 0 ? <>{toBanglaDigits(CARD_MIN_TOTAL)} টাকা বা এর বেশি অর্ডারে কার্ডেও পেমেন্ট করা যায় ({toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জসহ)।</>
                       : <>ডেলিভারি এলাকা বাছাই করলে কার্ডেও পেমেন্ট করা যাবে ({toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জসহ)।</>}</p>
