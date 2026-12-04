@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { startOnlinePayment } from '../payment';
-import { DELIVERY_AREA_BN, WHATSAPP_NUMBER, ONLINE_PAY_ON } from '../data/shopConfig';
+import { DELIVERY_AREA_BN, WHATSAPP_NUMBER, ONLINE_PAY_ON, CARD_PAY_ON, MFS_LABEL, MFS_BN } from '../data/shopConfig';
 import { formatDateTime } from '../utils/dates';
 
 export default function OrderSuccess({ payNotice = '', order, formatPrice, isDarkMode, setCurrentView }) {
@@ -16,6 +16,9 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState('');
   const payNow = async () => { setPayBusy(true); setPayErr(''); try { await startOnlinePayment(order.orderNumber); } catch (e) { setPayErr(e.message); setPayBusy(false); } };
+  // "bKash" (ShadhinPay) or "bKash / Nagad" (UddoktaPay), plus card only when card payment is on
+  const payBn = CARD_PAY_ON ? `${MFS_BN} বা কার্ডে` : `${MFS_BN}-এ`;
+  const payEn = CARD_PAY_ON ? `${MFS_LABEL} or card` : MFS_LABEL;
   const panel = `rounded-lg border p-5 sm:p-7 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-gray-50 border-gray-200'}`;
 
   return (
@@ -35,10 +38,10 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
         <div className={`${panel} text-center space-y-3`}>
           <p className="text-sm font-semibold">
             {online
-              ? 'পেমেন্ট এখনও বাকি আছে। bKash বা কার্ডে এখনই পেমেন্ট করুন। / Payment is still pending. Pay now with bKash or a card.'
-              : `ডেলিভারি চার্জ ${formatPrice(order.shipping)} এখনও বাকি আছে। bKash বা কার্ডে এখনই দিন, বাকি টাকা পণ্য হাতে পেয়ে দিবেন। / The delivery charge is still pending. Pay it now by bKash or card, the rest on delivery.`}
+              ? `পেমেন্ট এখনও বাকি আছে। ${payBn} এখনই পেমেন্ট করুন। / Payment is still pending. Pay now with ${payEn}.`
+              : `ডেলিভারি চার্জ ${formatPrice(order.shipping)} এখনও বাকি আছে। ${payBn} এখনই দিন, বাকি টাকা পণ্য হাতে পেয়ে দিবেন। / The delivery charge is still pending. Pay it now by ${payEn}, the rest on delivery.`}
           </p>
-          <button type="button" disabled={payBusy} onClick={payNow} className="bg-[#D4AF37] text-black text-xs font-bold px-8 py-3.5 tracking-widest uppercase rounded disabled:opacity-60">{payBusy ? 'Please wait...' : `Pay ${formatPrice(online ? order.total : order.shipping)} (bKash / Card)`}</button>
+          <button type="button" disabled={payBusy} onClick={payNow} className="bg-[#D4AF37] text-black text-xs font-bold px-8 py-3.5 tracking-widest uppercase rounded disabled:opacity-60">{payBusy ? 'Please wait...' : `Pay ${formatPrice(online ? order.total : order.shipping)} (${CARD_PAY_ON ? `${MFS_LABEL} / Card` : MFS_LABEL})`}</button>
           {(payErr || payNotice) && <p className="text-xs text-red-500">{payErr || payNotice}</p>}
         </div>
       )}
