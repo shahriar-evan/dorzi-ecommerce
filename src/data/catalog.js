@@ -166,6 +166,10 @@ export const stockFor = (p, size, color) => {
   return stockForSize(p, size);
 };
 
+// Colours are picked one by one (greyed out when finished) when they have their own stock, or when the supplier
+// stock check marked some colours out (supplierOut) even though the product only has per-size stock.
+export const colorLimited = (p) => hasColorStock(p) || anySupplierOut(p);
+
 // Total of one color across all sizes (used when no size is picked yet)
 export const stockForColor = (p, color) => {
   if (supplierOutFor(p, color)) return 0;

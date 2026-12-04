@@ -8,7 +8,7 @@ import { waOrderLink, waProductLines } from '../whatsappOrder';
 import StockLabel from './StockLabel';
 import { ProductReviews, Stars } from './Reviews';
 import ProductMediaKit from './ProductMediaKit';
-import { rankBySales, hasSizeStock, hasColorStock, totalStock, stockForSize, stockFor, stockForColor, productColors, imageFor, orderedSizes, colorOfPhoto } from '../data/catalog';
+import { rankBySales, hasSizeStock, hasColorStock, colorLimited, totalStock, stockForSize, stockFor, stockForColor, productColors, imageFor, orderedSizes, colorOfPhoto } from '../data/catalog';
 
 // Photo slider: the photos sit side by side and slide in from the side.
 // Works with a finger on a phone, mouse drag, and a two-finger sideways swipe on a laptop trackpad.
@@ -142,7 +142,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
   const sized = hasSizeStock(live);
   const sizes = sized ? orderedSizes(Object.keys(live.sizeStock), live.gender) : [];
   const colors = productColors(live);
-  const byColor = hasColorStock(live);
+  const byColor = colorLimited(live); // per-colour stock, or colours the supplier ran out of
 
   // how many of a color are left (for the chosen size, or in total while no size is chosen yet)
   const colorLeftFor = (s, c) => (sized ? (s ? stockFor(live, s, c) : stockForColor(live, c)) : stockFor(live, '', c));
