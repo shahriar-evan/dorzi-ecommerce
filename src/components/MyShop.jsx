@@ -199,8 +199,14 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
     setMsg(null); setPaying(buy);
     try {
       const t = await auth.currentUser.getIdToken();
-      const r = await fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: buy }) });
-      const j = await r.json().catch(() => ({}));
+      const init = (phone) => fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: buy, ...(phone ? { phone } : {}) }) }).then((r) => r.json().catch(() => ({})));
+      let j = await init();
+      // ShadhinPay needs a bKash number (sellers with a Bangladeshi WhatsApp number are not asked)
+      if (j.needPhone) {
+        const phone = window.prompt('Your bKash number (বিকাশ নম্বর), e.g. 01XXXXXXXXX');
+        if (!phone) { setPaying(''); return; }
+        j = await init(phone.trim());
+      }
       if (j.url) { window.location.href = j.url; return; }
       setMsg({ type: 'err', text: j.error || 'The payment page could not be opened. Please try again.' });
     } catch (err) { setMsg({ type: 'err', text: 'The payment page could not be opened. Please try again.' }); }

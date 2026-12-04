@@ -19,12 +19,44 @@ export const shadhinConfigured = () => !!(CLIENT && BUSINESS && KEY);
 
 const headers = (extra = {}) => ({ 'Client-Id': CLIENT, 'Business-Id': BUSINESS, 'X-Api-Key': KEY, Accept: 'application/json', ...extra });
 const cleanOrder = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-// bKash wants a Bangladeshi mobile number: 01XXXXXXXXX
-const bdPhone = (p) => {
+// customerPhone is required (bKash): a Bangladeshi mobile 01XXXXXXXXX (ShadhinPay support, 4 Dec 2026: Bangladesh-only
+// payments take the plain number; the country code is only for international payments)
+export const bdPhone = (p) => {
   const d = String(p || '').replace(/[^0-9]/g, '');
   const m = d.match(/(01[3-9][0-9]{8})$/);
   return m ? m[1] : '';
 };
+
+// Low-level: opens a ShadhinPay checkout. Returns { url, paymentId } or throws (status 502).
+export async function createCharge({ amount, txn, callbackUrl, vendor, phone, email, description, values = {} }) {
+  const r = await fetch(`${BASE}/payment/create`, {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json', 'X-Idempotency-Key': txn }),
+    body: JSON.stringify({
+      amount: Number(amount).toFixed(2),
+      currency: 'BDT',
+      merchantTxnId: txn,
+      callbackUrl,
+      preferredVendor: vendor,
+      customerPhone: phone,
+      ...(email ? { customerEmail: String(email).slice(0, 120) } : {}),
+      description,
+      ...values,
+      expiresInMinutes: 15,
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const d = (j && j.data) || {};
+  if (j.status !== 'success' || !d.paymentUrl) {
+    console.error('ShadhinPay create failed', r.status, j.errorType, j.message, JSON.stringify(j.data || {}).slice(0, 300));
+    const e = new Error('The payment page could not be opened. Please try again.'); e.status = 502; throw e;
+  }
+  // Straight to the vendor's page (bKash number → OTP → PIN) when ShadhinPay gives it: on 4 Dec 2026 their own
+  // pay.shadhinpay.com page stopped half-way (HTML cut after the vendor logo, endless spinner), while the bKash link
+  // worked end to end in sandbox. paymentUrl stays the fallback.
+  const direct = /^https:\/\/([a-z0-9-]+\.)*(bka\.sh|bkash\.com)\//i.test(String(d.vendorRedirectUrl || '')) ? d.vendorRedirectUrl : '';
+  return { url: direct || d.paymentUrl, paymentId: d.paymentId };
+}
 
 // What the customer pays for this order online, by method. Card only on bigger full payments, with the card fee on top.
 // Returns { amount, fee } or { error }
@@ -45,62 +77,55 @@ export async function createShadhinPayment({ orderNumber, order, due, method, si
   if (!phone) { const e = new Error('A Bangladeshi mobile number is needed for online payment.'); e.status = 400; throw e; }
   // unique per attempt (ShadhinPay wants merchantTxnId unique per business); the order number travels in valueA
   const txn = `${orderNumber}-${due.kind === 'advance' ? 'a' : 'f'}-${Date.now().toString(36)}`;
-  const r = await fetch(`${BASE}/payment/create`, {
-    method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json', 'X-Idempotency-Key': txn }),
-    body: JSON.stringify({
-      amount: charge.amount.toFixed(2),
-      currency: 'BDT',
-      merchantTxnId: txn,
-      callbackUrl: `${site}/api/uddokta-callback?gw=sp&tx=${encodeURIComponent(txn)}`,
-      preferredVendor: method === 'card' ? 'STRIPE' : 'BKASH',
-      customerPhone: phone,
-      ...(order.email ? { customerEmail: String(order.email).slice(0, 120) } : {}),
-      description: `Dorzi order ${orderNumber}`,
-      valueA: orderNumber,
-      valueB: due.kind,
-      valueC: method === 'card' ? 'card' : 'bkash',
-      valueD: String(charge.fee),
-      expiresInMinutes: 15,
-    }),
+  const d = await createCharge({
+    amount: charge.amount,
+    txn,
+    callbackUrl: `${site}/api/uddokta-callback?gw=sp&tx=${encodeURIComponent(txn)}`,
+    vendor: method === 'card' ? 'STRIPE' : 'BKASH',
+    phone,
+    email: order.email,
+    description: `Dorzi order ${orderNumber}`,
+    values: { valueA: orderNumber, valueB: due.kind, valueC: method === 'card' ? 'card' : 'bkash', valueD: String(charge.fee) },
   });
-  const j = await r.json().catch(() => ({}));
-  const d = (j && j.data) || {};
-  if (j.status !== 'success' || !d.paymentUrl) {
-    console.error('ShadhinPay create failed', r.status, j.errorType, j.message, JSON.stringify(j.data || {}).slice(0, 300));
-    const e = new Error('The payment page could not be opened. Please try again.'); e.status = 502; throw e;
-  }
-  return { url: d.paymentUrl, amount: charge.amount, fee: charge.fee };
+  return { url: d.url, amount: charge.amount, fee: charge.fee };
 }
 
-async function readPayment(paymentId) {
+export async function readPayment(paymentId) {
   const r = await fetch(`${BASE}/payment/${encodeURIComponent(paymentId)}`, { headers: headers() });
   const j = await r.json().catch(() => ({}));
   return j.status === 'success' ? j.data : null;
 }
 
-async function findByTxn(txn) {
+export async function findByTxn(txn) {
   const r = await fetch(`${BASE}/payment/list?${new URLSearchParams({ merchantTxnId: txn, size: '5' })}`, { headers: headers() });
   const j = await r.json().catch(() => ({}));
   const list = (j && j.data && j.data.content) || [];
   return list.find((p) => p.merchantTxnId === txn) || null;
 }
 
-const looksSandbox = (p) => {
+// The payment, read from ShadhinPay with our key: by paymentId (webhook) or by our merchantTxnId (customer coming back)
+export async function readShadhin({ paymentId, txn }) {
+  if (paymentId && /^[A-Za-z0-9_-]{6,80}$/.test(String(paymentId))) return readPayment(paymentId);
+  if (txn && /^[A-Za-z0-9_-]{6,80}$/.test(String(txn))) {
+    const found = await findByTxn(txn);
+    return found && found.paymentId ? (await readPayment(found.paymentId)) || found : found;
+  }
+  return null;
+}
+
+// The docs show no sandbox field in API answers (only a "(Sandbox)" badge in the dashboard); these are guesses,
+// SHADHINPAY_LIVE is the real guard.
+export const looksSandbox = (p) => {
   const env = String(p.environment || p.mode || p.env || '').toUpperCase();
   return p.sandbox === true || p.isSandbox === true || p.testMode === true || env === 'TEST' || env === 'SANDBOX' || /SANDBOX/i.test(String(p.vendorLabel || ''));
 };
 
 // Asks ShadhinPay (server to server) whether the payment is really done, checks it against the saved order, marks it Paid.
 // Never trusts the browser or the webhook body: only ShadhinPay's own read answer + our saved order decide.
-// Give it { paymentId } (webhook) or { txn } (customer coming back). Returns { ok, pending, orderNumber, kind, amount, reason }
-export async function confirmShadhin({ paymentId, txn }) {
-  let p = null;
-  if (paymentId && /^[A-Za-z0-9_-]{6,80}$/.test(String(paymentId))) p = await readPayment(paymentId);
-  else if (txn && /^[A-Za-z0-9_-]{6,80}$/.test(String(txn))) {
-    const found = await findByTxn(txn);
-    p = found && found.paymentId ? (await readPayment(found.paymentId)) || found : found;
-  }
+// Give it { paymentId } (webhook), { txn } (customer coming back) or { payment } (already read).
+// Returns { ok, pending, orderNumber, kind, amount, reason }
+export async function confirmShadhin({ paymentId, txn, payment }) {
+  const p = payment || await readShadhin({ paymentId, txn });
   if (!p) return { ok: false, reason: 'payment not found' };
   const orderNumber = cleanOrder(p.valueA || String(p.merchantTxnId || '').split('-')[0]);
   const kind = p.valueB === 'advance' ? 'advance' : 'full';

@@ -8,6 +8,7 @@
 
 import { PROJECT, FS, accessToken, val } from './_sslc.js';
 import { UDDOKTA_BASE, UDDOKTA_KEY } from './_uddokta.js';
+import { SP_LIVE, looksSandbox } from './_shadhinpay.js';
 import { ownerEmails } from './_owners.js';
 import { normalizePlans, planPrice, toMillis, effectiveTier } from '../src/data/priceCheck.js';
 
@@ -141,12 +142,37 @@ export async function confirmPlanPayment(invoiceId) {
   const status = String(v.status || '').toUpperCase();
   if (status !== 'COMPLETED') return { ok: false, pending: status === 'PENDING', reason: `status ${v.status || r.status}` };
   const meta = (v && typeof v.metadata === 'object' && v.metadata) || {};
+  return applyPlanPayment(invoiceId, { amount: Number(v.amount), meta, method: v.payment_method, transactionId: v.transaction_id });
+}
+
+// ShadhinPay plan payment (p = the payment as read from ShadhinPay's API with our key, never a webhook body).
+// The plan details were put in valueA-D by the server when the payment was created (api/_plan/init.js).
+export async function confirmPlanShadhin(p) {
+  if (!p) return { ok: false, reason: 'payment not found' };
+  if (p.valueA !== 'plan') return { ok: false, reason: 'not a plan payment' };
+  const status = String(p.status || '').toUpperCase();
+  if (status !== 'COMPLETED') return { ok: false, pending: status === 'PENDING' || status === 'INITIATED', reason: `status ${status || 'unknown'}` };
+  if (!SP_LIVE || looksSandbox(p)) {
+    console.warn('ShadhinPay sandbox plan payment: plan NOT extended', p.paymentId);
+    return { ok: false, test: true, reason: 'sandbox payment' };
+  }
+  if (String(p.currency || 'BDT').toUpperCase() !== 'BDT') return { ok: false, reason: 'currency' };
+  const [tier, amount, days] = String(p.valueC || '').split('|');
+  const [email, ...nm] = String(p.valueD || '').split('|');
+  const meta = { kind: 'plan', uid: String(p.valueB || ''), tier, amount, days, email, name: nm.join('|') };
+  const id = String(p.paymentId || '');
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(id)) return { ok: false, reason: 'no paymentId' };
+  return applyPlanPayment(`sp_${id}`, { amount: Number(p.amount), meta, method: `ShadhinPay ${String(p.vendor || '')}`.trim(), transactionId: id });
+}
+
+// Records the payment once (subscriptionPayments/{invoiceId}) and extends the plan. meta = { kind, tier, uid, email, name, amount, days }
+async function applyPlanPayment(invoiceId, { amount, meta, method, transactionId }) {
+  const v = { payment_method: method, transaction_id: transactionId };
   if (meta.kind !== 'plan') return { ok: false, reason: 'not a plan payment' };
   const uid = String(meta.uid || '');
   if (!/^[A-Za-z0-9]{10,128}$/.test(uid)) return { ok: false, reason: 'no uid' };
   // the amount was decided by the server when the payment was created (from settings/plans) and travels in the metadata
   const expected = Number(meta.amount);
-  const amount = Number(v.amount);
   if (!(expected > 0) || !(amount + 0.01 >= expected)) return { ok: false, reason: 'amount mismatch' };
 
   const token = await accessToken();
@@ -170,8 +196,8 @@ export async function confirmPlanPayment(invoiceId) {
       const bAt = new Date(now).toISOString();
       const bBody = { writes: [
         { update: { name: paymentPath, fields: { uid: str0(uid), email: str0(meta.email), tier: str0('basic'), amount: { doubleValue: amount }, days: { integerValue: String(days) }, at: { timestampValue: bAt }, method: str0(v.payment_method), transactionId: str0(v.transaction_id) } }, currentDocument: { exists: false } },
-        { update: { name: subPath, fields: { basicUntil: { timestampValue: bUntil }, lastPaymentAt: { timestampValue: bAt }, lastPaymentId: str0(invoiceId), email: str0(meta.email), name: str0(meta.name) } },
-          updateMask: { fieldPaths: ['basicUntil', 'lastPaymentAt', 'lastPaymentId', 'email', 'name'] },
+        { update: { name: subPath, fields: { basicUntil: { timestampValue: bUntil }, lastPaymentAt: { timestampValue: bAt }, lastPaymentId: str0(invoiceId), email: str0(meta.email), ...(meta.name ? { name: str0(meta.name) } : {}) } },
+          updateMask: { fieldPaths: ['basicUntil', 'lastPaymentAt', 'lastPaymentId', 'email', ...(meta.name ? ['name'] : [])] },
           currentDocument: sub ? { updateTime: sub.updateTime } : { exists: false } },
       ] };
       const bc = await fetch(`${FS}/documents:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(bBody) });
@@ -192,8 +218,8 @@ export async function confirmPlanPayment(invoiceId) {
     const body = { writes: [
       // the invoice is recorded once: a second callback / webhook for it fails here and changes nothing
       { update: { name: paymentPath, fields: { uid: str(uid), email: str(meta.email), tier: str(bought), amount: { doubleValue: amount }, days: { integerValue: String(days) }, at: { timestampValue: at }, method: str(v.payment_method), transactionId: str(v.transaction_id) } }, currentDocument: { exists: false } },
-      { update: { name: subPath, fields: { plan: str('paid'), tier: str(tier), paidUntil: { timestampValue: until }, lastPaymentAt: { timestampValue: at }, lastPaymentId: str(invoiceId), email: str(meta.email), name: str(meta.name) } },
-        updateMask: { fieldPaths: ['plan', 'tier', 'paidUntil', 'lastPaymentAt', 'lastPaymentId', 'email', 'name'] },
+      { update: { name: subPath, fields: { plan: str('paid'), tier: str(tier), paidUntil: { timestampValue: until }, lastPaymentAt: { timestampValue: at }, lastPaymentId: str(invoiceId), email: str(meta.email), ...(meta.name ? { name: str(meta.name) } : {}) } },
+        updateMask: { fieldPaths: ['plan', 'tier', 'paidUntil', 'lastPaymentAt', 'lastPaymentId', 'email', ...(meta.name ? ['name'] : [])] },
         currentDocument: sub ? { updateTime: sub.updateTime } : { exists: false } },
     ] };
     const c = await fetch(`${FS}/documents:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

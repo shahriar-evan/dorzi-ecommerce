@@ -1,8 +1,11 @@
 // /api/plan?action=callback (see api/plan.js): UddoktaPay sends the browser back here after a shop plan payment (?invoice_id=...)
 // and also calls it as a webhook (?r=ipn). The plan is only extended after UddoktaPay's verify API confirms the payment.
+// ShadhinPay (?gw=sp&tx=<merchantTxnId>): only the customer's return comes here; ShadhinPay's one webhook URL is
+// /api/uddokta-callback?gw=sp, which hands plan payments (valueA 'plan') to confirmPlanShadhin too.
 import { SITE } from '../_sslc.js';
 import { uddoktaConfigured } from '../_uddokta.js';
-import { confirmPlanPayment } from '../_plans.js';
+import { confirmPlanPayment, confirmPlanShadhin } from '../_plans.js';
+import { shadhinConfigured, readShadhin } from '../_shadhinpay.js';
 
 export const config = { maxDuration: 30 };
 
@@ -19,6 +22,17 @@ export default async function handler(req, res) {
   const mode = String(query.r || '');
   const invoice = String(query.invoice_id || body.invoice_id || '');
 
+  if (query.gw === 'sp') {
+    if (!shadhinConfigured()) return back(res, 'fail');
+    try {
+      const r = await confirmPlanShadhin(await readShadhin({ txn: String(query.tx || '') }));
+      if (!r.ok) console.warn('ShadhinPay plan payment not confirmed:', r.reason);
+      return back(res, r.ok ? 'ok' : (r.pending || r.test ? 'check' : 'fail'));
+    } catch (e) {
+      console.error('plan-callback sp', e);
+      return back(res, 'check');
+    }
+  }
   if (!uddoktaConfigured()) return mode === 'ipn' ? res.status(503).end('not configured') : back(res, 'fail');
   if (mode === 'cancel') return back(res, 'cancel');
   try {

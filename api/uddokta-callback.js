@@ -5,7 +5,8 @@
 // Either way the payment is re-read from ShadhinPay's API with our key before anything is marked Paid.
 import { SITE } from './_sslc.js';
 import { uddoktaConfigured, confirmUddokta } from './_uddokta.js';
-import { shadhinConfigured, confirmShadhin } from './_shadhinpay.js';
+import { shadhinConfigured, confirmShadhin, readShadhin } from './_shadhinpay.js';
+import { confirmPlanShadhin } from './_plans.js';
 
 export const config = { maxDuration: 30 };
 
@@ -47,7 +48,9 @@ async function shadhinReturn(req, res, query, body) {
     // (a test ping when the webhook URL is saved has no payment: answer 200 so it can be saved)
     if (hook) {
       if (!payload.paymentId) return res.status(200).json({ status: 'received' });
-      const r = await confirmShadhin({ paymentId: String(payload.paymentId) });
+      const p = await readShadhin({ paymentId: String(payload.paymentId) });
+      // one webhook URL for the business: seller plan payments (valueA 'plan') go to the plan code
+      const r = p && p.valueA === 'plan' ? await confirmPlanShadhin(p) : await confirmShadhin({ payment: p });
       if (!r.ok && !r.pending) console.warn('ShadhinPay webhook not confirmed:', r.reason, r.orderNumber || '');
       return res.status(200).json({ status: 'received' });
     }
