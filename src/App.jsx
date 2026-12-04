@@ -24,7 +24,7 @@ import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, c
 import { cleanPhone, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
-import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor } from './data/catalog';
+import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor } from './data/catalog';
 import QuickAdd from './components/QuickAdd';
 import FeaturedShops from './components/FeaturedShops';
 import heroBannerImg from './assets/hero-banner.webp';
@@ -717,7 +717,7 @@ export default function App() {
     const canAdd = Math.max(0, available - inCart);
     const sizeText = `${hasSizeStock(live) && size ? ` in size ${size}` : ''}${byColor && color ? `, ${color}` : ''}`;
     if (canAdd <= 0) {
-      alert(`Sorry, no more units are available${sizeText}.`);
+      alert(color && supplierOutFor(live, color) ? `Sorry, ${color} is out of stock right now. Please choose another colour.` : `Sorry, no more units are available${sizeText}.`);
       return;
     }
     const qty = Math.min(quantity, canAdd);

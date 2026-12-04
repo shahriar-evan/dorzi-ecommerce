@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import Img from './Img';
 import { X } from 'lucide-react';
-import { hasSizeStock, hasColorStock, orderedSizes, productColors, imageFor, stockFor, stockForColor, stockForSize, totalStock } from '../data/catalog';
+import { hasSizeStock, hasColorStock, colorLimited, orderedSizes, productColors, imageFor, stockFor, stockForColor, stockForSize, totalStock } from '../data/catalog';
 
 // Small window that opens from the product cards: choose size, color and quantity, then add to cart / buy now.
 export default function QuickAdd({ product, goCheckout, onConfirm, onClose, formatPrice, isDarkMode }) {
   const sized = hasSizeStock(product);
-  const byColor = hasColorStock(product);
+  const byColor = colorLimited(product); // per-colour stock, or colours the supplier ran out of
   const sizes = sized ? orderedSizes(Object.keys(product.sizeStock), product.gender) : [];
   const colors = productColors(product);
 
