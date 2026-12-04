@@ -69,12 +69,14 @@ export function chargeFor(due, method) {
 
 // Opens a ShadhinPay checkout. The amount comes from the saved order (never the browser).
 // Returns { url } or throws.
-export async function createShadhinPayment({ orderNumber, order, due, method, site }) {
+// phone: a bKash number the customer typed on the payment step (used when the order's phone is not a Bangladeshi
+// mobile, e.g. a Malaysian 011... number). It only pre-fills bKash's page; the amount always comes from the order.
+export async function createShadhinPayment({ orderNumber, order, due, method, site, phone: typed }) {
   const charge = chargeFor(due, method);
   if (charge.error) { const e = new Error(charge.error); e.status = 400; throw e; }
   const c = order.customer || {};
-  const phone = bdPhone(c.phone || order.phone);
-  if (!phone) { const e = new Error('A Bangladeshi mobile number is needed for online payment.'); e.status = 400; throw e; }
+  const phone = bdPhone(typed) || bdPhone(c.phone || order.phone);
+  if (!phone) { const e = new Error('Please enter your bKash number (01XXXXXXXXX). / আপনার বিকাশ নম্বর দিন।'); e.status = 400; e.needPhone = true; throw e; }
   // unique per attempt (ShadhinPay wants merchantTxnId unique per business); the order number travels in valueA
   const txn = `${orderNumber}-${due.kind === 'advance' ? 'a' : 'f'}-${Date.now().toString(36)}`;
   const d = await createCharge({

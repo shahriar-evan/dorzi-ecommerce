@@ -34,10 +34,10 @@ export default async function handler(req, res) {
     if (shadhin) {
       const method = body.method === 'card' ? 'card' : 'bkash';
       try {
-        const sp = await createShadhinPayment({ orderNumber, order, due, method, site: SITE });
+        const sp = await createShadhinPayment({ orderNumber, order, due, method, site: SITE, phone: String(body.phone || '').slice(0, 20) });
         return res.status(200).json({ url: sp.url, kind: due.kind, amount: sp.amount, fee: sp.fee });
       } catch (e) {
-        return res.status(e.status || 502).json({ error: e.message || 'The payment page could not be opened. Please try again.' });
+        return res.status(e.status || 502).json({ error: e.message || 'The payment page could not be opened. Please try again.', ...(e.needPhone ? { needPhone: true } : {}) });
       }
     }
 
