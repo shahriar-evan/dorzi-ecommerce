@@ -853,6 +853,13 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
               {isUnpaid(o) && isOwner && (
                 <button disabled={busy} onClick={async () => { if (await askConfirm(`Delete the unpaid order ${o.orderNumber} for good?\n\nThe customer did not pay, so there is nothing to keep. This cannot be undone.`)) run(o.id, () => deleteOrders([o.id])); }} className={`${btn} bg-gray-800 text-white hover:bg-black`}>Delete order</button>
               )}
+              {/* a cancelled order (also a paid test one): Owner only, rules allow it too; Admin / Manager never see it */}
+              {o.status === 'Cancelled' && isOwner && (
+                <button disabled={busy} onClick={async () => {
+                  const paid = Number(o.advancePaid) > 0 || o.paymentStatus === 'Paid';
+                  if (await askConfirm(`Delete the cancelled order ${o.orderNumber} for good?\n\n${paid ? `Money came in online for this order (${formatPrice(Number(o.advancePaid) || Number(o.total) || 0)}). After deleting, there is no record of it here.\n\n` : ''}The customer will also stop seeing it in their account. This cannot be undone.`)) run(o.id, () => deleteOrders([o.id]));
+                }} className={`${btn} bg-gray-800 text-white hover:bg-black`}>Delete order</button>
+              )}
               {isUnpaid(o) && (
                 <span className="text-[11px] text-red-500 self-center font-semibold">Not paid online yet: it cannot be confirmed until the customer pays. You can cancel or delete it.</span>
               )}
