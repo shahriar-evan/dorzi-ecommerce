@@ -135,7 +135,7 @@ function ZoomViewer({ photos, index, onIndex, onClose }) {
   );
 }
 
-export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, onDelete = null, supplier = null, canModerate = false, mediaKit = null }) {
+export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, onDelete = null, supplier = null, showProfit = false, canModerate = false, mediaKit = null }) {
   const [rv, setRv] = useState(null); // { count, avg } from the reviews below
   // Always use the latest version of the product (admin may have changed stock)
   const live = (products || []).find((p) => p.id === product.id) || product;
@@ -303,6 +303,18 @@ export default function ProductDetail({ product, products, addToCart, calculateD
           </div>
 
           <PriceTag price={live.price} originalPrice={live.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} size="lg" />
+          {/* Owner only: profit per piece for the picked colour (its own cost when colours cost differently) */}
+          {showProfit && supplier && (() => {
+            const cc = supplier.colorCosts && Number(supplier.colorCosts[color]);
+            const cost = cc > 0 ? cc : Number(supplier.supplierCost) || 0;
+            if (!cost) return <p className="-mt-2 text-xs text-gray-500">Profit: no supplier cost saved</p>;
+            const profit = Number(live.price) - cost;
+            return (
+              <p className={`-mt-2 text-sm font-semibold ${profit > 0 ? 'text-green-600' : 'text-red-600'}`} title="Only the Owner sees this">
+                Profit {formatPrice(profit)} ({Math.round((profit / cost) * 100)}% of cost) <span className="font-normal text-gray-500">· cost {formatPrice(cost)}{cc > 0 && color ? ` (${color})` : ''}</span>
+              </p>
+            );
+          })()}
 
           <p className={`text-sm leading-relaxed ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>{live.description}</p>
 
