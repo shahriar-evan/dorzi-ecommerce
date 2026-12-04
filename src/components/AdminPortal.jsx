@@ -4,6 +4,7 @@ import { callStock, outColours, backColours, colourLabel } from '../stockSync';
 import React from 'react';
 import Img from './Img';
 import { askConfirm } from './AlertCenter';
+import { removeProduct } from '../productsStore';
 import AdminLogin from './AdminLogin';
 import AdminManager from './AdminManager';
 import ImageField from './ImageField';
@@ -160,6 +161,31 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
     if (approving[k]) return;
     setApproving((m) => ({ ...m, [k]: true }));
     try { await handleApproveProduct(p); } finally { setApproving((m) => { const n = { ...m }; delete n[k]; return n; }); }
+  };
+  // Actions header: Approve all / Delete all for the rows shown now (filter, search, category).
+  // Delete all = Owner only and only on a narrowed list (never the whole store by one click).
+  const bulkApprovable = shownProducts.filter((p) => canApproveProduct(p) || (backColours(p).length > 0 && canApproveProduct({ ...p, status: 'pending' })));
+  const narrowed = !!(stockFilter || psq || catKey || addedFilter || linkIds);
+  const bulkDeletable = adminRole === 'owner' && isCloud && narrowed ? shownProducts : [];
+  const [bulkBusy, setBulkBusy] = React.useState('');
+  const approveAll = async () => {
+    const list = bulkApprovable;
+    if (!list.length || bulkBusy) return;
+    if (!(await askConfirm(`Approve ${list.length} product${list.length === 1 ? '' : 's'}? They show on the website (colours still out at the supplier show "Out of stock").`, { confirmText: `Approve ${list.length}` }))) return;
+    setBulkBusy('approve'); let done = 0;
+    for (const p of list) { setStockMsg(`Approving ${done + 1} of ${list.length}…`); await handleApproveProduct(p); done += 1; }
+    setBulkBusy(''); setStockMsg(`${done} product${done === 1 ? '' : 's'} approved.`);
+  };
+  const deleteAll = async () => {
+    const list = bulkDeletable;
+    if (!list.length || bulkBusy) return;
+    if (!(await askConfirm(`Delete ${list.length} product${list.length === 1 ? '' : 's'} for good?\n\nThey go away from the website and the Admin list, with their supplier details. This cannot be undone. Old orders keep their details.\n\nTip: "Hide" keeps a product and can bring it back.`, { danger: true, confirmText: `Delete ${list.length}` }))) return;
+    setBulkBusy('delete'); let done = 0; const failed = [];
+    for (const p of list) {
+      setStockMsg(`Deleting ${done + failed.length + 1} of ${list.length}…`);
+      try { await removeProduct(p.id); done += 1; } catch (err) { failed.push(`${p.name}: ${err.message}`); }
+    }
+    setBulkBusy(''); setStockMsg(`${done} product${done === 1 ? '' : 's'} deleted.${failed.length ? ` Not deleted: ${failed.join('; ')}` : ''}`);
   };
   // what each Products row button will do, in plain words (Hint on hover; confirm box on phones)
   const whatHappens = (p, kind) => {
@@ -537,7 +563,15 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                         <th className="p-4"><HeadFilter label="Category" current={categoryLabel(catKey)} groups={categoryGroups(byAdded)} value={catKey} onPick={setCatKey} isDarkMode={isDarkMode} /></th>
                         <th className="p-4">Price</th>
                         <th className="p-4">Stock</th>
-                        <th className="p-4 text-center">Actions</th>
+                        <th className="p-4 text-center">
+                          <div>Actions</div>
+                          {(bulkApprovable.length > 0 || bulkDeletable.length > 0) && (
+                            <div className="mt-2 flex flex-nowrap justify-center gap-2 normal-case tracking-normal">
+                              {bulkApprovable.length > 0 && <button type="button" disabled={!!bulkBusy} onClick={approveAll} className="px-3 py-1.5 rounded text-xs font-semibold bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 whitespace-nowrap">{bulkBusy === 'approve' ? 'Approving…' : `Approve all (${bulkApprovable.length})`}</button>}
+                              {bulkDeletable.length > 0 && <button type="button" disabled={!!bulkBusy} onClick={deleteAll} className="px-3 py-1.5 rounded text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 whitespace-nowrap">{bulkBusy === 'delete' ? 'Deleting…' : `Delete all (${bulkDeletable.length})`}</button>}
+                            </div>
+                          )}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
