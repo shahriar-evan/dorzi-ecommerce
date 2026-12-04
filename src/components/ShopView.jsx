@@ -146,15 +146,28 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
           })()}
           {hasSubCategories(selectedCategory) && (() => {
             const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
-            const names = SUB_CATEGORIES[selectedCategory].flatMap((it) => (it.group ? [it.group, ...it.items] : [it.name]));
+            // groups (Western Wear, Muslim Wear) show as one chip; their items (Tops, Borka, Hijab …) only inside the group (Evan, 5 Dec 2026)
+            const names = SUB_CATEGORIES[selectedCategory].map((it) => it.group || it.name);
+            const openGroup = SUB_CATEGORIES[selectedCategory].find((it) => it.group && (same(selectedSubCategory, it.group) || it.items.some((i) => same(selectedSubCategory, i))));
             const chip = (active) => `shrink-0 px-4 py-2 rounded-full text-xs font-semibold border transition ${active ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`;
             return (
+              <>
               <div className={`${railCol ? 'lg:flex-wrap lg:overflow-visible' : 'lg:hidden'} -mx-4 px-4 mb-5 flex gap-2 overflow-x-auto pb-1`} style={{ scrollbarWidth: 'none' }}>
                 <button onClick={() => setSelectedCategory(selectedCategory)} className={chip(!selectedSubCategory)}>All</button>
                 {names.map((n) => (
-                  <button key={n} onClick={() => setSelectedSubCategory(n)} className={chip(same(selectedSubCategory, n))}>{subLabel(n)}</button>
+                  <button key={n} onClick={() => setSelectedSubCategory(n)} className={chip(same(selectedSubCategory, n) || (openGroup && openGroup.group === n))}>{subLabel(n)}</button>
                 ))}
               </div>
+              {openGroup && (
+                <div className={`${railCol ? 'lg:flex-wrap lg:overflow-visible' : 'lg:hidden'} -mx-4 px-4 -mt-2 mb-5 flex items-center gap-2 overflow-x-auto pb-1`} style={{ scrollbarWidth: 'none' }}>
+                  <span className="shrink-0 text-xs font-bold text-[#D4AF37]">{subLabel(openGroup.group)} ›</span>
+                  <button onClick={() => setSelectedSubCategory(openGroup.group)} className={chip(same(selectedSubCategory, openGroup.group))}>All</button>
+                  {openGroup.items.map((n) => (
+                    <button key={n} onClick={() => setSelectedSubCategory(n)} className={chip(same(selectedSubCategory, n))}>{subLabel(n)}</button>
+                  ))}
+                </div>
+              )}
+              </>
             );
           })()}
         </div>
