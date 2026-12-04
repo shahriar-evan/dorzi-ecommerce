@@ -54,7 +54,15 @@ async function shadhinReturn(req, res, query, body) {
       if (!r.ok && !r.pending) console.warn('ShadhinPay webhook not confirmed:', r.reason, r.orderNumber || '');
       return res.status(200).json({ status: 'received' });
     }
-    const r = await confirmShadhin({ txn: String(query.tx || '') });
+    const tx = String(query.tx || '');
+    let r = await confirmShadhin({ txn: tx });
+    // Customer came back still PENDING = they left the bKash / card page without paying (5 Dec 2026, Evan: show
+    // "payment not completed, pay again", not "we are checking"). One more look after 3 s in case it was just finishing.
+    if (!r.ok && r.pending) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      r = await confirmShadhin({ txn: tx });
+      if (!r.ok && r.pending) return back(res, 'fail', r.orderNumber, r.kind, 0);
+    }
     if (!r.ok) console.warn('ShadhinPay payment not confirmed:', r.reason, r.orderNumber || '');
     if (r.test) return back(res, 'check', r.orderNumber, r.kind, 0); // sandbox: nothing marked paid
     return back(res, r.ok ? 'ok' : (r.pending ? 'check' : 'fail'), r.orderNumber, r.kind, r.ok ? r.amount : 0);
