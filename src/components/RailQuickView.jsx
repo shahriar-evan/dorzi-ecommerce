@@ -31,12 +31,12 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = old; };
   }, [index, items.length, onClose, setIndex]);
 
-  // one fixed list (swiping never reshuffles it): the normal main photo first, each colour's photo (in the colour order),
-  // the other photos, and the background-free pictures last
+  // one fixed list (swiping never reshuffles it): the picture that was tapped on the rail (background-free) + its angles
+  // first, then the main photo, each colour's photo (in the colour order), then the other photos
   const photos = useMemo(() => {
     if (!p) return [];
     const ci = p.colorImages || {};
-    const list = [p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : []), p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : [])];
+    const list = [p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
     return [...new Set(list.filter(Boolean))].slice(0, 12);
   }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -66,7 +66,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   const pickColor = (c) => {
     setColor(c); setSize(null);
     const own = (p.colorImages || {})[c];
-    const at = own ? photos.indexOf(own) : -1;
+    const at = own && !(p.cutout && p.cutoutColor === c) ? photos.indexOf(own) : -1;
     setPhoto(at >= 0 ? at : 0);
   };
   // same stock line as the product cards / product page (follows the colour and size picked)
@@ -90,7 +90,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
       <div className="mx-auto grid min-h-full max-w-6xl grid-cols-1 md:grid-cols-2 items-center gap-6 md:gap-12 px-5 sm:px-10 pt-16 pb-10">
         {/* left: the product, big */}
         <div className="flex flex-col items-center">
-          <div className="w-full max-w-[560px] aspect-[4/5] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+          <div className="w-full max-w-[560px] aspect-[4/5] max-h-[72vh] touch-pan-y select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
             onPointerUp={(e) => {
               const st = swipe.current; swipe.current = null;
