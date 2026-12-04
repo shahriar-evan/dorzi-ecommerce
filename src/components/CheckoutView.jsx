@@ -61,9 +61,10 @@ export default function CheckoutView({
   const payAmt = payNow > 0 ? ` ${formatPrice(payNow)}` : '';
   // ShadhinPay card: only when the whole order is paid online and it is big enough; the customer pays the card fee on top
   const spCard = PAY_PROVIDER === 'shadhinpay';
-  const showCard = CARD_PAY_ON && (!spCard || (online && areaChosen && cardAllowed(payNow)));
-  const cardFee = spCard && showCard ? cardFeeFor(payNow) : 0;
-  const cardLabel = spCard ? `Pay with Card ${formatPrice(payNow + cardFee)}` : 'Pay with Card';
+  // shown from the start of Online Payment; the amount appears once the delivery area (and so the delivery charge) is known
+  const showCard = CARD_PAY_ON && (!spCard || (online && (!areaChosen || cardAllowed(payNow))));
+  const cardFee = spCard && showCard && areaChosen ? cardFeeFor(payNow) : 0;
+  const cardLabel = spCard ? (areaChosen ? `Pay with Card ${formatPrice(payNow + cardFee)}` : `Pay with Card (+${CARD_FEE_PCT}%)`) : 'Pay with Card';
   const placeLabel = placingOrder ? 'Placing order...' : (payNow > 0 ? `Place Order & Pay ${formatPrice(payNow)}` : 'Place Order');
 
   const panel = `rounded-lg border p-5 sm:p-7 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-gray-50 border-gray-200'}`;
@@ -315,7 +316,7 @@ export default function CheckoutView({
                 <>
                   {spCard ? (
                     <p className="mt-1 font-semibold">অনলাইন পেমেন্ট {Number(grandTotal).toFixed(2)} টাকা বিকাশে (নম্বর → OTP → PIN) পরিশোধ করুন। {showCard
-                      ? <>কার্ডে দিতে চাইলে Pay with Card চাপুন: কার্ডে {toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জ ({formatPrice(cardFee)}) যোগ হবে।</>
+                      ? <>কার্ডে দিতে চাইলে Pay with Card চাপুন: কার্ডে {toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জ{areaChosen ? ` (${formatPrice(cardFee)})` : ''} যোগ হবে।</>
                       : !CARD_PAY_ON ? null
                       : CARD_MIN_TOTAL > 0 ? <>{toBanglaDigits(CARD_MIN_TOTAL)} টাকা বা এর বেশি অর্ডারে কার্ডেও পেমেন্ট করা যায় ({toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জসহ)।</>
                       : <>ডেলিভারি এলাকা বাছাই করলে কার্ডেও পেমেন্ট করা যাবে ({toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জসহ)।</>}</p>

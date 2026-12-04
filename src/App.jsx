@@ -838,6 +838,8 @@ export default function App() {
   useEffect(() => { setCouponCode(''); setCouponMsg(null); }, [shopCtx && shopCtx.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const grandTotal = subtotal - discount - couponAmount - lookOff.amount + deliveryCharge;
   useEffect(() => { if (currentView === 'checkout' && cart.length) trackInitiateCheckout(cart, subtotal - discount); }, [currentView]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every visit to checkout starts with an empty city / zone / area (Evan, 5 Dec 2026): a place picked earlier is not kept
+  useEffect(() => { if (currentView === 'checkout') setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' })); }, [currentView]);
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
