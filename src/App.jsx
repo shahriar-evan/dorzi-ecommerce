@@ -1671,6 +1671,7 @@ export default function App() {
           if (!isAdminLoggedIn || !own || !canEditProduct(own)) return null;
           return () => { startEditProduct(own); setCurrentView('admin'); window.scrollTo(0, 0); };
         })()}
+        showProfit={isAdminLoggedIn && adminRole === 'owner'}
         onDelete={(() => {
           // Owner only: delete a bad product (poor quality / photos) straight from its page (same confirm as Admin → Delete)
           const own = products.find((x) => String(x.id) === String(selectedProduct.id));
