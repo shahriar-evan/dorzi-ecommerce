@@ -15,7 +15,8 @@ export function watchProducts(onData, onError, { all = false } = {}) {
   return onSnapshot(
     source,
     (snap) => {
-      const list = snap.docs.map((d) => d.data()).sort((a, b) => Number(b.id) - Number(a.id));
+      // Polo was merged into T-Shirt (5 Dec 2026): old Polo products read (and save again) as T-Shirt
+      const list = snap.docs.map((d) => { const p = d.data(); return /^polo$/i.test(String(p.category || '').trim()) ? { ...p, category: 'T-Shirt' } : p; }).sort((a, b) => Number(b.id) - Number(a.id));
       if (!snap.empty) saveProductCache(list);
       onData(list, snap.empty);
     },

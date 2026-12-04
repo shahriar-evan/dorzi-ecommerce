@@ -19,7 +19,6 @@ export const SUB_CATEGORIES = {
     { name: 'Punjabi' },
     { name: 'Katua' },
     { name: 'T-Shirt' },
-    { name: 'Polo' },
     { name: 'Jacket' },
     { name: 'Pant' },
     { name: 'Joggers & Sweats' },
@@ -77,7 +76,8 @@ export const subCategoryNames = (gender, sub) => {
 };
 
 // Old spellings saved on existing products still count (Sharee = Saree, Borkha = Borka, old Beauty products = Three Piece)
-const ALIAS = { 'ladies jacket': 'jacket', sharee: 'saree', borkha: 'borka', 'beauty products': 'three piece' };
+// Polo was merged into T-Shirt (Evan, 5 Dec 2026): products saved as Polo show under T-Shirt
+const ALIAS = { 'ladies jacket': 'jacket', sharee: 'saree', borkha: 'borka', 'beauty products': 'three piece', polo: 't-shirt' };
 const canon = (v) => { const k = String(v || '').trim().toLowerCase(); return ALIAS[k] || k; };
 const same = (a, b) => canon(a) === canon(b);
 

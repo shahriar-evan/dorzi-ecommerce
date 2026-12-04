@@ -111,7 +111,7 @@ const sectionsOf = (products, col, skip = []) => flatSubCategories(col).filter((
   key: n, label: subLabel(n), count: products.filter((p) => totalStock(p) > 0 && matchesCollectionPage(p, col, n)).length,
 })).filter((x) => x.count > 0);
 
-const MEN_GROUPS = [inPage('Men', 'Shirt'), inPage('Men', 'T-Shirt'), inPage('Men', 'Jacket'), inPage('Men', 'Polo'), inPage('Men', 'Formal Shirt')];
+const MEN_GROUPS = [inPage('Men', 'Shirt'), inPage('Men', 'T-Shirt'), inPage('Men', 'Jacket'), inPage('Men', 'Formal Shirt')];
 const WOMEN_GROUPS = [inPage('Women', 'Saree'), inPage('Women', 'Three Piece'), inPage('Women', 'Ladies Jacket'), inPage('Women', 'Tops')];
 
 // The pieces a Men / Women rail shows (home page and the top of that collection's page): a section = its products
