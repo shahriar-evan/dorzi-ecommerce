@@ -54,7 +54,11 @@ export async function createCharge({ amount, currency = 'BDT', txn, callbackUrl,
   // Straight to the vendor's page (bKash number → OTP → PIN) when ShadhinPay gives it: on 4 Dec 2026 their own
   // pay.shadhinpay.com page stopped half-way (HTML cut after the vendor logo, endless spinner), while the bKash link
   // worked end to end in sandbox. paymentUrl stays the fallback.
-  const direct = /^https:\/\/([a-z0-9-]+\.)*(bka\.sh|bkash\.com)\//i.test(String(d.vendorRedirectUrl || '')) ? d.vendorRedirectUrl : '';
+  // Card: the same pay.shadhinpay.com page also hung for Stripe on 5 Dec 2026 (no form, "Awaiting payment authentication"),
+  // so a Stripe checkout link is used directly too. The host is logged so a new kind of link can be added.
+  const vr = String(d.vendorRedirectUrl || '');
+  const direct = /^https:\/\/([a-z0-9-]+\.)*(bka\.sh|bkash\.com|stripe\.com)\//i.test(vr) ? vr : '';
+  if (vendor === 'STRIPE') console.log('ShadhinPay card link', vr ? vr.split('/').slice(0, 3).join('/') : '(none)', Object.keys(d).join(','));
   return { url: direct || d.paymentUrl, paymentId: d.paymentId };
 }
 
