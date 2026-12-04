@@ -4,11 +4,12 @@ import { X, ArrowLeft, ArrowRight } from 'lucide-react';
 import { hasSizeStock, hasColorStock, stockFor, stockForColor, stockForSize, totalStock, orderedSizes, productColors, colorOfPhoto } from '../data/catalog';
 import StockLabel from './StockLabel';
 import PriceTag from './PriceTag';
-import { Hanger } from './HangerRail';
 
 // Full-screen "look closer" view for the home showcase (HangerRail / ShoeOrbit).
 // Add to cart uses the store's normal cart (drawer -> checkout -> payment).
-export default function RailQuickView({ items, index, setIndex, onClose, formatPrice, addToCart, openProduct, hanging = true }) {
+export default function RailQuickView({ items, index, setIndex, onClose, formatPrice, addToCart, openProduct }) {
+  // opened product = a plain, bigger photo with no hanger / string (Evan, 5 Dec 2026); the rail itself still hangs
+  const hanging = false;
   const p = items[index];
   const [size, setSize] = useState(null);
   const [color, setColor] = useState(null);
@@ -30,12 +31,12 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = old; };
   }, [index, items.length, onClose, setIndex]);
 
-  // one fixed list (swiping never reshuffles it): the background-free picture + its angles, then the main photo,
-  // each colour's photo (in the colour order), then the other photos
+  // one fixed list (swiping never reshuffles it): the normal main photo first, each colour's photo (in the colour order),
+  // the other photos, and the background-free pictures last
   const photos = useMemo(() => {
     if (!p) return [];
     const ci = p.colorImages || {};
-    const list = [p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
+    const list = [p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : []), p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : [])];
     return [...new Set(list.filter(Boolean))].slice(0, 12);
   }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,11 +62,11 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
     const c = colorOfPhoto(p, photos[i]);
     if (c && c !== color && colors.includes(c)) { setColor(c); setSize(null); }
   };
-  // a colour button shows that colour's photo (the hanger picture stays while it is that colour)
+  // a colour button shows that colour's photo
   const pickColor = (c) => {
     setColor(c); setSize(null);
     const own = (p.colorImages || {})[c];
-    const at = own && !(p.cutout && p.cutoutColor === c) ? photos.indexOf(own) : -1;
+    const at = own ? photos.indexOf(own) : -1;
     setPhoto(at >= 0 ? at : 0);
   };
   // same stock line as the product cards / product page (follows the colour and size picked)
@@ -89,15 +90,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
       <div className="mx-auto grid min-h-full max-w-6xl grid-cols-1 md:grid-cols-2 items-center gap-6 md:gap-12 px-5 sm:px-10 pt-16 pb-10">
         {/* left: the product, big */}
         <div className="flex flex-col items-center">
-          {hanging && (p.cutout && p.cutoutHanger && photos[photo] === p.cutout ? (
-            <span className="block h-10 sm:h-16 w-px bg-gray-400" />
-          ) : (
-            <>
-              <span className="block h-10 sm:h-16 w-px bg-gray-400" />
-              <Hanger className="-mt-1 w-40 sm:w-56" />
-            </>
-          ))}
-          <div className="-mt-1 w-full max-w-[420px] aspect-[4/5] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+          <div className="w-full max-w-[560px] aspect-[4/5] touch-pan-y select-none cursor-grab active:cursor-grabbing"
             onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
             onPointerUp={(e) => {
               const st = swipe.current; swipe.current = null;
