@@ -19,7 +19,8 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
   const hangs = selectedCategory === 'Men' || selectedCategory === 'Women' || allPage;
   const railCollection = allPage ? 'Men' : selectedCategory;
   // the rail hangs only on the collection's own page (All chip); a sub-category (Shirt, Jacket, …) shows the card grid only
-  const railOn = hangs && !String(searchQuery || '').trim() && !selectedSubCategory;
+  // a chosen sort (price / newest) shows the sorted products straight away, without the hanger rail (Evan, 5 Dec 2026)
+  const railOn = hangs && !String(searchQuery || '').trim() && !selectedSubCategory && (!sortBy || sortBy === 'featured');
   const [railIds, setRailIds] = useState([]);
   // the pieces on the rail are listed too, at the end (the others first)
   const gridProducts = railOn && railIds.length
