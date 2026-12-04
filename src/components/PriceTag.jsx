@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOwnerCosts, maxCost } from '../ownerProfit';
 
 // Discount % from the price and the original (crossed-out) price. 0 when there is no discount.
 export const discountPct = (price, originalPrice) => {
@@ -21,9 +22,18 @@ export function DiscountBadge({ price, originalPrice, className = '' }) {
 
 // Price block: the selling price big and bold (red when it is a sale price), the old price crossed out next to it,
 // and a green "You save ..." line.
-export default function PriceTag({ price, originalPrice, formatPrice, isDarkMode, size = 'md' }) {
+export default function PriceTag({ price, originalPrice, formatPrice, isDarkMode, size = 'md', productId = null }) {
   const pct = discountPct(price, originalPrice);
   const big = size === 'lg';
+  // Owner only (cards): profit per piece next to "You save"
+  const costs = useOwnerCosts();
+  const cost = costs && productId != null ? maxCost(costs[String(productId)]) : 0;
+  const profit = cost ? Number(price) - cost : null;
+  const profitEl = profit === null ? null : (
+    <span className={`font-bold ${profit > 0 ? (isDarkMode ? 'text-sky-400' : 'text-sky-700') : 'text-red-600'}`} title={`Only the Owner sees this · cost ${formatPrice(cost)}`}>
+      Profit {formatPrice(profit)} ({Math.round((profit / cost) * 100)}%)
+    </span>
+  );
   return (
     <div>
       <div className="flex items-baseline flex-wrap gap-x-2.5 gap-y-0.5">
@@ -36,9 +46,11 @@ export default function PriceTag({ price, originalPrice, formatPrice, isDarkMode
           </span>
         )}
       </div>
-      {pct > 0 && (
-        <p className={`mt-1 ${big ? 'text-sm' : 'text-[11px]'} font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
-          You save {formatPrice(originalPrice - price)}
+      {(pct > 0 || profitEl) && (
+        <p className={`mt-1 ${big ? 'text-sm' : 'text-[11px]'} font-bold flex flex-wrap gap-x-2 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
+          {pct > 0 && <span>You save {formatPrice(originalPrice - price)}</span>}
+          {profitEl && pct > 0 && <span className="text-gray-400 font-normal">·</span>}
+          {profitEl}
         </p>
       )}
     </div>

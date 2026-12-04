@@ -84,7 +84,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                 </div>
                 <h3 onClick={() => open(p)} className={`mt-3 text-sm cursor-pointer line-clamp-1 ${ink}`}>{p.name}</h3>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
+                  <PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
                   <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className={`text-[11px] font-bold uppercase tracking-wider underline disabled:opacity-40 disabled:no-underline ${ink}`}>{soldOut(p) ? 'Sold out' : 'Add'}</button>
                 </div>
               </div>
@@ -147,7 +147,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                   </div>
                   <div className="p-3 sm:p-4 flex-1 flex flex-col">
                     <h3 onClick={() => open(p)} className={`text-sm font-bold cursor-pointer line-clamp-2 ${ink}`}>{p.name}</h3>
-                    <div className="mt-1"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
+                    <div className="mt-1"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
                     <StockLabel count={totalStock(p)} text={p.stockText} className="mt-1" />
                     <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className="mt-auto pt-3">
                       <span className={`block w-full rounded-full py-2.5 text-[11px] font-black uppercase tracking-widest ${soldOut(p) ? 'bg-gray-500/30 text-gray-500' : 'bg-[#D4AF37] text-black hover:brightness-105'}`}>{soldOut(p) ? 'Sold out' : 'Add to cart'}</span>
@@ -214,7 +214,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                 <p className={`mt-3 text-[10px] uppercase tracking-[0.3em] ${muted}`}>No. {String(i + 1).padStart(2, '0')}</p>
                 <h3 onClick={() => open(p)} className={`mt-1 font-serif text-base sm:text-lg cursor-pointer line-clamp-1 ${ink}`}>{p.name}</h3>
                 <div className="mt-1 flex items-center justify-between gap-2">
-                  <PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
+                  <PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
                   <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className={`text-[11px] font-semibold uppercase tracking-wider border-b border-current disabled:opacity-40 ${ink}`}>{soldOut(p) ? 'Sold out' : 'Add'}</button>
                 </div>
               </div>
@@ -276,7 +276,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                 </div>
                 <div className={`p-3 border-t-2 ${edge} flex-1 flex flex-col`}>
                   <h3 onClick={() => open(p)} className={`text-sm font-black uppercase cursor-pointer line-clamp-1 ${ink}`}>{p.name}</h3>
-                  <div className="mt-1"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
+                  <div className="mt-1"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
                   <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className="mt-auto pt-3">
                     <span className={`block w-full py-2.5 text-[11px] font-black uppercase tracking-widest ${soldOut(p) ? 'bg-gray-500/30 text-gray-500' : isDarkMode ? 'bg-white text-black hover:bg-[#D4AF37]' : 'bg-black text-white hover:bg-[#D4AF37] hover:text-black'}`}>{soldOut(p) ? 'Sold out' : 'Add to cart'}</span>
                   </button>
@@ -342,7 +342,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                 </div>
                 <div className="px-1.5 pt-3 pb-1 flex-1 flex flex-col">
                   <h3 onClick={() => open(p)} className={`text-sm font-bold cursor-pointer line-clamp-1 ${ink}`}>{p.name}</h3>
-                  <div className="mt-1"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
+                  <div className="mt-1"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
                   <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className="mt-auto pt-3">
                     <span className={`block w-full rounded-full py-2.5 text-[11px] font-bold ${soldOut(p) ? 'bg-gray-500/20 text-gray-500' : 'bg-[#2E8B6A] text-white hover:brightness-110'}`}>{soldOut(p) ? 'Sold out' : 'Add to cart'}</span>
                   </button>
@@ -405,7 +405,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                   <DiscountBadge price={p.price} originalPrice={p.originalPrice} className="absolute top-3 left-3" />
                 </div>
                 <h3 onClick={() => open(p)} className="mt-4 font-serif text-sm sm:text-base cursor-pointer line-clamp-1">{p.name}</h3>
-                <div className="mt-1 flex justify-center"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode /></div>
+                <div className="mt-1 flex justify-center"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode /></div>
                 <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className="mt-3 text-[10px] uppercase tracking-[0.3em] text-[#D4AF37] border-b border-[#D4AF37]/60 pb-0.5 disabled:opacity-40">{soldOut(p) ? 'Sold out' : 'Add to bag'}</button>
               </div>
             ))}
@@ -459,7 +459,7 @@ export default function ThemedHome({ theme, brandName, heroImages, heroIdx, setH
                 <DiscountBadge price={p.price} originalPrice={p.originalPrice} className="absolute top-3 left-3" />
               </div>
               <h3 onClick={() => open(p)} className={`mt-4 text-sm sm:text-base font-serif cursor-pointer line-clamp-1 ${ink}`}>{p.name}</h3>
-              <div className="mt-1 flex justify-center"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
+              <div className="mt-1 flex justify-center"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
               <button type="button" disabled={soldOut(p)} onClick={() => requestAdd(p, false)} className="mt-3 inline-block px-5 py-2 rounded-full border border-[#D4AF37] text-[#B8921F] text-[11px] font-semibold uppercase tracking-wider hover:bg-[#D4AF37]/10 disabled:opacity-40">{soldOut(p) ? 'Sold out' : 'Add to bag'}</button>
             </div>
           ))}

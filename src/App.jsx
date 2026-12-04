@@ -48,6 +48,7 @@ import Footer from './components/Footer';
 import AlertCenter from './components/AlertCenter';
 import ProductDetail from './components/ProductDetail';
 import { getPaymentUrl } from './payment';
+import { setOwnerCosts } from './ownerProfit';
 import { productIdsForLink } from './data/supplierLink';
 import { callStock, backColours } from './stockSync';
 import { initAnalytics, trackPageView, trackViewContent, trackAddToCart, trackInitiateCheckout, trackPurchase } from './analytics';
@@ -1478,6 +1479,9 @@ export default function App() {
       alert('Could not do that: ' + (err.code === 'permission-denied' ? 'you do not have permission (check the Firestore rules).' : err.message));
     }
   };
+
+  // Owner only: product cards show the profit next to "You save" (PriceTag reads this; cleared for everyone else)
+  useEffect(() => { setOwnerCosts(isAdminLoggedIn && adminRole === 'owner' ? productCosts : null); }, [isAdminLoggedIn, adminRole, productCosts]);
 
   // Owner / Manager: a pasted supplier link (ShopBase, SelfShop...) finds that product in any collection.
   // productCosts is only loaded for those two roles, so for everyone else this stays null.

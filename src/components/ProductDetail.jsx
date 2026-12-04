@@ -448,7 +448,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
                 <div className="p-3">
                   <p className="text-[10px] uppercase tracking-widest text-[#D4AF37]">{rp.category}</p>
                   <h3 className="text-xs sm:text-sm font-semibold mt-1 line-clamp-2 min-h-[2.5rem]">{rp.name}</h3>
-                  <div className="mt-2"><PriceTag price={rp.price} originalPrice={rp.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
+                  <div className="mt-2"><PriceTag productId={rp.id} price={rp.price} originalPrice={rp.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} /></div>
                 </div>
               </div>
             ))}
