@@ -1670,6 +1670,12 @@ export default function App() {
           const own = products.find((x) => String(x.id) === String(selectedProduct.id));
           if (!isAdminLoggedIn || !own || !canEditProduct(own)) return null;
           return () => { startEditProduct(own); setCurrentView('admin'); window.scrollTo(0, 0); };
+        })()}
+        onDelete={(() => {
+          // Owner only: delete a bad product (poor quality / photos) straight from its page (same confirm as Admin → Delete)
+          const own = products.find((x) => String(x.id) === String(selectedProduct.id));
+          if (!isAdminLoggedIn || adminRole !== 'owner' || !isCloud || !own) return null;
+          return async () => { if (await deleteProduct(own.id)) goBack(); };
         })()} />}
 
       {currentView === 'tracking' && <OrderTracking customerUser={customerUser} onSignIn={handleCustomerSignIn} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
