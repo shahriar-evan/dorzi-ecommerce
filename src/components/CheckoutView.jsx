@@ -64,7 +64,7 @@ export default function CheckoutView({
   // shown from the start of Online Payment; the amount appears once the delivery area (and so the delivery charge) is known
   const showCard = CARD_PAY_ON && (!spCard || (online && (!areaChosen || cardAllowed(payNow))));
   const cardFee = spCard && showCard && areaChosen ? cardFeeFor(payNow) : 0;
-  const cardLabel = spCard ? (areaChosen ? `Pay with Card ${formatPrice(payNow + cardFee)}` : `Pay with Card (+${CARD_FEE_PCT}%)`) : 'Pay with Card';
+  const cardLabel = spCard ? (areaChosen ? `Pay with Card ${formatPrice(payNow + cardFee)}`: 'Pay with Card') : 'Pay with Card';
   const placeLabel = placingOrder ? 'Placing order...' : (payNow > 0 ? `Place Order & Pay ${formatPrice(payNow)}` : 'Place Order');
 
   const panel = `rounded-lg border p-5 sm:p-7 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-gray-50 border-gray-200'}`;
