@@ -135,7 +135,7 @@ function ZoomViewer({ photos, index, onIndex, onClose }) {
   );
 }
 
-export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, supplier = null, canModerate = false, mediaKit = null }) {
+export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, onDelete = null, supplier = null, canModerate = false, mediaKit = null }) {
   const [rv, setRv] = useState(null); // { count, avg } from the reviews below
   // Always use the latest version of the product (admin may have changed stock)
   const live = (products || []).find((p) => p.id === product.id) || product;
@@ -325,7 +325,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
               <p className="text-xs font-semibold mb-2">
                 Size: <span className="font-normal text-gray-500">{size || 'select a size'}</span>
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-start gap-2">
                 {sizes.map((s) => {
                   const left = stockForSize(live, s);
                   return (
@@ -335,10 +335,14 @@ export default function ProductDetail({ product, products, addToCart, calculateD
                     </button>
                   );
                 })}
+                {/* Owner only (App passes onDelete): remove a bad product right here */}
+                {onDelete && <button type="button" onClick={onDelete} className="ml-auto px-4 py-2 rounded text-xs font-bold uppercase tracking-wider bg-red-600 text-white hover:bg-red-700" title="Owner only: delete this product for good">Delete product</button>}
               </div>
               {size && available <= 0 && <p className="text-xs font-semibold text-red-500 mt-2">Out of stock in size {size}{byColor && color ? `, ${color}` : ''}</p>}
             </div>
           )}
+
+          {!sized && onDelete && <div className="flex"><button type="button" onClick={onDelete} className="ml-auto px-4 py-2 rounded text-xs font-bold uppercase tracking-wider bg-red-600 text-white hover:bg-red-700" title="Owner only: delete this product for good">Delete product</button></div>}
 
           {byColor && !sized && color && !soldOut && available <= 0 && <p className="text-xs font-semibold text-red-500">Out of stock in {color}</p>}
           {!sized && !soldOut && total <= 5 && <p className="text-xs font-semibold text-orange-600">Hurry! Only {total} left.</p>}
