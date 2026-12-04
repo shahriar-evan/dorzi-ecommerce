@@ -133,7 +133,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
         <div className="w-full max-w-md md:justify-self-start">
           <p className="text-[11px] tracking-[0.25em] text-gray-500">{String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</p>
           <h2 className="mt-2 text-2xl sm:text-3xl font-bold leading-tight">{p.name}</h2>
-          <div className="mt-2"><PriceTag price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={false} /></div>
+          <div className="mt-2"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={false} /></div>
           <StockLabel count={stockCount} text={p.stockText} className="mt-3" />
 
           {colors.length > 1 && (

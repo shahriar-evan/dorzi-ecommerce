@@ -50,7 +50,7 @@ export default function ShopView({ requestAdd, addToCart, filteredProducts, form
                           {product.name}
                         </h3>
                         <div className="mt-2">
-                          <PriceTag price={product.price} originalPrice={product.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
+                          <PriceTag productId={product.id} price={product.price} originalPrice={product.originalPrice} formatPrice={formatPrice} isDarkMode={isDarkMode} />
                         </div>
                         <StockLabel count={totalStock(product)} text={product.stockText} className="mt-1.5" />
                       </div>
