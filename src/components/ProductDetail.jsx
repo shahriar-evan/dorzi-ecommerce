@@ -2,7 +2,7 @@ import PriceTag, { DiscountBadge } from './PriceTag';
 import React, { useState, useRef, useEffect } from 'react';
 import Img from './Img';
 import { Heart, ZoomIn, X, Truck, Clock, Wallet, ChevronUp } from 'lucide-react';
-import { deliveryFee, normalizeSettings, deliveryNote, freeDeliveryMissing, toBanglaDigits, bestDiscount, nextReward } from '../data/shopConfig';
+import { deliveryFee, normalizeSettings, deliveryNote, toBanglaDigits, bestDiscount, nextReward } from '../data/shopConfig';
 import WhatsAppButton, { WhatsAppIcon } from './WhatsAppButton';
 import { waOrderLink, waProductLines } from '../whatsappOrder';
 import StockLabel from './StockLabel';
@@ -176,7 +176,6 @@ export default function ProductDetail({ product, products, addToCart, calculateD
   const baseTotal = (cartSubtotal || 0) + thisTotal;
   const discHit = bestDiscount(baseTotal, stP);
   const netTotal = baseTotal - discHit.amount;
-  const missFree = freeDeliveryMissing(netTotal, stP);
   const nextRw = nextReward(baseTotal, stP);
   const unitsAll = (cartSubtotal > 0 ? cartUnits : 0) + qty;
   const feeCod = area ? deliveryFee(area, 'Cash on Delivery', netTotal, stP, unitsAll) : 0;
@@ -390,7 +389,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
           {/* Delivery information */}
           {(() => {
             const st = stP;
-            const miss = missFree;
+            // "add ৳X more for free delivery" is not shown here: the note above already says the free-delivery amount (Evan, 5 Dec 2026)
             const reward = nextRw;
             const units = (cartSubtotal > 0 ? cartUnits : 0) + qty;
             return (
@@ -401,7 +400,6 @@ export default function ProductDetail({ product, products, addToCart, calculateD
                   <Truck size={16} className="mt-0.5 shrink-0 text-[#D4AF37]" />
                   <div>
                     <p>{deliveryNote(st, units).bn}</p>
-                    {miss > 0 && <p className="mt-1 font-semibold">আরও {toBanglaDigits(miss)} টাকার পণ্য যোগ করলে ডেলিভারি চার্জ ফ্রি পাবেন।</p>}
                     {reward && reward.missing > 0 && reward.missing <= 1500 && (
                       <p className="mt-1 font-semibold">আরও {toBanglaDigits(reward.missing)} টাকার পণ্য যোগ করলে {reward.rule.type === 'percent' ? `${toBanglaDigits(reward.rule.value)}% ছাড়` : `${toBanglaDigits(reward.rule.value)} টাকা ছাড়`} পাবেন।</p>
                     )}
