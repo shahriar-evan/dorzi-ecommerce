@@ -1,5 +1,5 @@
 // Products whose main photo shows a FOLDED shirt (a near-square flat lay), found from the photo's cut-out shape
-// (height / width <= 1.1; scripts/cutouts). In the Shirt and Formal Shirt lists they come after the long photos
+// (height / width <= 1.1; scripts/cutouts). In the Shirt list they come after the long photos
 // (hanging or worn), which look better at the top. A new product is not in this list, so it counts as a long photo.
 export const FOLDED_PHOTO_IDS = new Set([
   '1794600011000',

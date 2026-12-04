@@ -23,8 +23,9 @@ export function watchProducts(onData, onError, { all = false } = {}) {
   );
 }
 
-// Polo was merged into T-Shirt (5 Dec 2026): old Polo products read (and save again) as T-Shirt, on every load path
-const fixCategory = (p) => (p && /^polo$/i.test(String(p.category || "").trim()) ? { ...p, category: "T-Shirt" } : p);
+// Merged on 5 Dec 2026: Polo -> T-Shirt, Formal Shirt -> Shirt. Old products read (and save again) under the new name, on every load path
+const MERGED = { polo: "T-Shirt", "formal shirt": "Shirt" };
+const fixCategory = (p) => { const to = p && MERGED[String(p.category || "").trim().toLowerCase()]; return to ? { ...p, category: to } : p; };
 
 // Customers: the approved products from the server's cached list (one request instead of ~260 Firestore reads per visit).
 // Resolves to the list, or rejects (then the caller watches Firestore as before).
