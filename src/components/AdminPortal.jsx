@@ -97,6 +97,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
   const noneCount = products.filter(isNoStock).length;
   // several products can be approved / hidden at the same time: each button only waits for its own product
   const [opBusy, setOpBusy] = React.useState({});
+  const [subOpen, setSubOpen] = React.useState(false); // product form: Sub Category drop-down open
   const stockOp = async (op, p) => {
     if (op === 'hide' && !(await askConfirm(`Take "${p.name}" off the website? It comes back when someone approves it.`))) return;
     const k = `${op}:${p.id}`;
@@ -801,52 +802,60 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                       </select>
                     </div>
 
-                    {hasSubCategories(newProductForm.gender) && (
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-gray-500 mb-1">Sub Category *</label>
-                        <select
-                          value={newProductForm.category}
-                          onChange={e => setNewProductForm({...newProductForm, category: e.target.value})}
-                          className={`w-full border p-3 text-xs rounded ${isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-gray-50 border-gray-300 text-black'}`}
-                        >
-                          {SUB_CATEGORIES[newProductForm.gender].map(item => item.group ? (
-                            <optgroup key={item.group} label={item.group}>
-                              {item.items.map(i => <option key={i} value={i}>{subLabel(i)}</option>)}
-                            </optgroup>
-                          ) : (
-                            <option key={item.name} value={item.name}>{subLabel(item.name)}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    {/* Sub Category: one drop-down with the main sub-category (one pick) and every other place to also show it in
+                        (ticks) — the separate "Also show in" box is gone (Evan, 5 Dec 2026) */}
                     {hasSubCategories(newProductForm.gender) && (() => {
                       const also = newProductForm.alsoShowIn || [];
                       const own = `${newProductForm.gender}:${newProductForm.category}`;
                       const toggle = (k) => setNewProductForm(prev => ({ ...prev, alsoShowIn: (prev.alsoShowIn || []).includes(k) ? (prev.alsoShowIn || []).filter(x => x !== k) : [...(prev.alsoShowIn || []), k] }));
+                      const pickMain = (name) => setNewProductForm(prev => ({ ...prev, category: name, alsoShowIn: (prev.alsoShowIn || []).filter(x => x !== `${prev.gender}:${name}`) }));
+                      const mains = SUB_CATEGORIES[newProductForm.gender].flatMap(item => item.group ? item.items.map(i => ({ name: i, group: item.group })) : [{ name: item.name }]);
                       const places = allPlaces().filter(pl => pl.key !== own);
+                      const alsoNames = also.map(k => { const pl = allPlaces().find(x => x.key === k); return pl ? subLabel(pl.name) : null; }).filter(Boolean);
+                      const box = isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-gray-50 border-gray-300 text-black';
                       return (
                         <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-gray-500 mb-2">Also show in (optional) — tick every place this product should appear</label>
-                          <div className={`border rounded p-3 space-y-3 ${isDarkMode ? 'border-gray-700 bg-[#121212]' : 'border-gray-300 bg-gray-50'}`}>
-                            {Object.keys(SUB_CATEGORIES).map(col => {
-                              const list = places.filter(pl => pl.collection === col);
-                              if (!list.length) return null;
-                              return (
-                                <div key={col}>
-                                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37] mb-1.5">{COLLECTION_LABELS[col]}</p>
-                                  <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                                    {list.map(pl => (
-                                      <label key={pl.key} className="flex items-center gap-2 text-xs cursor-pointer select-none">
-                                        <input type="checkbox" checked={also.includes(pl.key)} onChange={() => toggle(pl.key)} className="w-4 h-4 accent-[#D4AF37]" />
-                                        {subLabel(pl.name)}
-                                      </label>
-                                    ))}
-                                  </div>
+                          <label className="block text-xs font-semibold text-gray-500 mb-1">Sub Category * <span className="font-normal">(first = main place; tick more to also show it there)</span></label>
+                          <button type="button" onClick={() => setSubOpen(o => !o)} className={`w-full border p-3 text-xs rounded flex items-center justify-between gap-2 text-left ${box} ${subOpen ? 'border-[#D4AF37]' : ''}`}>
+                            <span className="min-w-0 truncate"><strong>{subLabel(newProductForm.category) || 'Choose'}</strong>{alsoNames.length ? <span className="text-gray-500"> + also in {alsoNames.join(', ')}</span> : ''}</span>
+                            <span aria-hidden="true">{subOpen ? '▴' : '▾'}</span>
+                          </button>
+                          {subOpen && (
+                            <div className={`mt-1 border rounded p-3 space-y-3 ${box}`}>
+                              <div>
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37] mb-1.5">Main · {COLLECTION_LABELS[newProductForm.gender]}</p>
+                                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                                  {mains.map(m => (
+                                    <label key={m.name} className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                                      <input type="radio" name="main-sub" checked={newProductForm.category === m.name} onChange={() => pickMain(m.name)} className="w-4 h-4 accent-[#D4AF37]" />
+                                      {m.group ? `${m.group} · ` : ''}{subLabel(m.name)}
+                                    </label>
+                                  ))}
                                 </div>
-                              );
-                            })}
-                          </div>
-                          <p className="text-[11px] text-gray-500 mt-1">Same product and same stock, also shown in every ticked place. Leave all unticked to show it only in its own category.</p>
+                              </div>
+                              {Object.keys(SUB_CATEGORIES).map(col => {
+                                const list = places.filter(pl => pl.collection === col);
+                                if (!list.length) return null;
+                                return (
+                                  <div key={col}>
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Also in · {COLLECTION_LABELS[col]}</p>
+                                    <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                                      {list.map(pl => (
+                                        <label key={pl.key} className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                                          <input type="checkbox" checked={also.includes(pl.key)} onChange={() => toggle(pl.key)} className="w-4 h-4 accent-[#D4AF37]" />
+                                          {subLabel(pl.name)}
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              <div className="flex justify-between items-center gap-2">
+                                <p className="text-[11px] text-gray-500">Same product and same stock in every ticked place.</p>
+                                <button type="button" onClick={() => setSubOpen(false)} className="px-3 py-1.5 rounded bg-[#D4AF37] text-black text-xs font-bold">Done</button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
