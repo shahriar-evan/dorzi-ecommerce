@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import Img from './Img';
 import SearchSelect from './SearchSelect';
 import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
+import { cardAllowed, cardFeeFor, CARD_FEE_PCT, CARD_MIN_TOTAL } from '../data/cardFee';
 import { Trash2 } from 'lucide-react';
-import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
+import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
 
 // promo code box: type a code, Apply (or Remove the applied one)
 function PromoBox({ couponCode, couponMsg, onApply, isDarkMode }) {
@@ -55,9 +56,14 @@ export default function CheckoutView({
   const areaChosen = !!checkoutForm.deliveryArea;
   // what the customer pays online when pressing Place Order: Online Payment = everything, Cash on Delivery = the delivery charge
   const payNow = !ONLINE_PAY_ON ? 0 : online ? grandTotal : (areaChosen ? deliveryCharge : 0);
-  // UddoktaPay: the pay button is always shown (bKash / Nagad), even before a delivery area is chosen
-  const showPayBtn = payNow > 0 || (PAY_PROVIDER === 'uddokta' && ONLINE_PAY_ON);
+  // UddoktaPay / ShadhinPay: the pay button is always shown (bKash), even before a delivery area is chosen
+  const showPayBtn = payNow > 0 || (PAY_PROVIDER !== 'sslcommerz' && ONLINE_PAY_ON);
   const payAmt = payNow > 0 ? ` ${formatPrice(payNow)}` : '';
+  // ShadhinPay card: only when the whole order is paid online and it is big enough; the customer pays the card fee on top
+  const spCard = PAY_PROVIDER === 'shadhinpay';
+  const showCard = CARD_PAY_ON && (!spCard || (online && areaChosen && cardAllowed(payNow)));
+  const cardFee = spCard && showCard ? cardFeeFor(payNow) : 0;
+  const cardLabel = spCard ? `Pay with Card ${formatPrice(payNow + cardFee)}` : cardLabel;
   const placeLabel = placingOrder ? 'Placing order...' : (payNow > 0 ? `Place Order & Pay ${formatPrice(payNow)}` : 'Place Order');
 
   const panel = `rounded-lg border p-5 sm:p-7 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-gray-50 border-gray-200'}`;
@@ -280,10 +286,10 @@ export default function CheckoutView({
             {showPayBtn ? (
               <div className="hidden lg:flex flex-col gap-3">
                 <button type="submit" name="payvia" value="bkash" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#E2136E] text-white font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
-                  {placingOrder ? 'Placing order...' : `${PAY_PROVIDER === 'uddokta' ? 'Pay with bKash / Nagad' : 'Pay with bKash'}${payAmt}`}
+                  {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL}${payAmt}`}
                 </button>
-                {CARD_PAY_ON && <button type="submit" name="payvia" value="card" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
-                  {placingOrder ? 'Placing order...' : `${PAY_PROVIDER === 'uddokta' ? 'Pay with Card' : 'Pay with Card / Bank'}${payAmt}`}
+                {showCard && <button type="submit" name="payvia" value="card" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
+                  {placingOrder ? 'Placing order...' : cardLabel}
                 </button>}
               </div>
             ) : (
@@ -307,7 +313,11 @@ export default function CheckoutView({
               )}
               {online ? (
                 <>
-                  {PAY_PROVIDER === 'uddokta' ? (
+                  {spCard ? (
+                    <p className="mt-1 font-semibold">অনলাইন পেমেন্ট {Number(grandTotal).toFixed(2)} টাকা বিকাশে (নম্বর → OTP → PIN) পরিশোধ করুন। {showCard
+                      ? <>কার্ডে দিতে চাইলে Pay with Card চাপুন: কার্ডে {toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জ ({formatPrice(cardFee)}) যোগ হবে।</>
+                      : <>{toBanglaDigits(CARD_MIN_TOTAL)} টাকা বা এর বেশি অর্ডারে কার্ডেও পেমেন্ট করা যায় ({toBanglaDigits(CARD_FEE_PCT)}% কার্ড চার্জসহ)।</>}</p>
+                  ) : PAY_PROVIDER === 'uddokta' ? (
                     <>
                       <p className="mt-1 font-semibold">অনলাইন পেমেন্ট {Number(grandTotal).toFixed(2)} টাকা {CARD_PAY_ON ? 'বিকাশ, নগদ বা কার্ডের' : 'বিকাশ বা নগদের'} মাধ্যমে পরিশোধ করতে পারবেন। {CARD_PAY_ON ? 'বিকাশ/নগদে দিতে Pay with bKash / Nagad এবং কার্ডে দিতে Pay with Card এ ক্লিক করুন।' : 'Pay with bKash / Nagad এ ক্লিক করে পেমেন্ট পেজে নম্বর দিন।'}</p>
                     </>
@@ -318,11 +328,11 @@ export default function CheckoutView({
                   )}
                 </>
               ) : !ONLINE_PAY_ON ? null : areaChosen && deliveryCharge > 0 ? (
-                <p className="mt-1 font-semibold">{PAY_PROVIDER === 'uddokta'
-                  ? <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ bKash বা Nagad এর মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>
+                <p className="mt-1 font-semibold">{PAY_PROVIDER !== 'sslcommerz'
+                  ? <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ {MFS_BN} এর মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>
                   : <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ bKash বা কার্ডের মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>}</p>
               ) : !areaChosen ? (
-                <p className="mt-1 font-semibold">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে অনলাইনে {PAY_PROVIDER === 'uddokta' ? 'bKash বা Nagad' : 'bKash বা কার্ড'} এর মাধ্যমে দিতে হবে</p>
+                <p className="mt-1 font-semibold">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে অনলাইনে {PAY_PROVIDER !== 'sslcommerz' ? MFS_BN : 'bKash বা কার্ড'} এর মাধ্যমে দিতে হবে</p>
               ) : null}
             </div>
           </div>
@@ -349,10 +359,10 @@ export default function CheckoutView({
           {showPayBtn ? (
             <div className="flex-1 flex flex-col gap-1.5">
               <button type="submit" name="payvia" value="bkash" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-[#E2136E] text-white font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
-                {placingOrder ? 'Placing order...' : `${PAY_PROVIDER === 'uddokta' ? 'Pay with bKash / Nagad' : 'Pay with bKash'}${payAmt}`}
+                {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL}${payAmt}`}
               </button>
-              {CARD_PAY_ON && <button type="submit" name="payvia" value="card" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
-                {placingOrder ? 'Placing order...' : `${PAY_PROVIDER === 'uddokta' ? 'Pay with Card' : 'Pay with Card / Bank'}${payAmt}`}
+              {showCard && <button type="submit" name="payvia" value="card" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
+                {placingOrder ? 'Placing order...' : cardLabel}
               </button>}
             </div>
           ) : (

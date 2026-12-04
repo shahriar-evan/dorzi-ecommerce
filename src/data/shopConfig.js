@@ -26,10 +26,16 @@ export const FREE_DELIVERY_FOR = ['online', 'cod', 'both'];
 // SSLCommerz online payment (and the COD delivery-charge advance) is OFF until a live merchant account exists.
 // Switch it on by setting VITE_ONLINE_PAY=on in Vercel (Environment Variables) and redeploying.
 export const ONLINE_PAY_ON = import.meta.env.VITE_ONLINE_PAY === 'on';
-// Which gateway takes the online payment: 'sslcommerz' (default) or 'uddokta' (set VITE_PAY_PROVIDER=uddokta)
-export const PAY_PROVIDER = import.meta.env.VITE_PAY_PROVIDER === 'uddokta' ? 'uddokta' : 'sslcommerz';
-// With UddoktaPay: shows the separate "Pay with Card" button (set VITE_CARD_PAY=on only after the Stripe gateway is LIVE)
-export const CARD_PAY_ON = PAY_PROVIDER !== 'uddokta' || import.meta.env.VITE_CARD_PAY === 'on';
+// Which gateway takes the online payment: 'sslcommerz' (default), 'uddokta' (VITE_PAY_PROVIDER=uddokta)
+// or 'shadhinpay' (VITE_PAY_PROVIDER=shadhinpay: bKash number → OTP → PIN, card via Stripe)
+const PROVIDERS = ['uddokta', 'shadhinpay'];
+export const PAY_PROVIDER = PROVIDERS.includes(import.meta.env.VITE_PAY_PROVIDER) ? import.meta.env.VITE_PAY_PROVIDER : 'sslcommerz';
+// With UddoktaPay / ShadhinPay: shows the separate "Pay with Card" button (set VITE_CARD_PAY=on only after the card gateway is LIVE).
+// ShadhinPay shows it only on bigger full online payments, with the card fee on top (src/data/cardFee.js).
+export const CARD_PAY_ON = PAY_PROVIDER === 'sslcommerz' || import.meta.env.VITE_CARD_PAY === 'on';
+// The mobile-money button's name for the chosen gateway (ShadhinPay has bKash only for now)
+export const MFS_LABEL = PAY_PROVIDER === 'uddokta' ? 'bKash / Nagad' : 'bKash';
+export const MFS_BN = PAY_PROVIDER === 'uddokta' ? 'বিকাশ বা নগদ' : 'বিকাশ';
 export const PAYMENT_METHODS = ['Cash on Delivery', 'Online Payment'];
 export const PAYMENT_METHOD_BN = { 'Cash on Delivery': 'ক্যাশ অন ডেলিভারি', 'Online Payment': 'অনলাইন পেমেন্ট' };
 

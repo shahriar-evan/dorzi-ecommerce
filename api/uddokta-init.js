@@ -1,4 +1,6 @@
-// Vercel serverless function: opens an UddoktaPay payment page (bKash / Nagad / Rocket ...) for an order that is already saved.
+// Vercel serverless function: opens the online payment page for an order that is already saved:
+//   UddoktaPay (bKash / Nagad TrxID page) or, with body.gateway = 'shadhinpay', ShadhinPay (bKash number → OTP → PIN, card).
+// (One file for both: Vercel Hobby allows only 12 functions.)
 // The amount always comes from the saved order, never from the browser. The API key stays here on the server.
 //
 // Environment variables (Vercel -> Project -> Settings -> Environment Variables):
@@ -6,15 +8,17 @@
 //   UDDOKTAPAY_API_KEY    API key from the UddoktaPay dashboard
 import { SITE, getOrder, amountDue, verifyOrderPrices } from './_sslc.js';
 import { uddoktaConfigured, UDDOKTA_BASE, UDDOKTA_KEY } from './_uddokta.js';
+import { shadhinConfigured, createShadhinPayment } from './_shadhinpay.js';
 
 export const config = { maxDuration: 30 };
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  if (!uddoktaConfigured()) return res.status(503).json({ error: 'Online payment is not set up yet.' });
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const shadhin = body.gateway === 'shadhinpay';
+    if (shadhin ? !shadhinConfigured() : !uddoktaConfigured()) return res.status(503).json({ error: 'Online payment is not set up yet.' });
     const orderNumber = String(body.orderNumber || '');
     const order = await getOrder(orderNumber);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
@@ -25,6 +29,16 @@ export default async function handler(req, res) {
     if (!check.ok) {
       console.warn('Order price check failed', orderNumber, check.problems.join('; '));
       return res.status(409).json({ error: 'The prices in this order do not match the store. Please empty your cart and order again.' });
+    }
+
+    if (shadhin) {
+      const method = body.method === 'card' ? 'card' : 'bkash';
+      try {
+        const sp = await createShadhinPayment({ orderNumber, order, due, method, site: SITE });
+        return res.status(200).json({ url: sp.url, kind: due.kind, amount: sp.amount, fee: sp.fee });
+      } catch (e) {
+        return res.status(e.status || 502).json({ error: e.message || 'The payment page could not be opened. Please try again.' });
+      }
     }
 
     const c = order.customer || {};

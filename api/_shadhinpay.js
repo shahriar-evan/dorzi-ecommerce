@@ -1,0 +1,137 @@
+// Shared ShadhinPay settings + payment check. Files starting with "_" are not public endpoints.
+// Customer pays on ShadhinPay's hosted page (bKash number → OTP → PIN, or card via Stripe); docs: shadhinpay.com/docs/developers
+//
+// Environment variables (Vercel → Settings → Environment Variables, Production):
+//   SHADHINPAY_CLIENT_ID     SM_...  (Settings → Profile → Client ID)
+//   SHADHINPAY_BUSINESS_ID   SB_...  (the Dorzi business)
+//   SHADHINPAY_API_KEY       SPay_... (Business → Manage API Keys; shown once)
+//   SHADHINPAY_LIVE          "true" only after the vendors' Sandbox switch is OFF. While not "true", payments are
+//                            checked but NEVER mark a real order Paid (sandbox money is not real).
+import { getOrder, markPaid } from './_sslc.js';
+import { cardAllowed, cardFeeFor } from '../src/data/cardFee.js';
+
+const BASE = 'https://request.shadhinpay.com/api/v1';
+const CLIENT = process.env.SHADHINPAY_CLIENT_ID || '';
+const BUSINESS = process.env.SHADHINPAY_BUSINESS_ID || '';
+const KEY = process.env.SHADHINPAY_API_KEY || '';
+export const SP_LIVE = String(process.env.SHADHINPAY_LIVE || '').toLowerCase() === 'true';
+export const shadhinConfigured = () => !!(CLIENT && BUSINESS && KEY);
+
+const headers = (extra = {}) => ({ 'Client-Id': CLIENT, 'Business-Id': BUSINESS, 'X-Api-Key': KEY, Accept: 'application/json', ...extra });
+const cleanOrder = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+// bKash wants a Bangladeshi mobile number: 01XXXXXXXXX
+const bdPhone = (p) => {
+  const d = String(p || '').replace(/[^0-9]/g, '');
+  const m = d.match(/(01[3-9][0-9]{8})$/);
+  return m ? m[1] : '';
+};
+
+// What the customer pays for this order online, by method. Card only on bigger full payments, with the card fee on top.
+// Returns { amount, fee } or { error }
+export function chargeFor(due, method) {
+  if (method !== 'card') return { amount: due.amount, fee: 0 };
+  if (due.kind !== 'full' || !cardAllowed(due.amount)) return { error: 'Card payment is only for orders paid in full online above the card minimum.' };
+  const fee = cardFeeFor(due.amount);
+  return { amount: due.amount + fee, fee };
+}
+
+// Opens a ShadhinPay checkout. The amount comes from the saved order (never the browser).
+// Returns { url } or throws.
+export async function createShadhinPayment({ orderNumber, order, due, method, site }) {
+  const charge = chargeFor(due, method);
+  if (charge.error) { const e = new Error(charge.error); e.status = 400; throw e; }
+  const c = order.customer || {};
+  const phone = bdPhone(c.phone || order.phone);
+  if (!phone) { const e = new Error('A Bangladeshi mobile number is needed for online payment.'); e.status = 400; throw e; }
+  // unique per attempt (ShadhinPay wants merchantTxnId unique per business); the order number travels in valueA
+  const txn = `${orderNumber}-${due.kind === 'advance' ? 'a' : 'f'}-${Date.now().toString(36)}`;
+  const r = await fetch(`${BASE}/payment/create`, {
+    method: 'POST',
+    headers: headers({ 'Content-Type': 'application/json', 'X-Idempotency-Key': txn }),
+    body: JSON.stringify({
+      amount: charge.amount.toFixed(2),
+      currency: 'BDT',
+      merchantTxnId: txn,
+      callbackUrl: `${site}/api/uddokta-callback?gw=sp&tx=${encodeURIComponent(txn)}`,
+      preferredVendor: method === 'card' ? 'STRIPE' : 'BKASH',
+      customerPhone: phone,
+      ...(order.email ? { customerEmail: String(order.email).slice(0, 120) } : {}),
+      description: `Dorzi order ${orderNumber}`,
+      valueA: orderNumber,
+      valueB: due.kind,
+      valueC: method === 'card' ? 'card' : 'bkash',
+      valueD: String(charge.fee),
+      expiresInMinutes: 15,
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const d = (j && j.data) || {};
+  if (j.status !== 'success' || !d.paymentUrl) {
+    console.error('ShadhinPay create failed', r.status, j.errorType, j.message, JSON.stringify(j.data || {}).slice(0, 300));
+    const e = new Error('The payment page could not be opened. Please try again.'); e.status = 502; throw e;
+  }
+  return { url: d.paymentUrl, amount: charge.amount, fee: charge.fee };
+}
+
+async function readPayment(paymentId) {
+  const r = await fetch(`${BASE}/payment/${encodeURIComponent(paymentId)}`, { headers: headers() });
+  const j = await r.json().catch(() => ({}));
+  return j.status === 'success' ? j.data : null;
+}
+
+async function findByTxn(txn) {
+  const r = await fetch(`${BASE}/payment/list?${new URLSearchParams({ merchantTxnId: txn, size: '5' })}`, { headers: headers() });
+  const j = await r.json().catch(() => ({}));
+  const list = (j && j.data && j.data.content) || [];
+  return list.find((p) => p.merchantTxnId === txn) || null;
+}
+
+const looksSandbox = (p) => {
+  const env = String(p.environment || p.mode || p.env || '').toUpperCase();
+  return p.sandbox === true || p.isSandbox === true || p.testMode === true || env === 'TEST' || env === 'SANDBOX' || /SANDBOX/i.test(String(p.vendorLabel || ''));
+};
+
+// Asks ShadhinPay (server to server) whether the payment is really done, checks it against the saved order, marks it Paid.
+// Never trusts the browser or the webhook body: only ShadhinPay's own read answer + our saved order decide.
+// Give it { paymentId } (webhook) or { txn } (customer coming back). Returns { ok, pending, orderNumber, kind, amount, reason }
+export async function confirmShadhin({ paymentId, txn }) {
+  let p = null;
+  if (paymentId && /^[A-Za-z0-9_-]{6,80}$/.test(String(paymentId))) p = await readPayment(paymentId);
+  else if (txn && /^[A-Za-z0-9_-]{6,80}$/.test(String(txn))) {
+    const found = await findByTxn(txn);
+    p = found && found.paymentId ? (await readPayment(found.paymentId)) || found : found;
+  }
+  if (!p) return { ok: false, reason: 'payment not found' };
+  const orderNumber = cleanOrder(p.valueA || String(p.merchantTxnId || '').split('-')[0]);
+  const kind = p.valueB === 'advance' ? 'advance' : 'full';
+  const status = String(p.status || '').toUpperCase();
+  if (status !== 'COMPLETED') return { ok: false, pending: status === 'PENDING' || status === 'INITIATED', orderNumber, kind, reason: `status ${status || 'unknown'}` };
+  if (!SP_LIVE || looksSandbox(p)) {
+    console.warn('ShadhinPay sandbox payment: order NOT marked paid', orderNumber, p.paymentId, SP_LIVE ? '(sandbox flag on payment)' : '(SHADHINPAY_LIVE not true)');
+    return { ok: false, test: true, orderNumber, kind, amount: Number(p.amount), reason: 'sandbox payment' };
+  }
+  const order = await getOrder(orderNumber);
+  if (!order) return { ok: false, orderNumber, kind, reason: 'order not found' };
+  if (order.paymentMethod === 'Manual bKash / Nagad') return { ok: false, orderNumber, kind, reason: 'manual payment order' };
+  if (String(p.currency || 'BDT').toUpperCase() !== 'BDT') return { ok: false, orderNumber, kind, reason: 'currency' };
+  const amount = Number(p.amount);
+  const base = kind === 'advance'
+    ? (order.paymentMethod === 'Online Payment' ? null : Number(order.shipping) || 0)
+    : (order.paymentMethod === 'Online Payment' ? Number(order.total) : null);
+  if (base === null || !(base > 0)) return { ok: false, orderNumber, kind, reason: 'payment type does not match the order' };
+  if (kind === 'full' && order.paymentStatus === 'Paid') return { ok: true, orderNumber, kind, amount, already: true };
+  if (kind === 'advance' && order.advancePaid > 0) return { ok: true, orderNumber, kind, amount, already: true };
+  // bKash: exactly the due amount. Card: the due amount + the card fee (whole taka, as charged).
+  const card = String(p.vendor || '').toUpperCase() === 'STRIPE' || p.valueC === 'card';
+  const okAmount = Math.abs(amount - base) < 0.01 || (card && kind === 'full' && Math.abs(amount - (base + cardFeeFor(base))) < 0.01);
+  if (!okAmount) return { ok: false, orderNumber, kind, reason: `amount mismatch ${amount} vs ${base}` };
+  const fee = Math.round((amount - base) * 100) / 100;
+  await markPaid(orderNumber, {
+    gateway: 'ShadhinPay',
+    tranId: String(p.paymentId || ''),
+    bankTranId: String(p.vendorTxnId || p.providerTxnId || p.trxId || ''),
+    channel: `${String(p.vendor || '')}${fee > 0 ? ` (card fee ৳${fee})` : ''}`,
+    amount,
+  }, kind);
+  return { ok: true, orderNumber, kind, amount };
+}
