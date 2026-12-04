@@ -14,9 +14,11 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView }) {
   const check = status === 'check';
   const due = status === 'due'; // from a reminder (phone / email): the order waits for payment
   const tone = ok ? { ring: '#22c55e', soft: 'rgba(34,197,94,.14)', Icon: Check } : (check || due) ? { ring: '#f59e0b', soft: 'rgba(245,158,11,.14)', Icon: Clock } : { ring: '#ef4444', soft: 'rgba(239,68,68,.14)', Icon: X };
-  const retry = async () => {
+  // ShadhinPay: a full online payment can be paid again by card too (not the Cash on Delivery delivery charge)
+  const cardAgain = PAY_PROVIDER === 'shadhinpay' && CARD_PAY_ON && !adv;
+  const retry = async (method = 'any') => {
     setBusy(true); setErr('');
-    try { await startOnlinePayment(order); } catch (e) { setErr(e.message); setBusy(false); }
+    try { await startOnlinePayment(order, method); } catch (e) { setErr(e.message); setBusy(false); }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(order); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch (e) { /* ignore */ }
@@ -79,8 +81,13 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView }) {
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 justify-center items-stretch pt-2">
             {!ok && !check && order && (
-              <button type="button" disabled={busy} onClick={retry} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-black text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg shadow-lg shadow-[#D4AF37]/25 hover:-translate-y-0.5 hover:shadow-xl transition disabled:opacity-60" style={{ background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' }}>
+              <button type="button" disabled={busy} onClick={() => retry()} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-black text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg shadow-lg shadow-[#D4AF37]/25 hover:-translate-y-0.5 hover:shadow-xl transition disabled:opacity-60" style={{ background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' }}>
                 {busy ? 'Please wait...' : due ? (adv ? 'Pay delivery charge now' : `Pay now (${MFS_LABEL})`) : (adv ? 'Pay delivery charge again' : (PAY_PROVIDER === 'shadhinpay' ? 'Pay again (bKash)' : PAY_PROVIDER === 'uddokta' ? (CARD_PAY_ON ? 'Pay again (bKash / Nagad / Card)' : 'Pay again (bKash / Nagad)') : 'Pay again (bKash / Card)'))}
+              </button>
+            )}
+            {!ok && !check && order && cardAgain && (
+              <button type="button" disabled={busy} onClick={() => retry('card')} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-black text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg shadow-lg shadow-[#D4AF37]/25 hover:-translate-y-0.5 hover:shadow-xl transition disabled:opacity-60" style={{ background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' }}>
+                {busy ? 'Please wait...' : due ? 'Pay now (Card)' : 'Pay again (Card)'}
               </button>
             )}
             {order && (

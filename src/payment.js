@@ -21,7 +21,7 @@ export async function getPaymentUrl(orderNumber, method = 'any', phone = '') {
   return j.url;
 }
 
-export async function startOnlinePayment(orderNumber) {
-  const url = await getPaymentUrl(orderNumber);
+export async function startOnlinePayment(orderNumber, method = 'any') {
+  const url = await getPaymentUrl(orderNumber, method);
   window.location.href = url;
 }
