@@ -15,8 +15,7 @@ export function watchProducts(onData, onError, { all = false } = {}) {
   return onSnapshot(
     source,
     (snap) => {
-      // Polo was merged into T-Shirt (5 Dec 2026): old Polo products read (and save again) as T-Shirt
-      const list = snap.docs.map((d) => { const p = d.data(); return /^polo$/i.test(String(p.category || '').trim()) ? { ...p, category: 'T-Shirt' } : p; }).sort((a, b) => Number(b.id) - Number(a.id));
+      const list = snap.docs.map((d) => fixCategory(d.data())).sort((a, b) => Number(b.id) - Number(a.id));
       if (!snap.empty) saveProductCache(list);
       onData(list, snap.empty);
     },
@@ -24,13 +23,16 @@ export function watchProducts(onData, onError, { all = false } = {}) {
   );
 }
 
+// Polo was merged into T-Shirt (5 Dec 2026): old Polo products read (and save again) as T-Shirt, on every load path
+const fixCategory = (p) => (p && /^polo$/i.test(String(p.category || "").trim()) ? { ...p, category: "T-Shirt" } : p);
+
 // Customers: the approved products from the server's cached list (one request instead of ~260 Firestore reads per visit).
 // Resolves to the list, or rejects (then the caller watches Firestore as before).
 export async function loadCatalog() {
   const r = await fetch("/api/plan?action=catalog");
   if (!r.ok) throw new Error(`catalog ${r.status}`);
   const j = await r.json();
-  const list = Array.isArray(j.products) ? j.products : [];
+  const list = Array.isArray(j.products) ? j.products.map(fixCategory) : [];
   if (list.length) saveProductCache(list);
   return list;
 }
@@ -54,7 +56,7 @@ function saveProductCache(list) {
 export function cachedProducts() {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    return c && Array.isArray(c.list) && c.list.length ? c.list : null;
+    return c && Array.isArray(c.list) && c.list.length ? c.list.map(fixCategory) : null;
   } catch (e) { return null; }
 }
 
