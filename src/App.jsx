@@ -1,6 +1,6 @@
 import { applyShowcaseChange } from './showcaseStore';
 import { isFoldedPhoto } from './data/photoShape';
-import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy as reactLazy } from 'react';
 import { askConfirm, showMaintenance } from './components/AlertCenter';
 import { waOrderText, waCartLines, setWaShop } from './whatsappOrder';
 import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -52,6 +52,19 @@ import { productIdsForLink } from './data/supplierLink';
 import { callStock, backColours } from './stockSync';
 import { initAnalytics, trackPageView, trackViewContent, trackAddToCart, trackInitiateCheckout, trackPurchase } from './analytics';
 // Pages most visitors never open are loaded only when needed (smaller first download on phones)
+// After a new deploy, a tab opened earlier still asks for the old file names (e.g. AdminPortal-<old>.js), which are gone:
+// the page went black. Then reload once (at most every 30 s) so the browser gets the new files.
+const lazy = (load) => reactLazy(() => load().catch((err) => {
+  try {
+    const last = Number(sessionStorage.getItem('dorzi_chunk_reload') || 0);
+    if (Date.now() - last > 30000) {
+      sessionStorage.setItem('dorzi_chunk_reload', String(Date.now()));
+      window.location.reload();
+      return new Promise(() => {});
+    }
+  } catch (e) { /* no storage: show the error */ }
+  throw err;
+}));
 const AdminPortal = lazy(() => import('./components/AdminPortal'));
 const CheckoutView = lazy(() => import('./components/CheckoutView'));
 const PolicyPages = lazy(() => import('./components/PolicyPages'));
