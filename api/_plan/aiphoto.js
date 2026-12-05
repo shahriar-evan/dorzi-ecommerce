@@ -181,7 +181,18 @@ async function callOpenRouter(key, model, src, prompt) {
 // (or no OpenRouter / Gemini key) and OPENAI_API_KEY is set (Evan, 5 Dec 2026: use the OpenAI credit).
 // Same prompt and flat key-colour background, so the browser removes the background as before.
 const OPENAI_EDITS = 'https://api.openai.com/v1/images/edits';
-const oaModels = () => [...new Set([process.env.OPENAI_PHOTO_MODEL, 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'].filter(Boolean))];
+const OA_DEFAULT = ['gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'];
+// the image models this key can use (newest first), from OpenAI's own list; the fixed names only when that list fails
+async function oaModels(key) {
+  let found = [];
+  try {
+    const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
+    const j = await r.json();
+    found = (j.data || []).filter((m) => /image/i.test(m.id) && !/dall-e|preview|audio|realtime/i.test(m.id))
+      .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0)).map((m) => m.id);
+  } catch (e) { /* use the fixed names */ }
+  return [...new Set([process.env.OPENAI_PHOTO_MODEL, ...found, ...OA_DEFAULT].filter(Boolean))].slice(0, 6);
+}
 async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true) {
   const form = new FormData();
   form.append('model', model);
@@ -205,11 +216,12 @@ async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true)
       return b64 ? { image: `data:image/png;base64,${b64}` } : { error: 'OpenAI did not send a picture back. Try again or use another photo.', code: 'no-image' };
     }
     if (fidelity && /input_fidelity/i.test(msg)) return callOpenAIPhoto(key, model, src, prompt, square, false);
-    if (/model/i.test(msg) && (r.status === 404 || /does not exist|not found|invalid model|not supported|unknown/i.test(msg))) return { next: true };
+    console.log('OpenAI photo', model, r.status, msg.slice(0, 300));
     if (/verif/i.test(msg)) return { error: 'OpenAI asks you to verify your organization before it makes pictures: platform.openai.com/settings/organization/general → Verify Organization.', code: 'verify' };
     if (r.status === 429 && /quota|billing|credit/i.test(msg)) return { error: 'Your OpenAI credit is finished.', code: 'no-credit' };
     if (r.status === 401) return { error: 'The OpenAI API key is not valid.', code: 'bad-key' };
     if (r.status === 400 && /safety|moderation|rejected/i.test(msg)) return { error: 'OpenAI refused this photo. Try another photo.', code: 'no-image' };
+    if (/model/i.test(msg) && (r.status === 403 || r.status === 404 || /does not exist|not found|invalid|not supported|unknown|access/i.test(msg))) return { next: true, msg };
     if (r.status === 429) return { error: 'Too many AI requests right now. Wait a minute and try again.', code: 'failed' };
     return { error: `OpenAI could not make the picture (${r.status}). Try again.`, code: 'failed' };
   } catch (e) {
@@ -258,14 +270,15 @@ export default async function aiPhoto(req, res) {
 
   // OpenAI (when its key is set): after OpenRouter / Gemini run out of credit, or as the only key
   const viaOpenAI = async () => {
-    for (const model of oaModels()) {
+    const tried = [];
+    for (const model of await oaModels(oaKey)) {
       const out = await callOpenAIPhoto(oaKey, model, src, prompt, kind === 'shoe');
-      if (out.next) continue;
+      if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 80)}`); continue; }
       if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
       await usage(token, day, 1);
       return res.status(200).json({ image: out.image, model, provider: 'openai' });
     }
-    return res.status(502).json({ error: 'No OpenAI image model is available for this key. Set OPENAI_PHOTO_MODEL in Vercel.', code: 'failed', provider: 'openai' });
+    return res.status(502).json({ error: `No OpenAI image model is available for this key. Tried: ${tried.join(' | ') || 'none'}`, code: 'failed', provider: 'openai' });
   };
   if (provider === 'openai') return viaOpenAI();
 
