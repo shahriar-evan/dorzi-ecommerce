@@ -175,7 +175,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     const list = mine;
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
-    setLockedPic(!!(look && look.image)); // a saved look keeps its picture: no new AI / upload, only Delete
+    setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
+    setTouched(false);
     setMsg(null); setPinFor(0); setQ('');
   };
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
@@ -186,20 +187,21 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
   const [nameSeed, setNameSeed] = useState(0);
   const [lockedPic, setLockedPic] = useState(false);
+  const [touched, setTouched] = useState(false); // ✕ or a colour change in this edit: a new picture can be made
   // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
   const savedLook = form && form.id ? (looks || []).find((l) => l.id === form.id) : null;
   const pieceKey = (it) => `${it.id}|${String(it.color || (byId[it.id] ? productColors(byId[it.id])[0] : '') || '').toLowerCase()}`; // no colour = the first colour
   const addedPieces = savedLook ? form.items.filter((it) => !savedLook.items.some((x) => pieceKey(x) === pieceKey(it))) : [];
   const newPic = !!(savedLook && form.image && form.image !== savedLook.image);
-  const picLocked = lockedPic && !newPic && addedPieces.length === 0;
+  const picLocked = lockedPic && !newPic && !touched && addedPieces.length === 0;
   const nameIdeas = useMemo(() => (form ? lookNameIdeas(form.items.map((it) => byId[it.id]).filter(Boolean), form.who, nameSeed,
     (looks || []).filter((l) => l.id !== form.id).map((l) => l.name)) : []), [form, byId, nameSeed, looks]);
   // a product with 2+ colours: the picked colour (dot) is the one the model wears; the AI gets that colour's photo
   const addItem = (p, color = '') => setForm((f) => (f.items.length >= LOOK_MAX_ITEMS || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p) ? f
     : { ...f, items: [...f.items, { id: String(p.id), x: 50, y: 25 + f.items.length * 20, ...(color ? { color } : {}) }] }));
-  const setItemColor = (id, color) => setForm((f) => ({ ...f, items: f.items.map((it) => (it.id === String(id) ? { ...it, color } : it)) }));
+  const setItemColor = (id, color) => setTouched(true) || setForm((f) => ({ ...f, items: f.items.map((it) => (it.id === String(id) ? { ...it, color } : it)) }));
   const photoOf = (p, color) => (color ? imageFor(p, color) : '') || p.image || '';
-  const removeItem = (i) => setForm((f) => ({ ...f, items: f.items.filter((_, k) => k !== i) }));
+  const removeItem = (i) => setTouched(true) || setForm((f) => ({ ...f, items: f.items.filter((_, k) => k !== i) }));
   // move a product up / down: its number (1-6) and pin number change with it, the pin stays where it was placed
   const moveItem = (i, d) => setForm((f) => {
     const j = i + d;
@@ -565,7 +567,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
             </div>
               {picLocked ? (
                 <div className={`rounded border p-3 text-xs space-y-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-                  <p className="text-gray-500">This look is saved, so its picture stays as it is. For a new picture, change a product (✕ and pick another, or another colour): ✨ Make with AI shows up.</p>
+                  <p className="text-gray-500">This look is saved, so its picture stays as it is. For a new picture, remove a product (✕) or pick another colour: ✨ Make with AI shows up.</p>
                   <button type="button" onClick={async () => { const l = (looks || []).find((x) => x.id === form.id); if (!l) return; if (!(await askConfirm(`Delete the look "${l.name || 'Look'}"?`, { danger: true, confirmText: 'Delete' }))) return; try { await deleteLook(l.id); setForm(null); } catch (e) { alert(e.message); } }}
                     className="px-4 py-2 rounded border border-red-400 text-red-500 text-xs font-bold uppercase">Delete this look</button>
                 </div>
