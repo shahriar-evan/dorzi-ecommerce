@@ -42,7 +42,8 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
 
   const items = useMemo(() => (uploaded ? collectionRailItems(products, tab, null, uploaded) : []), [products, tab, uploaded]);
   const cutouts = useMemo(() => (uploaded ? railUsesCutouts(products, tab, uploaded) : false), [products, tab, uploaded]);
-  const candidates = useMemo(() => (uploaded && picking ? railCandidates(products, tab, uploaded, items) : []), [products, tab, uploaded, items, picking]);
+  const candidates = useMemo(() => (uploaded && picking ? railCandidates(products, tab, uploaded) : []), [products, tab, uploaded, picking]);
+  const placeOf = useMemo(() => Object.fromEntries(items.map((p, i) => [String(p.id), i + 1])), [items]);
   useEffect(() => { setOrder(null); }, [items]);
   const list = order ? order.map((id) => items.find((p) => String(p.id) === id)).filter(Boolean) : items;
   const by = staff ? (staff.email || staff.name || '') : '';
@@ -164,17 +165,19 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             )}
             {tab !== 'Bags' && cutouts && <p className="text-[11px] text-gray-500">A piece without a hanger photo opens the photo maker first; it goes on the rail after you save the photo.</p>}
             <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2 max-h-[460px] overflow-y-auto">
-              {shown.slice(0, 120).map((p) => (
-                <button key={p.id} type="button" disabled={busy} onClick={() => add(p)} title={p.name}
-                  className={`relative text-left rounded-lg border overflow-hidden hover:border-[#D4AF37] ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+              {shown.slice(0, 150).map((p) => { const at = placeOf[String(p.id)]; return (
+                <button key={p.id} type="button" disabled={busy} onClick={() => (at ? null : add(p))} title={at ? `Already on the rail (place ${at})` : p.name}
+                  className={`relative text-left rounded-lg border overflow-hidden ${at ? 'border-[#D4AF37] ring-2 ring-[#D4AF37] cursor-default' : `hover:border-[#D4AF37] ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}`}>
+                  {at && <span className="absolute top-1 left-1 z-10 h-6 min-w-6 px-1 rounded-full bg-[#D4AF37] text-black text-xs font-bold flex items-center justify-center">{at}</span>}
                   <div className="aspect-square bg-gray-100">{p.image && <Img src={p.image} w={200} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
                   <span className="block p-1.5">
                     <span className="block text-[11px] font-semibold leading-tight line-clamp-2">{p.name}</span>
                     <span className="block text-[11px] text-gray-500">{price(p)}</span>
-                    {(uploaded[String(p.id)] || {}).image && <span className="block text-[10px] text-[#B8921F] font-semibold">Has hanger photo</span>}
+                    {at ? <span className="block text-[10px] text-[#B8921F] font-semibold">✓ On the rail</span>
+                      : (uploaded[String(p.id)] || {}).image && <span className="block text-[10px] text-gray-500 font-semibold">Has hanger photo</span>}
                   </span>
                 </button>
-              ))}
+              ); })}
               {shown.length === 0 && <p className="col-span-full text-xs text-gray-500">No other in-stock product for this rail.</p>}
             </div>
           </div>
