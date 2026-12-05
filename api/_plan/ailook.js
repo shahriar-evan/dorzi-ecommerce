@@ -68,13 +68,13 @@ async function callOpenAI(key, model, sources, prompt, q, fmt = 'png', fidelity 
       return { image: `data:image/${fmt};base64,${b64}` };
     }
     if (fidelity && /input_fidelity/i.test(msg)) return { retryPlain: true };
-    if (/model/i.test(msg) && (r.status === 404 || /does not exist|not found|invalid model|not supported|unknown/i.test(msg))) return { next: true };
+    if (/model/i.test(msg) && (r.status === 404 || /does not exist|not found|invalid model|not supported|unknown/i.test(msg))) return { next: true, msg: `${r.status} ${msg}` };
     if (/verif/i.test(msg)) return { error: 'OpenAI asks you to verify your organization before it makes pictures: platform.openai.com/settings/organization/general → Verify Organization.', code: 'verify' };
     if (r.status === 429 && /quota|billing|credit/i.test(msg)) return { error: 'Your OpenAI credit is finished.', code: 'no-credit' };
     if (r.status === 401) return { error: 'The OpenAI API key is not valid.', code: 'bad-key' };
     if (r.status === 400 && /safety|moderation|rejected/i.test(msg)) return { error: 'OpenAI refused these photos. Try other products or photos.', code: 'no-image' };
     if (r.status === 429) return { error: 'Too many AI requests right now. Wait a minute and try again.', code: 'failed' };
-    return { error: `OpenAI could not make the picture (${r.status}). Try again.`, code: 'failed' };
+    return { error: `OpenAI could not make the picture (${r.status}${msg ? `: ${msg.slice(0, 160)}` : ''}). Try again.`, code: 'failed' };
   } catch (e) {
     return { error: 'OpenAI took too long. Try again (a look with fewer products is faster).', code: 'failed' };
   } finally { clearTimeout(t); }
@@ -93,16 +93,18 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     sources.push(src);
   }
   const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', sources.length, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0);
+  const tried = [];
   for (const model of models()) {
     // high input fidelity keeps the products' prints and text closer to the photos
     let out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', 'high');
     if (out.retryPlain) out = await callOpenAI(key, model, sources, prompt, body.quality);
-    if (out.next) continue;
+    if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 120)}`); continue; }
     if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
     await usage(token, day, 1);
     return res.status(200).json({ image: out.image, model, provider: 'openai' });
   }
-  return res.status(502).json({ error: 'No OpenAI image model is available for this key. Set OPENAI_IMAGE_MODEL in Vercel.', code: 'failed', provider: 'openai' });
+  console.error('ailook: no model', tried.join(' | '));
+  return res.status(502).json({ error: `OpenAI did not make the picture. OpenAI said: ${tried.join(' | ') || 'nothing'}`, code: 'failed', provider: 'openai' });
 }
 
 // ---- Remove the background of a model picture (Admin → Shop the Look → Upload picture → ✨ Remove background with AI) ----
@@ -117,15 +119,17 @@ export async function cutoutLook(req, res, { body, readSource, token, day, usage
     + 'hair, skin, body, pose, hands and expression, and the same clothes, shoes and accessories with their exact colours, fabric, folds, '
     + 'prints, logos and any text letter for letter. Do not redraw, restyle, retouch, crop or move anything. Keep the whole person from head '
     + 'to feet. Everything that is not the person (walls, floor, furniture, other people, shadows on the ground) becomes fully TRANSPARENT.';
+  const tried = [];
   for (const model of models()) {
     let out = await callOpenAI(key, model, [src], prompt, 'medium', 'png', 'high');
     if (out.retryPlain) out = await callOpenAI(key, model, [src], prompt, 'medium');
-    if (out.next) continue;
+    if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 120)}`); continue; }
     if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
     await usage(token, day, 1);
     return res.status(200).json({ image: out.image, model, provider: 'openai' });
   }
-  return res.status(502).json({ error: 'No OpenAI image model is available for this key. Set OPENAI_IMAGE_MODEL in Vercel.', code: 'failed', provider: 'openai' });
+  console.error('ailook: no model', tried.join(' | '));
+  return res.status(502).json({ error: `OpenAI did not make the picture. OpenAI said: ${tried.join(' | ') || 'nothing'}`, code: 'failed', provider: 'openai' });
 }
 
 // ---- Live colour change (customers): { view: 'look-color', lookId, productId, color } with the visitor's Firebase login
