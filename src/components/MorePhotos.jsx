@@ -4,7 +4,8 @@ import { transparentShowcase } from '../utils/showcaseImage';
 
 // A small row of extra photos: thumbnails with a remove button, an "Add photos" button (several files at once)
 // and a box to paste an image link. value = ['url', ...], onChange(newList)
-export default function MorePhotos({ value = [], onChange, max = 5, title, hint, isDarkMode, compact = false, onTransparent }) {
+// onMakeMain(i): swap photo i with the main photo above it (★ Main under each thumbnail)
+export default function MorePhotos({ value = [], onChange, max = 5, title, hint, isDarkMode, compact = false, onTransparent, onMakeMain }) {
   const file = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -45,6 +46,10 @@ export default function MorePhotos({ value = [], onChange, max = 5, title, hint,
           <div key={i} className="relative">
             <img src={u} alt="" className={`${th} object-cover rounded border border-gray-300`} />
             <button type="button" title="Remove" onClick={() => onChange(list.filter((_, j) => j !== i))} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[11px] leading-5 text-center">×</button>
+            {onMakeMain && (
+              <button type="button" title="Use this as the main photo" onClick={() => onMakeMain(i)}
+                className="absolute inset-x-0 bottom-0 rounded-b bg-black/60 py-0.5 text-[9px] font-bold text-white hover:bg-[#D4AF37] hover:text-black">★ Main</button>
+            )}
           </div>
         ))}
         {room > 0 && (
