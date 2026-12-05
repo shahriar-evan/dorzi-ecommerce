@@ -22,9 +22,15 @@ export const addAutoShowcase = (value, url) => {
   return { image: url, hanger: false, extra: [], auto: true };
 };
 
-const Thumb = ({ src, onRemove, big, onOpen }) => (
-  <div onDoubleClick={src && onOpen ? () => onOpen(src) : undefined} title={src && onOpen ? 'Double-click to see it big' : undefined}
-    className={`relative ${big ? 'h-36 w-32' : 'h-20 w-16'} shrink-0 rounded border border-gray-200 flex items-center justify-center overflow-hidden ${src && onOpen ? 'cursor-zoom-in' : ''}`}
+// drag = { slot, onDrop(from, to), over, setOver } lets a photo be dragged onto another one to swap them (FRONT / SIDE / More)
+const Thumb = ({ src, onRemove, big, onOpen, drag }) => (
+  <div onDoubleClick={src && onOpen ? () => onOpen(src) : undefined} title={src && onOpen ? (drag ? 'Drag onto another photo to swap · double-click to see it big' : 'Double-click to see it big') : undefined}
+    draggable={!!(drag && src)}
+    onDragStart={drag && src ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-showcase-slot', drag.slot); } : undefined}
+    onDragOver={drag ? (e) => { if (e.dataTransfer.types.includes('text/x-showcase-slot')) { e.preventDefault(); drag.setOver(drag.slot); } } : undefined}
+    onDragLeave={drag ? () => drag.setOver((o) => (o === drag.slot ? null : o)) : undefined}
+    onDrop={drag ? (e) => { e.preventDefault(); drag.setOver(null); const from = e.dataTransfer.getData('text/x-showcase-slot'); if (from && from !== drag.slot) drag.onDrop(from, drag.slot); } : undefined}
+    className={`relative ${big ? 'h-36 w-32' : 'h-20 w-16'} shrink-0 rounded border ${drag && drag.over === drag.slot ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]' : 'border-gray-200'} flex items-center justify-center overflow-hidden ${src && drag ? 'cursor-grab' : src && onOpen ? 'cursor-zoom-in' : ''}`}
     style={{ backgroundColor: '#f1f1f0', backgroundImage: 'linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%),linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%)', backgroundSize: '16px 16px', backgroundPosition: '0 0,8px 8px' }}>
     {src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-gray-400 px-2 text-center">No home page photo</span>}
     {onRemove && (
@@ -113,6 +119,21 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     });
     return queue.current;
   };
+
+  // drag a photo onto another (FRONT / SIDE / a More photo) to swap them
+  const [overSlot, setOverSlot] = useState(null);
+  const swapPhotos = (a, b) => run(async () => {
+    const v = await editable();
+    if (!v) return;
+    const get = (s) => (s === 'front' ? v.image : s === 'side' ? v.side : v.extra[Number(s.slice(1))]);
+    const put = (s, x) => { if (s === 'front') v.image = x; else if (s === 'side') v.side = x || null; else v.extra[Number(s.slice(1))] = x; };
+    const A = get(a); const B = get(b);
+    if (!A || ((a === 'front' || b === 'front') && !(A && B))) return;
+    put(a, B); put(b, A);
+    v.extra = v.extra.filter(Boolean);
+    change(v);
+  });
+  const dragOf = (slot) => ({ slot, onDrop: swapPhotos, over: overSlot, setOver: setOverSlot });
 
   const pickMain = (e) => {
     const file = e.target.files && e.target.files[0]; e.target.value = '';
@@ -223,14 +244,14 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       </p>
       <div className="mt-3 flex flex-wrap items-start gap-4">
         <div className="text-center">
-          <Thumb src={shown && shown.src} big onOpen={setZoom} />
+          <Thumb src={shown && shown.src} big onOpen={setZoom} drag={shown ? dragOf('front') : null} />
           <p className="mt-1 text-[10px] font-semibold text-gray-500">FRONT</p>
         </div>
         {shown && (
           <div className="text-center">
             {shown.side ? (
               <>
-                <Thumb src={shown.side} big onRemove={removeSide} onOpen={setZoom} />
+                <Thumb src={shown.side} big onRemove={removeSide} onOpen={setZoom} drag={dragOf('side')} />
                 <button type="button" disabled={busy} onClick={flipSide} title="Mirror the side photo: the collar / buttons must point to the RIGHT, like every piece on the rail"
                   className="mt-1 w-32 rounded border border-gray-300 py-1 text-[11px] font-semibold text-gray-600 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50">⇋ Flip</button>
               </>
@@ -287,9 +308,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
 
       {shown && (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold text-gray-500">More photos for the quick view ({shown.extra.length}/{MAX_EXTRA})</p>
+          <p className="text-[11px] font-semibold text-gray-500">More photos for the quick view ({shown.extra.length}/{MAX_EXTRA}) · drag a photo onto FRONT / SIDE / another to swap</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {shown.extra.map((src, i) => <Thumb key={i} src={src} onRemove={() => removeExtra(i)} onOpen={setZoom} />)}
+            {shown.extra.map((src, i) => <Thumb key={i} src={src} onRemove={() => removeExtra(i)} onOpen={setZoom} drag={dragOf(`e${i}`)} />)}
             {shown.extra.length < MAX_EXTRA && (
               <button type="button" disabled={busy} onClick={() => moreRef.current && moreRef.current.click()}
                 className="h-20 w-16 rounded border border-dashed border-gray-300 text-xs font-semibold text-gray-500 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50">+ More</button>
