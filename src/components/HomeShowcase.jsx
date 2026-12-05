@@ -191,7 +191,7 @@ export function CollectionRail({ products, collection, sub, formatPrice, addToCa
   );
 }
 
-export default function HomeShowcase({ products, formatPrice, addToCart, openProduct, openCollection, lookBundle = true }) {
+export default function HomeShowcase({ products, formatPrice, addToCart, openProduct, openCollection, lookBundle = true, onEditLook = null }) {
   const showcase = useShowcase();
   const uploaded = showcase || EMPTY;
   const menCut = useMemo(() => cutoutsFor(products, 'men', uploaded), [products, uploaded]);
@@ -229,7 +229,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           tagline={['Shirts, tees and jackets.', 'Picked for everyday style.']} variant="curve" tone="grey"
           filters={menSections} filter={menSub} onFilter={setMenSub} />
       )}
-      <ShopTheLook who="men" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} />
+      <ShopTheLook who="men" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
       {/* the shoes wheel right after the looks (finish the outfit), then Women and Accessories */}
       {shoes.length >= MIN && (
         <ShoeOrbit products={shoes} formatPrice={formatPrice} onOpen={open(shoes, false)} addToCart={addToCart} onShopAll={() => openCollection('Shoes')} />
@@ -240,7 +240,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           filters={womenSections} filter={womenSub} onFilter={setWomenSub} />
       )}
       {/* women's looks (a woman holding her bag out) right after the Women rail, before the Bags / Accessories rail */}
-      <ShopTheLook who="women" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} />
+      <ShopTheLook who="women" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
       {acc && (
         <HangerRail label="FINISH THE LOOK" title="Bags" products={acc.items} formatPrice={formatPrice} onOpen={open(acc.items)}
           onShopAll={() => openCollection(...acc.open)} tagline={['Bags that finish the look.', 'The last detail counts.']}
