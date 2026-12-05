@@ -58,7 +58,8 @@ function Piece({ who = 'men', worn = '', n, p, pick, setPick, active, onHover, f
   );
 }
 
-export default function ShopTheLook({ products = [], formatPrice, addToCart, openProduct, bundle = true, who = 'men' }) {
+// onEdit (Owner only): opens this look in Admin → Shop the Look
+export default function ShopTheLook({ products = [], formatPrice, addToCart, openProduct, bundle = true, who = 'men', onEdit = null }) {
   const [looks, setLooks] = useState(cache);
   useEffect(() => watchLooks((l) => { cache = l; setLooks(l); }), []);
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
@@ -264,7 +265,14 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                     <p className="text-[11px] tracking-[0.3em] text-gray-500">LOOK {String(at + 1).padStart(2, '0')}</p>
                     <p className="text-xl font-bold">{look.name || 'The look'}</p>
                   </div>
-                  <button type="button" onClick={() => setFocus(false)} className="w-12 h-12 rounded-full border border-black/20 hover:border-black flex items-center justify-center" aria-label="Back to all looks"><X size={20} /></button>
+                  <div className="flex items-center gap-2">
+                    {onEdit && (
+                      <button type="button" onClick={() => onEdit(look.id)} className="h-10 px-4 rounded-full border border-[#D4AF37] text-[#9A7A1A] text-[11px] font-bold uppercase tracking-wider hover:bg-[#D4AF37]/10">
+                        <span aria-hidden="true">✎</span> Edit look
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setFocus(false)} className="w-12 h-12 rounded-full border border-black/20 hover:border-black flex items-center justify-center" aria-label="Back to all looks"><X size={20} /></button>
+                  </div>
                 </div>
                 <div className="absolute inset-x-0 top-12 bottom-6 flex justify-center">
                   <span className="relative block h-full aspect-[2/3]">

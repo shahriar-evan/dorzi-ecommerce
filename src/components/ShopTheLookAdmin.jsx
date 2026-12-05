@@ -124,7 +124,8 @@ export function PhotoViewer({ name, photos, start = 0, onClose }) {
   );
 }
 
-export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPrice, staff }) {
+// openLookId: a look to open in the edit form at once (home page → Edit look, Owner); onLookOpened clears it
+export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPrice, staff, openLookId = '', onLookOpened = () => {} }) {
   const [looks, setLooks] = useState(null);
   const [who, setWho] = useState('men'); // Men / Women tab: each has its own looks (home: Men after the Men rail, Women after the Women rail)
   useEffect(() => watchLooks(setLooks), []);
@@ -172,14 +173,23 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const whoOf = (l) => (l.who === 'women' ? 'women' : 'men');
   const mine = useMemo(() => (looks || []).filter((l) => whoOf(l) === who), [looks, who]);
   // Position = place on the home page, 1 = first (looks are already sorted by order)
-  const start = (look) => {
-    const list = mine;
+  const start = (look, list = mine) => {
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
     setTouched(false); setStyleRef(''); setSameFace(true);
     setMsg(null); setPinFor(0); setQ('');
   };
+  // home page → Edit look (Owner): open that look in the form as soon as the looks are loaded
+  useEffect(() => {
+    if (!openLookId || !looks) return;
+    const l = looks.find((x) => x.id === openLookId);
+    onLookOpened();
+    if (!l) return;
+    setWho(whoOf(l));
+    start(l, looks.filter((x) => whoOf(x) === whoOf(l)));
+    setTimeout(() => { const el = document.getElementById('look-form'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+  }, [openLookId, looks]); // eslint-disable-line react-hooks/exhaustive-deps
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
   // the place (top / jacket / pant / shoes…) this product needs that the look already fills, or null
   const slotFull = (items, p) => {
@@ -440,7 +450,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       )}
 
       {form && (
-        <div className={card}>
+        <div id="look-form" className={card}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-lg font-bold">{form.id ? 'Edit look' : 'New look'}</h3>
             <button type="button" onClick={() => setForm(null)} className="p-1" aria-label="Close"><X size={18} /></button>
