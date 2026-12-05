@@ -86,6 +86,13 @@ export async function keyBgToShowcase(dataUrl) {
   g.drawImage(img, 0, 0);
   const id = g.getImageData(0, 0, c.width, c.height);
   const { data, width: w, height: h } = id;
+  // already transparent (OpenAI shoe pictures): nothing to key out, only trim / resize
+  let clearEdge = 0;
+  for (let x = 0; x < w; x += 1) { if (data[x * 4 + 3] < 20) clearEdge += 1; if (data[((h - 1) * w + x) * 4 + 3] < 20) clearEdge += 1; }
+  if (clearEdge > w * 1.6) {
+    const blob0 = await new Promise((r) => c.toBlob(r, 'image/png'));
+    return prepareShowcaseImage(new File([blob0], 'ai.png', { type: 'image/png' }));
+  }
   const border = [];
   for (let x = 0; x < w; x += 1) border.push(x, (h - 1) * w + x);
   for (let y = 0; y < h; y += 1) border.push(y * w, y * w + w - 1);

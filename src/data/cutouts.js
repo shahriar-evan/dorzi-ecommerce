@@ -3,7 +3,10 @@
 // hanger: the photo already shows its own hanger (only a wire is drawn); color: the colour in the photo.
 // A product that is gone or sold out is skipped; a rail with fewer than 4 falls back to photo cards.
 // Photos uploaded in the Admin product form (Firestore "showcase") replace these or add more (HomeShowcase.jsx).
-export const CUTOUT_VERSION = 12; // bump when the pictures change (browser cache)
+export const CUTOUT_VERSION = 13; // bump when the pictures change (browser cache)
+// The shoe cutouts were remade on 6 Dec 2026 (OpenAI, clean sole, stood level): an older Admin photo of one of these
+// shoes (showcase doc saved before this time) gives way to the new built-in picture. A photo saved later still wins.
+export const SHOES_REMADE_AT = '2026-12-06T00:00:00.000Z';
 export const cutoutSrc = (id) => `/cutouts/${id}.webp?v=${CUTOUT_VERSION}`;
 // side: true = there is also a side-on picture (public/cutouts/<id>-side.webp); the piece hangs side-on and turns to the front on hover / tap
 export const cutoutSideSrc = (id) => `/cutouts/${id}-side.webp?v=${CUTOUT_VERSION}`;
@@ -38,6 +41,7 @@ export const CUTOUTS = {
     { id: '1794100014000', hanger: true, side: true }, // AI photo (front + side), Nov 2026
     { id: '1793207650749', hanger: true, side: true }, // AI photo (front + side), Nov 2026
   ],
+  // shoes: remade with OpenAI image edit (Dec 2026), stood level, KAWS / Jordan 4 / Jordan 3 as a side profile
   shoes: [
     { id: '1793322816247', color: "Khaki Tan & Dark Brown" },
     { id: '1793366362530', color: "Cream & Desert" },
@@ -50,7 +54,7 @@ export const CUTOUTS = {
     { id: '1794100032000', color: "Military Black & White" },
     { id: '1794100037000', color: "Valentine Crimson & White" },
   ],
-  // only on the Shoes collection page (ShoeWall.jsx), not on the home wheel; 11 remade with OpenAI image edit (Dec 2026, clean sole, no rug)
+  // only on the Shoes collection page (ShoeWall.jsx), not on the home wheel; remade with OpenAI image edit (Dec 2026, clean sole, no rug, stood level)
   shoeWall: [
     { id: '1793322295581' },
     { id: '1793322608288' },

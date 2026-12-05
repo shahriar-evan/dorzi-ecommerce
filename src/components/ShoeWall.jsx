@@ -95,7 +95,8 @@ export default function ShoeWall({ products, formatPrice, isDarkMode, openProduc
               <button key={p.id} type="button" onClick={() => openProduct(p)} aria-label={`${p.name}, ${formatPrice(p.price)}`}
                 className="group relative block w-full text-left focus:outline-none">
                 {/* the pair, standing on the shelf: it lifts a little on hover */}
-                <div className={`relative ${SHOE_H[cols]} flex items-end justify-center px-[12%]`}>
+                {/* a small gap above the shelf (Evan 6 Dec 2026: shoes must not touch the shelf line) */}
+                <div className={`relative ${SHOE_H[cols]} flex items-end justify-center px-[12%] ${cols === 6 ? 'pb-1.5' : 'pb-2 sm:pb-3'}`}>
                   {pic.cut ? (
                     <img src={pic.src} alt={p.name} loading="lazy" draggable={false}
                       className="max-h-full max-w-full object-contain object-bottom transition-transform duration-500 ease-out group-hover:-translate-y-2 group-hover:scale-[1.04]" />

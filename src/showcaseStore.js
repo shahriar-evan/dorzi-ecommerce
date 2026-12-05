@@ -1,6 +1,7 @@
 import { getApp } from "firebase/app";
 import { getFirestore, doc, collection, getDocs, getDoc, setDoc, deleteDoc, deleteField } from "firebase/firestore";
 import "./firebase";
+import { CUTOUTS, SHOES_REMADE_AT } from "./data/cutouts";
 
 // Home page showcase photos (background-free) uploaded from the Admin product form.
 // Collection "showcase", document id = product id: { image (front, png/webp data URL), side, hanger, off, extra[], pin, updatedAt, updatedBy }.
@@ -14,7 +15,15 @@ export function loadShowcase(fresh = false) {
   if (!cached || fresh) {
     cached = getDocs(collection(db, "showcase")).then((snap) => {
       const out = {};
-      snap.forEach((d) => { out[d.id] = d.data(); });
+      const remade = new Set([...(CUTOUTS.shoes || []), ...(CUTOUTS.shoeWall || [])].map((c) => String(c.id)));
+      snap.forEach((d) => {
+        const v = d.data();
+        // an Admin shoe photo older than the remade built-in shoe picture: show the built-in one (keep pin / off)
+        if (remade.has(d.id) && v.image && String(v.updatedAt || '') < SHOES_REMADE_AT) {
+          const { image, side, extra, ...rest } = v; // eslint-disable-line no-unused-vars
+          out[d.id] = rest;
+        } else out[d.id] = v;
+      });
       loaded = out;
       return out;
     }).catch((e) => { cached = null; throw e; });

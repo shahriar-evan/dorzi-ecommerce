@@ -233,13 +233,14 @@ async function oaModels(key) {
   } catch (e) { /* use the fixed names */ }
   return [...new Set([process.env.OPENAI_PHOTO_MODEL, ...found, ...OA_DEFAULT].filter(Boolean))].slice(0, 6);
 }
-async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true) {
+// wide = a shoe 'clean' picture: landscape and already transparent (no key colour to cut out in the browser)
+async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true, wide = false) {
   const form = new FormData();
   form.append('model', model);
   form.append('prompt', prompt);
   form.append('image[]', new Blob([Buffer.from(src.data, 'base64')], { type: src.mime }), `photo.${src.mime.split('/')[1].replace('jpeg', 'jpg')}`);
-  form.append('size', square ? '1024x1024' : '1024x1536');
-  form.append('background', 'opaque');
+  form.append('size', wide ? '1536x1024' : square ? '1024x1024' : '1024x1536');
+  form.append('background', wide ? 'transparent' : 'opaque');
   form.append('output_format', 'png');
   form.append('quality', process.env.OPENAI_PHOTO_QUALITY || 'medium');
   form.append('n', '1');
@@ -255,7 +256,7 @@ async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true)
       const b64 = ((j.data || [])[0] || {}).b64_json;
       return b64 ? { image: `data:image/png;base64,${b64}` } : { error: 'OpenAI did not send a picture back. Try again or use another photo.', code: 'no-image' };
     }
-    if (fidelity && /input_fidelity/i.test(msg)) return callOpenAIPhoto(key, model, src, prompt, square, false);
+    if (fidelity && /input_fidelity/i.test(msg)) return callOpenAIPhoto(key, model, src, prompt, square, false, wide);
     console.log('OpenAI photo', model, r.status, msg.slice(0, 300));
     if (/verif/i.test(msg)) return { error: 'OpenAI asks you to verify your organization before it makes pictures: platform.openai.com/settings/organization/general → Verify Organization.', code: 'verify' };
     if (r.status === 429 && /quota|billing|credit/i.test(msg)) return { error: 'Your OpenAI credit is finished.', code: 'no-credit' };
@@ -309,10 +310,14 @@ export default async function aiPhoto(req, res) {
   }
 
   // OpenAI (when its key is set): after OpenRouter / Gemini run out of credit, or as the only key
+  // shoes 'clean': always OpenAI when its key is set (Evan, 6 Dec 2026: clearest result, like Shop the Look),
+  // on a transparent background, landscape
+  const shoeClean = kind === 'shoe' && view === 'clean';
   const viaOpenAI = async () => {
     const tried = [];
+    const oaPrompt = shoeClean ? prompts('fully transparent').shoe.clean : prompt;
     for (const model of await oaModels(oaKey)) {
-      const out = await callOpenAIPhoto(oaKey, model, src, prompt, kind === 'shoe');
+      const out = await callOpenAIPhoto(oaKey, model, src, oaPrompt, kind === 'shoe', true, shoeClean);
       if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 80)}`); continue; }
       if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
       await usage(token, day, 1);
@@ -320,7 +325,7 @@ export default async function aiPhoto(req, res) {
     }
     return res.status(502).json({ error: `No OpenAI image model is available for this key. Tried: ${tried.join(' | ') || 'none'}`, code: 'failed', provider: 'openai' });
   };
-  if (provider === 'openai') return viaOpenAI();
+  if (provider === 'openai' || (shoeClean && oaKey)) return viaOpenAI();
 
   const list = provider === 'openrouter' ? orModels() : models();
   for (const model of list) {
