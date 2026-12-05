@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
 import ShowcasePhotoField from './ShowcasePhotoField';
-import { collectionRailItems, railHiddenItems, railCandidates, railUsesCutouts, RAIL_MAX } from './HomeShowcase';
+import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX } from './HomeShowcase';
 import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange } from '../showcaseStore';
 import { totalStock } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
 // Collection, Bags), as cards like the Character Look. Drag a card (or ‹ ›) to change its place (showcase/{id}.pin 1..N),
 // ✎ makes / changes the hanger photo (same tool as Edit Product → Home page photo, ✨ AI included), × takes it off the
-// rail (showcase off; Add back), + Add piece puts another product on the rail. Out-of-stock pieces leave by themselves.
+// rail (showcase off), + Add piece (removed ones too) puts another product on the rail. Out-of-stock pieces leave by themselves.
 const TABS = [
   { key: 'Men', label: "Men's" },
   { key: 'Women', label: "Women's" },
@@ -39,7 +39,6 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   useEffect(() => { setPicking(false); setQ(''); }, [tab]);
 
   const items = useMemo(() => (uploaded ? collectionRailItems(products, tab, null, uploaded) : []), [products, tab, uploaded]);
-  const hidden = useMemo(() => (uploaded ? railHiddenItems(products, tab, uploaded) : []), [products, tab, uploaded]);
   const cutouts = useMemo(() => (uploaded ? railUsesCutouts(products, tab, uploaded) : false), [products, tab, uploaded]);
   const candidates = useMemo(() => (uploaded && picking ? railCandidates(products, tab, uploaded, items) : []), [products, tab, uploaded, items, picking]);
   useEffect(() => { setOrder(null); }, [items]);
@@ -73,7 +72,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     if (list.length >= max) { alert(`This rail is full (${max} pieces). Take one off first (×).`); return; }
     if (tab === 'Bags' || !cutouts || (uploaded[String(p.id)] || {}).image) {
       setBusy(true);
-      try { await setRailPins({ [p.id]: list.length + 1 }, by); await reload(); setPicking(false); } catch (e) { alert(e.message); }
+      try { if ((uploaded[String(p.id)] || {}).off) await setRailOff(p.id, false, by); await setRailPins({ [p.id]: list.length + 1 }, by); await reload(); setPicking(false); } catch (e) { alert(e.message); }
       setBusy(false);
       return;
     }
@@ -105,7 +104,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex-1 min-w-[16rem]">
             <h3 className="text-lg font-bold">Shop Hanger Look</h3>
-            <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail. Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>
+            <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail (+ Add piece brings it back). Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>
           </div>
           {uploaded && (
             <button type="button" disabled={busy} onClick={() => setPicking((x) => !x)}
@@ -181,24 +180,6 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             </div>
             {list.length === 0 && <p className="text-sm text-gray-500">Nothing on this rail yet.</p>}
 
-            {hidden.length > 0 && (
-              <div className="pt-2 space-y-2">
-                <p className="text-xs font-bold uppercase text-gray-500">Taken off the rail ({hidden.length})</p>
-                <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2">
-                  {hidden.map((p) => {
-                    const src = (uploaded[String(p.id)] || {}).image || p.image;
-                    return (
-                      <div key={p.id} className={`rounded border overflow-hidden ${tile}`}>
-                        <div className="aspect-[3/4] opacity-70" style={CHECKER}>{src && <Img src={src} w={200} alt="" className="h-full w-full object-contain" />}</div>
-                        <p className="text-[11px] px-1 pt-1 truncate">{p.name}</p>
-                        <button type="button" disabled={busy} onClick={() => toggleOff(p, false)}
-                          className="w-full py-1.5 text-[11px] font-bold text-[#9A7A1A] dark:text-[#D4AF37] flex items-center justify-center gap-1 disabled:opacity-50"><Plus size={12} /> Add back</button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>
