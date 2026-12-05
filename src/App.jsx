@@ -350,6 +350,18 @@ export default function App() {
   // history entry, so the phone's Back button / swipe-back and the floating Back button go to the PREVIOUS page of the
   // website instead of leaving it.
   const nav = useRef({ snaps: [], idx: -1 });
+  // each page remembers how far down it was, so Back returns to the same place (not the top of the home page)
+  const restoreY = useRef(null);
+  useEffect(() => {
+    try { window.history.scrollRestoration = 'manual'; } catch (e) { /* old browser */ }
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; const n = nav.current; if (n.snaps[n.idx] && restoreY.current == null) n.snaps[n.idx].y = window.scrollY; });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, []);
   useEffect(() => {
     const n = nav.current;
     const snap = { view: currentView, cat: selectedCategory, sub: selectedSubCategory, prod: selectedProduct };
@@ -376,6 +388,10 @@ export default function App() {
       const snap = n.snaps[k];
       if (!snap) return;
       n.idx = k;
+      // back on this page: scroll to where it was once it has drawn (the rails / pictures come in a moment later)
+      const y = snap.y || 0;
+      restoreY.current = y;
+      [30, 150, 400, 900].forEach((t, j, all) => setTimeout(() => { window.scrollTo(0, y); if (j === all.length - 1) restoreY.current = null; }, t));
       setIsCartOpen(false);
       setIsMobileMenuOpen(false);
       setCurrentView(snap.view);
@@ -704,7 +720,8 @@ export default function App() {
   }, [isDarkMode]);
 
   // Every page change starts at the top
-  useEffect(() => { window.scrollTo(0, 0); }, [currentView]);
+  // (Back / Forward scroll to where that page was instead: restoreY)
+  useEffect(() => { if (restoreY.current == null) window.scrollTo(0, 0); }, [currentView]);
 
   const formatPrice = (amountInBDT) => {
     const converted = amountInBDT * curr.rate;

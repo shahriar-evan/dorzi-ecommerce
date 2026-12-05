@@ -49,3 +49,6 @@
 @media (prefers-reduced-motion: reduce) { .dorzi-swing { animation: none; } }
 /* first-visit logo screen (App.jsx): a short gold bar slides across */
 @keyframes dorziLoad { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+
+/* a two-finger sideways trackpad swipe never leaves the page (Back / Forward only with the Back button) */
+html, body { overscroll-behavior-x: none; }

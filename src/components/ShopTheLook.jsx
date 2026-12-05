@@ -100,6 +100,28 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     return () => clearInterval(t);
   }, [playing, hover, focus, trying, count]);
   const hold = () => { holdUntil.current = Date.now() + 8000; };
+  // trackpad two-finger sideways swipe over the models = the next / previous look (a Mac sends it as wheel steps):
+  // add the steps up, turn once per swipe at 50px, and stop the browser from treating it as Back / Forward
+  const wheel = useRef({ sum: 0, done: false, last: 0 });
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || count < 2) return undefined;
+    const onWheel = (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const w = wheel.current, now = Date.now();
+      if (now - w.last > 250) { w.sum = 0; w.done = false; } // a new swipe
+      w.last = now;
+      if (w.done) return;
+      w.sum += e.deltaX;
+      if (Math.abs(w.sum) < 50) return;
+      w.done = true;
+      holdUntil.current = Date.now() + 8000;
+      setPos((v) => v + (w.sum > 0 ? 1 : -1));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [count, shown.length]);
   if (!shown.length) return null;
   const i = Math.min(at, shown.length - 1);
   const look = shown[i];
