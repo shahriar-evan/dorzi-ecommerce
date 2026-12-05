@@ -19,7 +19,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   const swipe = useRef(null); // where a finger / mouse drag on the big photo started
 
   const colors = productColors(p);
-  useEffect(() => { setSize(null); setColor(p && p.cutoutColor && colors.includes(p.cutoutColor) ? p.cutoutColor : (colors.length > 1 ? null : colors[0] || null)); setPhoto(0); }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSize(null); setColor(p && p.cutoutColor && colors.includes(p.cutoutColor) ? p.cutoutColor : (colors.length > 1 ? null : colors[0] || null)); setPhoto(0); }, [p && (p.pieceKey || p.id)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e) => {
@@ -40,7 +40,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
     const ci = p.colorImages || {};
     const list = [p.cutout, ...(p.cutout && isBagP(p) ? [p.cutoutSide] : []), ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
     return [...new Set(list.filter(Boolean))].slice(0, 12);
-  }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p && (p.pieceKey || p.id)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // load every big photo as soon as the view opens, so changing photo is instant (they came one by one before)
   useEffect(() => { photos.forEach((u) => { const im = new Image(); im.decoding = 'async'; im.src = thumb(u, 700); }); }, [photos]);
