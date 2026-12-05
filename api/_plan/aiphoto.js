@@ -76,7 +76,11 @@ const prompts = (bg) => ({
   shoe: {
     clean: 'Keep this exact same shoe exactly as it is in the photo: same angle, same position, same size, same colours, laces, logos and sole. '
       + `Only remove everything around it (floor, rug, fur, shelf, box, hands, other shoes) and put it on a ${bg} background `
-      + 'with no shadow. Do not redraw, restyle or change the shoe, do not add or change any text or logo. Photorealistic e-commerce product photo.',
+      + 'with no shadow. If the bottom of the sole sinks into a fluffy rug or fur, show the whole sole: continue it with the same colour, shape and texture '
+      + 'as the visible part, ending in one clean, smooth, crisp bottom edge, with no fur strands, fuzz or rug left on or under it. '
+      + 'Also remove paper stuffing inside the shoe, price tags and plastic tag loops or strings that are not part of the shoe. '
+      + 'Do not redraw, restyle or change the shoe, do not add or change any text or logo. '
+      + 'Sharp focus and fine detail on the upper, laces and stitching, the whole shoe in the picture with empty space around it. Photorealistic e-commerce product photo.',
     front: 'Show this exact same single shoe seen from the outer side (classic side profile, toe pointing left). ' + keep(bg),
     side: 'Show this exact same single shoe seen at a three-quarter angle from the front. ' + keep(bg),
   },
