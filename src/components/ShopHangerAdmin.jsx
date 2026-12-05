@@ -33,10 +33,12 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   const [edit, setEdit] = useState(null); // { product, value, adding }
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState('');
+  const [pickGender, setPickGender] = useState('');
+  const [pickCat, setPickCat] = useState('');
 
   const reload = () => loadShowcase(true).then(setUploaded).catch(() => setUploaded((x) => x || {}));
   useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setPicking(false); setQ(''); }, [tab]);
+  useEffect(() => { setPicking(false); setQ(''); setPickGender(''); setPickCat(''); }, [tab]);
 
   const items = useMemo(() => (uploaded ? collectionRailItems(products, tab, null, uploaded) : []), [products, tab, uploaded]);
   const cutouts = useMemo(() => (uploaded ? railUsesCutouts(products, tab, uploaded) : false), [products, tab, uploaded]);
@@ -96,7 +98,15 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   const tile = isDarkMode ? 'bg-[#1d1d1d] border-gray-800' : 'bg-white border-gray-200';
   const iconBtn = `h-9 w-9 shrink-0 rounded border flex items-center justify-center disabled:opacity-30 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`;
   const price = (p) => (formatPrice ? formatPrice(p.price) : `৳${p.price}`);
-  const shown = q.trim() ? candidates.filter((p) => String(p.name || '').toLowerCase().includes(q.trim().toLowerCase())) : candidates;
+  // picker like the Character Look: collection (Men's / Winter …), then its categories; typing searches them all
+  const genders = [...new Set(candidates.map((p) => p.gender).filter(Boolean))];
+  const gender = genders.includes(pickGender) ? pickGender : (genders[0] || '');
+  const inGender = candidates.filter((p) => !gender || p.gender === gender);
+  const cats = [...new Set(inGender.map((p) => p.category).filter(Boolean))];
+  const term = q.trim().toLowerCase();
+  const shown = term ? candidates.filter((p) => `${p.name} ${p.category} ${p.gender}`.toLowerCase().includes(term))
+    : inGender.filter((p) => !pickCat || p.category === pickCat);
+  const GENDER_LABEL = { Men: "Men's", Women: "Women's" };
 
   return (
     <div className="space-y-5">
@@ -126,17 +136,37 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
           <div className={`rounded-lg border p-3 space-y-3 ${tile}`}>
             <div className="flex items-center gap-2">
               <Search size={14} className="text-gray-400" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a product to add…"
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Or search every product of this rail…"
                 className={`flex-1 bg-transparent text-sm outline-none ${isDarkMode ? 'text-white' : 'text-gray-900'}`} />
               <button type="button" onClick={() => setPicking(false)} className="text-gray-500"><X size={16} /></button>
             </div>
+            {genders.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {genders.map((g) => (
+                  <button key={g} type="button" onClick={() => { setPickGender(g); setPickCat(''); setQ(''); }}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${gender === g && !term ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{GENDER_LABEL[g] || g}</button>
+                ))}
+              </div>
+            )}
+            {!term && cats.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {['', ...cats].map((c) => (
+                  <button key={c || 'all'} type="button" onClick={() => setPickCat(c)}
+                    className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${pickCat === c ? 'bg-black text-white border-black dark:bg-white dark:text-black dark:border-white' : 'border-gray-300 dark:border-gray-700'}`}>{c || 'All'}</button>
+                ))}
+              </div>
+            )}
             {tab !== 'Bags' && cutouts && <p className="text-[11px] text-gray-500">A piece without a hanger photo opens the photo maker first; it goes on the rail after you save the photo.</p>}
-            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2 max-h-80 overflow-y-auto">
-              {shown.slice(0, 70).map((p) => (
+            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2 max-h-[460px] overflow-y-auto">
+              {shown.slice(0, 120).map((p) => (
                 <button key={p.id} type="button" disabled={busy} onClick={() => add(p)} title={p.name}
-                  className={`text-left rounded border overflow-hidden hover:border-[#D4AF37] ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-                  <div className="aspect-[3/4]" style={CHECKER}>{p.image && <Img src={p.image} w={200} alt="" className="h-full w-full object-cover" />}</div>
-                  <p className="text-[11px] p-1 truncate">{p.name}</p>
+                  className={`relative text-left rounded-lg border overflow-hidden hover:border-[#D4AF37] ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+                  <div className="aspect-square bg-gray-100">{p.image && <Img src={p.image} w={200} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
+                  <span className="block p-1.5">
+                    <span className="block text-[11px] font-semibold leading-tight line-clamp-2">{p.name}</span>
+                    <span className="block text-[11px] text-gray-500">{price(p)}</span>
+                    {(uploaded[String(p.id)] || {}).image && <span className="block text-[10px] text-[#B8921F] font-semibold">Has hanger photo</span>}
+                  </span>
                 </button>
               ))}
               {shown.length === 0 && <p className="col-span-full text-xs text-gray-500">No other in-stock product for this rail.</p>}
