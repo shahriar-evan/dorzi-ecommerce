@@ -36,8 +36,10 @@ const isKind = (name) => (p) => p.gender === name || p.category === name;
 const inPage = (col, sub) => (p) => matchesCollectionPage(p, col, sub);
 
 // best sellers of each group, taken in turn (shirt, t-shirt, jacket, shirt, ...)
-const mix = (products, groups, limit = LIMIT) => {
-  const lists = groups.map((g) => rankBySales(products.filter((p) => totalStock(p) > 0 && g(p))));
+// Admin → Shop Hanger Look: off = removed from the rail (comes back with "Add back"), pin = its place on the rail.
+const isOff = (p, uploaded) => !!(uploaded && uploaded[String(p.id)] && uploaded[String(p.id)].off === true);
+const mix = (products, groups, limit = LIMIT, uploaded = null) => {
+  const lists = groups.map((g) => rankBySales(products.filter((p) => totalStock(p) > 0 && g(p) && !isOff(p, uploaded))));
   const out = [];
   const seen = new Set();
   for (let r = 0; out.length < limit && lists.some((l) => l.length > r); r += 1) {
@@ -46,7 +48,7 @@ const mix = (products, groups, limit = LIMIT) => {
       if (p && !seen.has(p.id) && out.length < limit) { seen.add(p.id); out.push(p); }
     }
   }
-  return out;
+  return uploaded ? byPin(out, uploaded) : out;
 };
 
 // Background-free pictures: the built-in ones (src/data/cutouts.js, in that order) and the ones uploaded in the
@@ -73,19 +75,19 @@ const cutoutsFor = (products, rail, uploaded) => {
   const seen = new Set();
   for (const c of CUTOUTS[rail] || []) {
     const p = inStock(c.id); const up = uploaded[c.id];
-    if (!p || (up && up.off && !up.image)) continue;
+    if (!p || (up && up.off)) continue;
     seen.add(c.id);
     out.push(up && up.image
       ? { ...p, cutout: up.image, cutoutHanger: !!up.hanger, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null }
       : { ...p, cutout: cutoutSrc(c.id), cutoutHanger: !!c.hanger, cutoutColor: c.color || null, cutoutSide: c.side ? cutoutSideSrc(c.id) : null });
   }
   const extra = rankBySales(products.filter((p) => !seen.has(String(p.id)) && totalStock(p) > 0 && railOf(p) === rail
-    && uploaded[String(p.id)] && uploaded[String(p.id)].image));
+    && uploaded[String(p.id)] && uploaded[String(p.id)].image && !uploaded[String(p.id)].off));
   for (const p of extra) { const up = uploaded[String(p.id)]; out.push({ ...p, cutout: up.image, cutoutHanger: !!up.hanger, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null }); }
   return byPin(out, uploaded).slice(0, CUT_LIMIT);
 };
 
-const ACCESSORIES = [
+export const ACCESSORIES = [
   { key: 'Bags', label: 'Bags', pick: inPage('Women', 'Bags'), open: ['Women', 'Bags'] },
   { key: 'Watches', label: 'Watches', pick: isKind('Watches'), open: ['Watches'] },
   { key: 'Wallets', label: 'Wallets', pick: isKind('Wallets'), open: ['Wallets'] },
@@ -118,10 +120,14 @@ const WOMEN_GROUPS = [inPage('Women', 'Saree'), inPage('Women', 'Three Piece'), 
 // (background-free first, pinned first); no section = the background-free pieces (pinned first), else a best-seller mix.
 export const collectionRailItems = (products, col, sub, uploaded) => {
   if (sub) return sectionItems(products, col, sub, uploaded);
-  if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS); }
-  if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS); }
+  if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded); }
+  if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded); }
+  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], LIMIT, uploaded);
   return [];
 };
+// Admin → Shop Hanger Look: the in-stock products of a rail that were removed from it (off), for "Add back"
+export const railHiddenItems = (products, col, uploaded) => products.filter((p) => totalStock(p) > 0 && isOff(p, uploaded)
+  && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === (col === 'Men' ? 'men' : 'women')));
 
 // The same hanging rail at the top of the Men / Women collection page (ShopView); the page lists the rest below.
 // onItems(ids) tells the page which products hang here, so its grid lists them last.
@@ -156,9 +162,9 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const menCut = useMemo(() => cutoutsFor(products, 'men', uploaded), [products, uploaded]);
   const womenCut = useMemo(() => cutoutsFor(products, 'women', uploaded), [products, uploaded]);
   const shoesCut = useMemo(() => cutoutsFor(products, 'shoes', uploaded), [products, uploaded]);
-  const menMix = useMemo(() => mix(products, MEN_GROUPS), [products]);
+  const menMix = useMemo(() => mix(products, MEN_GROUPS, LIMIT, uploaded), [products, uploaded]);
   const men = menCut.length >= MIN_CUT ? menCut : menMix;
-  const womenMix = useMemo(() => mix(products, WOMEN_GROUPS), [products]);
+  const womenMix = useMemo(() => mix(products, WOMEN_GROUPS, LIMIT, uploaded), [products, uploaded]);
   const women = womenCut.length >= MIN_CUT ? womenCut : womenMix;
   // section picker (Men > T-Shirt, Women > Saree ...)
   const [menSub, setMenSub] = useState(null);
@@ -167,7 +173,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const womenSections = useMemo(() => sectionsOf(products, 'Women', ['Bags']), [products]);
   const menShown = useMemo(() => (menSub ? sectionItems(products, 'Men', menSub, uploaded) : men), [menSub, products, uploaded, men]);
   const womenShown = useMemo(() => (womenSub ? sectionItems(products, 'Women', womenSub, uploaded) : women), [womenSub, products, uploaded, women]);
-  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products]);
+  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: mix(products, [t.pick], LIMIT, t.key === 'Bags' ? uploaded : null) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
   const shoesMix = useMemo(() => mix(products, [isKind('Shoes')], 12), [products]);
   const shoes = shoesCut.length >= MIN_CUT ? shoesCut : shoesMix;
 

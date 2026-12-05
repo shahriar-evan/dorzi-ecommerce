@@ -50,4 +50,15 @@ export async function applyShowcaseChange(id, change, by = "") {
   await setDoc(ref, data);
 }
 
+// Admin → Shop Hanger Look: place on the rail (pin 1.., 0 = none) and removed-from-rail (off), merged so the photos stay
+export async function setRailPins(pins, by = "") {
+  const at = new Date().toISOString();
+  await Promise.all(Object.entries(pins).map(([id, pin]) => setDoc(doc(db, "showcase", String(id)),
+    { pin: pin > 0 ? Math.min(999, Math.round(pin)) : deleteField(), updatedAt: at, updatedBy: String(by).slice(0, 200) }, { merge: true })));
+}
+export async function setRailOff(id, off, by = "") {
+  await setDoc(doc(db, "showcase", String(id)),
+    { off: off ? true : deleteField(), pin: deleteField(), updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) }, { merge: true });
+}
+
 export const removeShowcase = (id) => deleteDoc(doc(db, "showcase", String(id)));
