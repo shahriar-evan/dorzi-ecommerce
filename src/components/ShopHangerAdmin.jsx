@@ -4,7 +4,7 @@ import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from
 import ShowcasePhotoField from './ShowcasePhotoField';
 import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
 import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange } from '../showcaseStore';
-import { totalStock, productColors } from '../data/catalog';
+import { totalStock, productColors, colorOfPhoto } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
 // Collection, Bags), as cards like the Character Look. Drag a card (or ‹ ›) to change its place (showcase/{id}.pin 1..N),
@@ -88,6 +88,25 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     }
     setEdit({ product: p, value: null, adding: true });
   };
+  // an AI photo made from another colour's photo: saved straight away as that colour's own piece (front, or side once it has a front)
+  const [notice, setNotice] = useState('');
+  const saveForColor = async (product, color, view, image) => {
+    // the main photo's own colour is the Main piece, not a second copy
+    const docId = color === colorOfPhoto(product, product.image) ? String(product.id) : colorKey(product.id, color);
+    const cur = uploaded[docId] || {};
+    if (view === 'side' && !cur.image) throw new Error(`Make the ${color} front photo first, then its side.`);
+    if (!cur.image && list.length >= max) throw new Error(`This rail is full (${max} pieces). Take one off first (×), then confirm again.`);
+    const old = view === 'side' ? cur.side : cur.image;
+    const extra = [...(cur.extra || [])];
+    if (old && old !== image && !extra.includes(old) && extra.length < 3) extra.push(old);
+    const next = view === 'side'
+      ? { image: cur.image, side: image, hanger: cur.hanger !== false, extra, pin: Number(cur.pin) || 0 }
+      : { image, side: cur.side || null, hanger: true, extra, pin: Number(cur.pin) || (cur.image ? 0 : list.length + 1) };
+    await applyShowcaseChange(docId, next, by);
+    await reload();
+    setNotice(`Saved as the ${color} piece ✓`);
+  };
+  useEffect(() => { setNotice(''); }, [edit && edit.product && edit.product.id, edit && edit.color]);
   const savePhoto = async () => {
     const { product, value, adding, color } = edit;
     if (!value) { setEdit(null); return; }
@@ -263,7 +282,10 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             )}
             <ShowcasePhotoField key={edit.color || 'main'} productId={edit.color ? colorKey(edit.product.id, edit.color) : String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
               kind={edit.product.category === 'Bags' ? 'bag' : 'garment'} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
-              onChange={(v) => setEdit((x) => ({ ...x, value: v }))} />
+              onChange={(v) => setEdit((x) => ({ ...x, value: v }))}
+              color={edit.color || colorOfPhoto(edit.product, edit.product.image) || null}
+              onAiForColor={edit.color || (uploaded[String(edit.product.id)] || {}).image ? (c, view, image) => saveForColor(edit.product, c, view, image) : null} />
+            {notice && <p className="text-xs font-semibold text-green-600">{notice}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className={`px-4 py-2 rounded border text-xs font-bold ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>Cancel</button>
               <button type="button" disabled={busy || !edit.value || (edit.adding && !edit.value.image)} onClick={savePhoto}
