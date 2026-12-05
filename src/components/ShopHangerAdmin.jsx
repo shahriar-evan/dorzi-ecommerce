@@ -14,6 +14,7 @@ const TABS = [
   { key: 'Men', label: "Men's" },
   { key: 'Women', label: "Women's" },
   { key: 'Bags', label: 'Bags' },
+  { key: 'Shoes', label: 'Shoes' }, // the home Shoes wheel
 ];
 const CHECKER = { backgroundColor: '#f1f1f0' };
 // a piece on the rail: a product, or one colour of it with its own photo (pieceKey = showcase doc id)
@@ -258,11 +259,11 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
                   onDrop={(e) => { e.preventDefault(); if (drag != null) move(drag, i); setDrag(null); setOver(null); }}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
                   className={`rounded-lg border p-2.5 space-y-2 cursor-grab ${tile} ${drag === i ? 'opacity-40' : ''} ${over === i && drag !== i ? 'ring-2 ring-[#D4AF37]' : ''}`}>
-                  <div className="relative aspect-[3/4] rounded overflow-hidden flex items-center justify-center" style={CHECKER}>
+                  <div className={`relative ${tab === 'Shoes' ? 'aspect-[4/3]' : 'aspect-[3/4]'} rounded overflow-hidden flex items-center justify-center`} style={CHECKER}>
                     {(p.cutout || p.image) && <Img src={p.cutout || p.image} w={400} alt={p.name} draggable={false} className={`h-full w-full ${p.cutout ? 'object-contain p-2' : 'object-cover'}`} />}
                     <span className="absolute left-2 top-2 h-7 min-w-7 px-1.5 rounded-full bg-black/75 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
                     <GripVertical size={18} className="absolute right-2 top-2 text-gray-500" />
-                    {(tab === 'Bags' || cutouts) && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">No hanger photo</span>}
+                    {(tab === 'Bags' || cutouts) && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">{tab === 'Shoes' ? 'No photo' : 'No hanger photo'}</span>}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate" title={p.name}>{p.pieceKey && p.cutoutColor && <span className="mr-1 rounded bg-[#D4AF37]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#9A7A1A] dark:text-[#D4AF37]">{p.cutoutColor}</span>}{p.name}</p>
@@ -292,12 +293,12 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
           <div onClick={(e) => e.stopPropagation()} className={`w-full max-w-3xl my-8 rounded-lg p-5 space-y-4 ${isDarkMode ? 'bg-[#161616] text-white' : 'bg-white text-gray-900'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h4 className="font-bold">{edit.adding ? 'Add to the rail: hanger photo' : 'Hanger photo'}{edit.color ? ` · ${edit.color}` : ''}</h4>
+                <h4 className="font-bold">{tab === 'Shoes' ? (edit.adding ? 'Add to the wheel: shoe photo' : 'Shoe photo') : edit.adding ? 'Add to the rail: hanger photo' : 'Hanger photo'}{edit.color ? ` · ${edit.color}` : ''}</h4>
                 <p className="text-xs text-gray-500 truncate">{edit.product.name}</p>
               </div>
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className="text-gray-500"><X size={18} /></button>
             </div>
-            {productColors(edit.product).length > 1 && (
+            {tab !== 'Shoes' && productColors(edit.product).length > 1 && (
               <div className="space-y-1.5">
                 <p className="text-xs text-gray-500">Each colour can hang as its own piece: pick a colour, make its photo, Save. Main = the product&apos;s own piece. A photo made on the wrong one: drag it onto its colour button to move it there.</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -318,10 +319,10 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
               </div>
             )}
             <ShowcasePhotoField key={edit.color || 'main'} productId={edit.color ? colorKey(edit.product.id, edit.color) : String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
-              kind={edit.product.category === 'Bags' ? 'bag' : edit.product.category === 'Saree' ? 'saree' : 'garment'} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
+              kind={tab === 'Shoes' ? 'shoe' : edit.product.category === 'Bags' ? 'bag' : edit.product.category === 'Saree' ? 'saree' : 'garment'} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
               onChange={(v) => setEdit((x) => ({ ...x, value: v }))}
               color={edit.color || colorOfPhoto(edit.product, edit.product.image) || null}
-              onAiForColor={edit.color || (uploaded[String(edit.product.id)] || {}).image ? (c, view, image) => saveForColor(edit.product, c, view, image) : null} />
+              onAiForColor={tab === 'Shoes' ? null : edit.color || (uploaded[String(edit.product.id)] || {}).image ? (c, view, image) => saveForColor(edit.product, c, view, image) : null} />
             {notice && <p className="text-xs font-semibold text-green-600">{notice}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className={`px-4 py-2 rounded border text-xs font-bold ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>Cancel</button>

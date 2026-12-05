@@ -154,15 +154,17 @@ export const collectionRailItems = (products, col, sub, uploaded) => {
   if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)); }
   if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)); }
   if (col === 'Bags') return bagsRail(products, uploaded);
+  // the home Shoes wheel (Admin → Shop the Look → Hanger Look → Shoes)
+  if (col === 'Shoes') { const cut = cutoutsFor(products, 'shoes', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, [isKind('Shoes')], 12, uploaded); }
   return [];
 };
 // Admin: products of a rail that are not on it yet (in stock; removed ones too), to add one
 export const railCandidates = (products, col, uploaded) => {
   return rankBySales(products.filter((p) => totalStock(p) > 0
-    && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === (col === 'Men' ? 'men' : 'women'))));
+    && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === ({ Men: 'men', Women: 'women', Shoes: 'shoes' }[col]))));
 };
-export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: CUT_LIMIT };
-export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, col === 'Men' ? 'men' : 'women', uploaded).length >= MIN_CUT;
+export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: CUT_LIMIT, Shoes: CUT_LIMIT };
+export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, { Men: 'men', Women: 'women', Shoes: 'shoes' }[col], uploaded).length >= MIN_CUT;
 
 // The same hanging rail at the top of the Men / Women collection page (ShopView); the page lists the rest below.
 // onItems(ids) tells the page which products hang here, so its grid lists them last.
