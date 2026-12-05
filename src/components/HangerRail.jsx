@@ -46,35 +46,27 @@ export function PriceTagHang({ price, originalPrice, formatPrice, rotate = -6 })
 }
 
 function Rod({ variant }) {
-  if (variant === 'curve') {
-    return (
-      // a thick metal tube: soft shadow under it, the grey body, a light line along the top
-      // svg box: from ROD_Y - 10 px, SAG + 24 px high; the rod's middle is SAG px lower than its ends
-      <svg className="pointer-events-none absolute inset-x-0 w-full overflow-visible" style={{ top: ROD_Y - 10, height: SAG + 24 }} viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        {(() => {
-          const u = 100 / (SAG + 24); // svg units per px
-          const y0 = 10 * u;
-          const c = 2 * (10 + SAG) * u - y0; // quadratic control point: the middle of the curve is (y0 + c) / 2
-          const d = (dy) => `M0 ${y0 + dy * u} Q500 ${c + dy * u} 1000 ${y0 + dy * u}`;
-          return (
-            <>
-              <path d={d(5)} fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              <path d={d(0)} fill="none" stroke="#a7aab0" strokeWidth="13" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              <path d={d(-1)} fill="none" stroke="#c4c7cb" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-              <path d={d(-3)} fill="none" stroke="#eef0f2" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            </>
-          );
-        })()}
-      </svg>
-    );
-  }
+  // a thick metal tube across the whole width: soft shadow under it, the grey body, a light line along the top
+  // 'curve' sags SAG px in the middle; 'straight' (bags) is the same tube, level, no end caps
+  const sag = variant === 'curve' ? SAG : 0;
   return (
-    <div className="pointer-events-none absolute inset-x-3 sm:inset-x-8" style={{ top: ROD_Y - 3 }} aria-hidden="true">
-      <div className="h-[6px] rounded-full bg-gradient-to-b from-[#e2e3e5] via-[#9b9ea4] to-[#cfd1d4] shadow-[0_2px_3px_rgba(0,0,0,.12)]" />
-      {['left-0', 'right-0'].map((side) => (
-        <span key={side} className={`absolute ${side} -top-[10px] h-[26px] w-[10px] rounded-[3px] bg-gradient-to-r from-[#b9bcc1] via-[#e4e5e7] to-[#9fa2a8] shadow`} />
-      ))}
-    </div>
+    // svg box: from ROD_Y - 10 px, sag + 24 px high
+    <svg className="pointer-events-none absolute inset-x-0 w-full overflow-visible" style={{ top: ROD_Y - 10, height: sag + 24 }} viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      {(() => {
+        const u = 100 / (sag + 24); // svg units per px
+        const y0 = 10 * u;
+        const c = 2 * (10 + sag) * u - y0; // quadratic control point: the middle of the curve is (y0 + c) / 2
+        const d = (dy) => `M0 ${y0 + dy * u} Q500 ${c + dy * u} 1000 ${y0 + dy * u}`;
+        return (
+          <>
+            <path d={d(5)} fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="10" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={d(0)} fill="none" stroke="#a7aab0" strokeWidth="13" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={d(-1)} fill="none" stroke="#c4c7cb" strokeWidth="8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={d(-3)} fill="none" stroke="#eef0f2" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          </>
+        );
+      })()}
+    </svg>
   );
 }
 
