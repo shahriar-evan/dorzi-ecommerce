@@ -1,6 +1,6 @@
 import { FS, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails } from '../_owners.js';
-// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women' }  (Owner / Manager)
+// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women', holdBag: 1-based index of a bag to hold out (women) }  (Owner / Manager)
 // "Shop the Look" (home page): one standing model wearing exactly these products, full body, on a TRANSPARENT background,
 // made with OpenAI image editing (gpt-image, several input pictures at once). Nothing is saved here: the Admin page shows
 // the picture and the team member saves the look (looks/{id}) if it is right.
@@ -15,9 +15,14 @@ const quality = (q) => (['medium', 'high'].includes(q) ? q : ['low', 'medium', '
 const MEN = ['short neat black hair, light stubble', 'textured medium black hair, clean shaven', 'short fade haircut, trimmed beard', 'wavy dark hair, clean shaven'];
 const WOMEN = ['long straight black hair', 'shoulder-length wavy dark hair', 'hair in a neat low bun', 'long loose curls'];
 const POSES = ['standing relaxed, one hand in a pocket', 'standing straight, arms relaxed at the sides', 'mid-step walking pose toward the camera', 'standing with weight on one leg, slight three-quarter turn'];
-const lookPrompt = (who, n, v = 0) => {
+// women's looks with a bag: she holds it out toward the camera in one hand (handbag campaign pose), the bag big and clear
+const BAG_POSE = (k) => `standing facing the camera and holding the bag from input picture ${k} out toward the camera in one hand, `
+  + 'that arm stretched forward so the bag hangs in front of her body at chest height, large, sharp and fully visible '
+  + '(its whole shape, strap / handle and front design exactly as in its picture), the other arm relaxed at her side';
+const lookPrompt = (who, n, v = 0, bag = 0) => {
   const person = who === 'women' ? `a young South Asian woman in her twenties, ${WOMEN[v % 4]}` : `a young South Asian man in his twenties, ${MEN[v % 4]}`;
-  return `High-end fashion lookbook photograph of ${person}, ${POSES[Math.floor(v / 4) % 4]}, full body from head to shoes, centred, `
+  const pose = who === 'women' && bag >= 1 && bag <= n ? BAG_POSE(bag) : POSES[Math.floor(v / 4) % 4];
+  return `High-end fashion lookbook photograph of ${person}, ${pose}, full body from head to shoes, centred, `
   + 'with some empty space above the head and below the feet. Shot on a full-frame camera with an 85mm lens at eye level, soft diffused studio key light '
   + 'with gentle fill, natural realistic shadows on the body and clothes. A real human: natural realistic face with true-to-life skin texture and pores, '
   + 'natural eyes and expression, realistic hair, correct hands with five fingers, natural body proportions. Calm confident expression, looking at the camera. '
@@ -87,7 +92,7 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     if (!src) return res.status(400).json({ error: 'A product photo could not be opened. Use JPG / PNG / WebP photos.', code: 'bad-source' });
     sources.push(src);
   }
-  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', sources.length, Math.max(0, parseInt(body.variant, 10) || 0));
+  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', sources.length, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0);
   for (const model of models()) {
     // high input fidelity keeps the products' prints and text closer to the photos
     let out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', 'high');

@@ -48,6 +48,10 @@ const AUTO = [
   { name: 'Weekend Tee', top: /t-shirt|\btee\b|polo/i },
   { name: 'Easy Layers', top: /hoodie|sweatshirt|sweater/i },
 ];
+// Women auto make: a full outfit (saree / three piece / borka / set…) + a bag held out to the camera (+ women's shoes if any)
+const WOMEN_AUTO = ['Graceful', 'Evening Out', 'Everyday Chic', 'Weekend Ease'];
+const WOMEN_PIN = { dress: { x: 50, y: 62 }, bag: { x: 50, y: 40 }, shoes: { x: 50, y: 95 } };
+const isWomenShoe = (p) => pieceKind(p) === 'shoes' && /women|ladies|girl|heel|sandal|flat|pump/i.test(`${p.name} ${p.category}`);
 const QUALITY = { medium: { label: 'Standard', note: '~$0.06 · 30-60 s', secs: 50 }, high: { label: 'Premium', note: '~$0.25 · 1-3 min, sharper face & fabric', secs: 120 } };
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const absUrl = (u) => (/^https?:\/\//.test(u) || /^data:/.test(u) ? u : `${window.location.origin}${u.startsWith('/') ? '' : '/'}${u}`);
@@ -121,6 +125,7 @@ export function PhotoViewer({ name, photos, start = 0, onClose }) {
 
 export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPrice, staff }) {
   const [looks, setLooks] = useState(null);
+  const [who, setWho] = useState('men'); // Men / Women tab: each has its own looks (home: Men after the Men rail, Women after the Women rail)
   useEffect(() => watchLooks(setLooks), []);
   const [form, setForm] = useState(null); // the look being made / changed
   const [q, setQ] = useState('');
@@ -162,11 +167,14 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     return [...ranked.filter((p) => totalStock(p) > 0), ...ranked.filter((p) => totalStock(p) <= 0)];
   }, [products, groupList, pickCat, term]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the looks of this tab (an old look without who is a men's look)
+  const whoOf = (l) => (l.who === 'women' ? 'women' : 'men');
+  const mine = useMemo(() => (looks || []).filter((l) => whoOf(l) === who), [looks, who]);
   // Position = place on the home page, 1 = first (looks are already sorted by order)
   const start = (look) => {
-    const list = looks || [];
+    const list = mine;
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
-    setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, pos });
+    setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture: no new AI / upload, only Delete
     setMsg(null); setPinFor(0); setQ('');
   };
@@ -205,7 +213,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     if (form.items.length < 2) { setMsg({ type: 'err', text: 'Pick at least 2 products first.' }); return; }
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl((byId[it.id] || {}).image || '')), who: form.who, quality, variant: Math.floor(Math.random() * 16) });
+      const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl((byId[it.id] || {}).image || '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1 });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -253,9 +262,25 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       return items.length >= 2 ? { name: a.name, items } : null;
     }).filter(Boolean);
   };
+  const womenPlan = () => {
+    const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && totalStock(p) > 0));
+    const dresses = pool.filter((p) => p.gender === 'Women' && lookSlots(p).includes('inner') && lookSlots(p).includes('bottom'));
+    const bags = pool.filter((p) => lookSlots(p).includes('bag'));
+    const shoes = pool.filter(isWomenShoe);
+    const used = new Set((looks || []).flatMap((l) => l.items.map((it) => it.id)));
+    const fresh = (list, taken) => list.find((p) => !used.has(String(p.id)) && !taken.has(String(p.id))) || list.find((p) => !taken.has(String(p.id)));
+    const taken = new Set();
+    return WOMEN_AUTO.map((name) => {
+      const dress = fresh(dresses, taken); const bag = fresh(bags, taken); const shoe = fresh(shoes, taken);
+      [dress, bag, shoe].forEach((p) => p && taken.add(String(p.id)));
+      const items = [dress && ['dress', dress], bag && ['bag', bag], shoe && ['shoes', shoe]].filter(Boolean);
+      return dress && bag ? { name, items } : null;
+    }).filter(Boolean);
+  };
   const autoMake = async () => {
-    const plan = autoPlan();
-    if (!plan.length) { setMsg({ type: 'err', text: 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
+    const women = who === 'women';
+    const plan = women ? womenPlan() : autoPlan();
+    if (!plan.length) { setMsg({ type: 'err', text: women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
     const cost = quality === 'high' ? 0.25 : 0.06;
     if (!(await askConfirm(`Make ${plan.length} looks with AI (${QUALITY[quality].label}, about $${(plan.length * cost).toFixed(2)} of OpenAI credit)?\n\n${plan.map((l) => `${l.name}: ${l.items.map(([, p]) => p.name).join(' + ')}`).join('\n')}`, { confirmText: `Make ${plan.length} looks` }))) return;
     setBusy('auto'); setMsg(null);
@@ -264,10 +289,11 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       const l = plan[k];
       setAuto(`Look ${k + 1} of ${plan.length}: ${l.name}`); setStartedAt(Date.now());
       try {
-        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who: 'men', quality, variant: k * 5 + Math.floor(Math.random() * 4) });
+        const bagAt = l.items.findIndex(([kind]) => kind === 'bag');
+        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who, quality, variant: k * 5 + Math.floor(Math.random() * 4), holdBag: bagAt + 1 });
         const image = await prepareLookImage(raw);
-        await saveLook({ name: l.name, who: 'men', image, active: true, order: (looks || []).length + k,
-          items: l.items.map(([kind, p]) => ({ id: String(p.id), ...PIN[kind] })) }, staff);
+        await saveLook({ name: l.name, who, image, active: true, order: mine.length + k,
+          items: l.items.map(([kind, p]) => ({ id: String(p.id), ...(women ? WOMEN_PIN : PIN)[kind] })) }, staff);
         done += 1;
       } catch (e) { failed.push(`${l.name}: ${e.message}`); if (/credit|key|verify|team|sign in|limit used up/i.test(e.message)) break; }
     }
@@ -316,11 +342,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const save = async () => {
     if (!form.image) { setMsg({ type: 'err', text: 'Make or upload the model picture first.' }); return; }
     if (!form.items.length) { setMsg({ type: 'err', text: 'Pick the products in this look.' }); return; }
-    if (!form.id && (looks || []).length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} looks. Delete one first.` }); return; }
+    const group = (looks || []).filter((l) => whoOf(l) === whoOf(form));
+    if (!form.id && group.length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} ${whoOf(form) === 'women' ? "women's" : "men's"} looks. Delete one first.` }); return; }
     setBusy('save'); setMsg(null);
     try {
       // put this look at its Position and number every look 0, 1, 2 … so Position 4 really is the 4th look
-      const others = (looks || []).filter((l) => l.id !== form.id);
+      const others = group.filter((l) => l.id !== form.id);
       const at = Math.max(1, Math.min(others.length + 1, parseInt(form.pos, 10) || others.length + 1)) - 1;
       const { pos, ...mine } = form;
       const ordered = [...others.slice(0, at), mine, ...others.slice(at)];
@@ -347,7 +374,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="text-lg font-bold">Shop Character Look</h3>
-            <p className="text-xs text-gray-500 mt-1">Models wearing your products, on the home page between Men&apos;s and Women&apos;s Collection. Customers tap a model to see each piece with its price, stock and Add to cart. Pick 2-4 products, then ✨ Make with AI (OpenAI, about $0.05 a picture) or upload your own transparent PNG.</p>
+            <p className="text-xs text-gray-500 mt-1">Models wearing your products. Men&apos;s looks show on the home page after Men&apos;s Collection; Women&apos;s looks after Women&apos;s Collection (before Bags), the woman holds her bag out to the camera. Customers tap a model to see each piece with its price, stock and Add to cart. Pick 2-4 products, then ✨ Make with AI (OpenAI, about $0.05 a picture) or upload your own transparent PNG.</p>
           </div>
           {!form && (
             <div className="flex flex-wrap gap-2">
@@ -356,6 +383,15 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
             </div>
           )}
         </div>
+        {!form && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[['men', "Men's"], ['women', "Women's"]].map(([k, label]) => (
+              <button key={k} type="button" onClick={() => { setWho(k); setMsg(null); }}
+                className={`px-4 py-2 rounded text-xs font-bold uppercase border ${who === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`}>{label}</button>
+            ))}
+            <span className="text-xs text-gray-500 ml-1">{mine.length} / {LOOK_MAX} looks</span>
+          </div>
+        )}
         {!form && unframed.length > 0 && (
           <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-xs flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-[12rem]">{unframed.length} older look{unframed.length === 1 ? '' : 's'} must be fixed once so customers can try other colours on the model (same picture, just framed; pins move along).</span>
@@ -365,9 +401,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
         {!form && qualityPick}
         {!form && timer}
         {!form && msg && <p className={`text-xs ${msg.type === 'ok' ? 'text-green-600' : 'text-red-500'}`}>{msg.text}</p>}
-        {!form && (looks.length === 0 ? <p className="text-sm text-gray-500">No looks yet.</p> : (
+        {!form && (mine.length === 0 ? <p className="text-sm text-gray-500">No {who === 'women' ? "women's" : "men's"} looks yet. {who === 'women' ? 'New look: pick a dress (saree / three piece …) + a bag (+ shoes), then ✨ Make with AI.' : ''}</p> : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {looks.map((l) => (
+            {mine.map((l) => (
               <div key={l.id} className={`rounded-lg border p-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'} ${l.active ? '' : 'opacity-50'}`}>
                 <div className="aspect-[2/3] bg-gray-100 dark:bg-[#0f0f0f] rounded flex items-end justify-center overflow-hidden"><img src={l.image} alt={l.name} className="h-full object-contain" /></div>
                 <p className="mt-1.5 text-xs font-bold truncate">{l.name || 'Look'} <span className="font-normal text-gray-500">· {l.who === 'women' ? 'Women' : 'Men'} · {l.items.length} pcs</span></p>
@@ -396,7 +432,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                   <input className={`${input} w-full mt-1`} maxLength={40} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Eid Ready" />
                 </label>
                 <label className="text-xs font-semibold text-gray-500">Position
-                  <input type="number" min="1" max={Math.max(1, (looks || []).length + (form.id ? 0 : 1))} className={`${input} w-full mt-1`} value={form.pos ?? ''} onChange={(e) => setForm((f) => ({ ...f, pos: e.target.value }))} />
+                  <input type="number" min="1" max={Math.max(1, (looks || []).filter((l) => whoOf(l) === whoOf(form)).length + (form.id && whoOf(looks.find((l) => l.id === form.id) || form) === whoOf(form) ? 0 : 1))} className={`${input} w-full mt-1`} value={form.pos ?? ''} onChange={(e) => setForm((f) => ({ ...f, pos: e.target.value }))} />
                 </label>
               </div>
               {form.items.length > 0 && (

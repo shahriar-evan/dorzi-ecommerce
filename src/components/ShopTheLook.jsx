@@ -12,7 +12,7 @@ import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, produc
 // Prices come from the products the page already shows, so a shop link gets its own prices.
 let cache = null; // the looks, kept for the next visit to the home page
 
-function Piece({ n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
+function Piece({ who = 'men', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
   const sized = hasSizeStock(p);
   const sizes = sized ? orderedSizes(Object.keys(p.sizeStock), p.gender) : [];
   const colors = productColors(p);
@@ -20,7 +20,7 @@ function Piece({ n, p, pick, setPick, active, onHover, formatPrice, selected, on
   const out = totalStock(p) <= 0;
   const left = (s) => stockFor(p, s, color);
   return (
-    <div id={`look-piece-${p.id}`} onMouseEnter={onHover} className={`py-4 flex gap-3 transition max-lg:min-w-[86%] max-lg:snap-start max-lg:pr-4 max-lg:mr-4 max-lg:border-r lg:border-b border-black/10 ${active ? 'bg-[#D4AF37]/10 lg:-mx-3 lg:px-3 rounded-lg' : ''}`}>
+    <div id={`look-piece-${who}-${p.id}`} onMouseEnter={onHover} className={`py-4 flex gap-3 transition max-lg:min-w-[86%] max-lg:snap-start max-lg:pr-4 max-lg:mr-4 max-lg:border-r lg:border-b border-black/10 ${active ? 'bg-[#D4AF37]/10 lg:-mx-3 lg:px-3 rounded-lg' : ''}`}>
       <div className="relative w-20 h-24 shrink-0 rounded-md overflow-hidden bg-[#f1f1f0]">
         <button type="button" onClick={onOpen} className="block w-full h-full" aria-label={`Open ${p.name}`}>
           <Img src={imageFor(p, color)} w={200} alt={p.name} loading="lazy" className={`w-full h-full object-cover hover:scale-105 transition ${out ? 'grayscale opacity-60' : ''}`} />
@@ -57,14 +57,15 @@ function Piece({ n, p, pick, setPick, active, onHover, formatPrice, selected, on
   );
 }
 
-export default function ShopTheLook({ products = [], formatPrice, addToCart, openProduct, bundle = true }) {
+export default function ShopTheLook({ products = [], formatPrice, addToCart, openProduct, bundle = true, who = 'men' }) {
   const [looks, setLooks] = useState(cache);
   useEffect(() => watchLooks((l) => { cache = l; setLooks(l); }), []);
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
   // only ON looks with at least one piece this page sells
-  const shown = useMemo(() => (looks || []).filter((l) => l.active)
+  // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look)
+  const shown = useMemo(() => (looks || []).filter((l) => l.active && (l.who === 'women' ? 'women' : 'men') === who)
     .map((l) => ({ ...l, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p) }))
-    .filter((l) => l.pieces.length > 0), [looks, byId]);
+    .filter((l) => l.pieces.length > 0), [looks, byId, who]);
   // pos = which look is in the middle (any whole number; the look is pos mod count). While dragging, drag = how far
   // (in looks) the finger / mouse has moved, so the ring follows it; on release it settles on the nearest look.
   const [pos, setPos] = useState(0);
@@ -147,7 +148,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const pinTap = (x) => {
     setHot(x.id);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      const el = document.getElementById(`look-piece-${x.id}`);
+      const el = document.getElementById(`look-piece-${who}-${x.id}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
     }
   };
@@ -199,7 +200,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   };
 
   return (
-    <section className="w-full bg-white text-black border-t border-black/5" aria-label="Shop the look">
+    <section className="w-full bg-white text-black border-t border-black/5" aria-label={who === 'women' ? "Shop the women's look" : 'Shop the look'}>
       <style>{'@keyframes kyLookBar{from{width:0}to{width:100%}}@keyframes fadeIn{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}'}</style>
       <div className="max-w-[1500px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="relative px-4 sm:px-10 pt-10 pb-6 overflow-hidden">
@@ -311,7 +312,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
           </div>
           <div className="mt-2 flex-1 max-lg:flex max-lg:items-start max-lg:overflow-x-auto max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-px-4 max-lg:-mx-4 max-lg:px-4 max-lg:[scrollbar-width:none]">
             {look.pieces.map((x) => (
-              <Piece key={x.id} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
+              <Piece key={x.id} who={who} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
                 active={hot === x.id} onHover={() => setHot(x.id)} formatPrice={formatPrice}
                 selected={!!chosen[x.id]} onSelect={() => setChosen((c) => ({ ...c, [x.id]: !c[x.id] }))} />
             ))}
