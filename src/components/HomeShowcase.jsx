@@ -208,7 +208,8 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const womenSections = useMemo(() => sectionsOf(products, 'Women', ['Bags']), [products]);
   const menShown = useMemo(() => (menSub ? sectionItems(products, 'Men', menSub, uploaded) : men), [menSub, products, uploaded, men]);
   const womenShown = useMemo(() => (womenSub ? sectionItems(products, 'Women', womenSub, uploaded) : women), [womenSub, products, uploaded, women]);
-  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? bagsRail(products, uploaded) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
+  // only bags hang on the rail (watches and wallets are not hanger things); ACCESSORIES keeps them for other pages
+  const accTabs = useMemo(() => ACCESSORIES.filter((t) => t.key === 'Bags').map((t) => ({ ...t, items: t.key === 'Bags' ? bagsRail(products, uploaded) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
   const shoesMix = useMemo(() => mix(products, [isKind('Shoes')], 12), [products]);
   const shoes = shoesCut.length >= MIN_CUT ? shoesCut : shoesMix;
 
@@ -241,8 +242,8 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
       {/* women's looks (a woman holding her bag out) right after the Women rail, before the Bags / Accessories rail */}
       <ShopTheLook who="women" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} />
       {acc && (
-        <HangerRail label="FINISH THE LOOK" title="Accessories" products={acc.items} formatPrice={formatPrice} onOpen={open(acc.items)}
-          onShopAll={() => openCollection(...acc.open)} tagline={['Bags, watches and wallets.', 'The last detail counts.']}
+        <HangerRail label="FINISH THE LOOK" title="Bags" products={acc.items} formatPrice={formatPrice} onOpen={open(acc.items)}
+          onShopAll={() => openCollection(...acc.open)} tagline={['Bags that finish the look.', 'The last detail counts.']}
           variant={acc.key === 'Bags' ? 'straight' : 'curve'} hook={acc.key === 'Bags' ? 'straight' : 'wire'} sideView={acc.key === 'Bags' && bagSideOn(uploaded)}
           tone="blue" card="square" tabs={accTabs.length > 1 ? accTabs : null} activeTab={acc.key} onTab={setAccKey} />
       )}
