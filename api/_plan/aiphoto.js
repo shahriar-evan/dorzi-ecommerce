@@ -4,7 +4,7 @@
 // the team member decides to use it or not (nothing is saved here).
 //
 // view 'look' (Shop the Look, OpenAI): see ./ailook.js.
-// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe' | 'bag',
+// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe' | 'bag' | 'saree',
 //         bg: 'green' | 'magenta' | 'blue' | 'white' (the flat background colour to ask for; the browser removes it) }
 // Answer: { image: 'data:image/png;base64,…', model } or { error, code } with code
 //   'no-key' (GEMINI_API_KEY missing), 'bad-key', 'no-credit' (quota / billing finished), 'daily-limit', 'no-image', 'bad-source'.
@@ -58,6 +58,19 @@ const prompts = (bg) => ({
     side: 'Show this exact same bag hanging straight down by its own strap or top handle, seen from the side as a full side profile (narrow view). '
       + 'The strap / handle goes up to one single point at the top centre of the picture (where a hook will hold it) and the bag body hangs below it. '
       + 'No hook, no hanger, no rail, no rope above the strap. ' + keep(bg),
+  },
+  // sarees hang folded over a slim hanger, like a saree shop display: long, narrow, border and pallu showing (Hanger Look → Women)
+  saree: {
+    clean: 'Keep this exact same saree exactly as it is in the photo: same colours, print, border and pallu. '
+      + `Only remove everything around it (background, floor, wall, other items) and put it on a ${bg} background with no shadow. `
+      + 'If a person wears it, remove the person and show only the saree. Do not add or change any text or logo. Photorealistic e-commerce product photo.',
+    front: 'Show this exact same saree folded lengthwise and draped over a simple slim clothes hanger, like a saree shop display: '
+      + 'a long, narrow, straight panel hanging down from the hanger, seen straight from the front, with soft vertical folds, '
+      + 'the decorated border running down both long edges and the pallu design showing on the front. No blouse, no person, not worn, not wrapped around anything. '
+      + NO_RAIL + keep(bg),
+    side: 'Show this exact same saree folded lengthwise and draped over a simple slim clothes hanger, like a saree shop display, '
+      + 'seen from the side as a narrow side profile: the fold over the hanger and the long panel hanging straight down, a little of the border showing. '
+      + 'No blouse, no person, not worn. ' + NO_RAIL + keep(bg),
   },
   shoe: {
     clean: 'Keep this exact same shoe exactly as it is in the photo: same angle, same position, same size, same colours, laces, logos and sole. '
@@ -277,7 +290,7 @@ export default async function aiPhoto(req, res) {
 
   const body = body0;
   const view = ['front', 'side', 'clean'].includes(body.view) ? body.view : 'front';
-  const kind = ['shoe', 'bag'].includes(body.kind) ? body.kind : 'garment';
+  const kind = ['shoe', 'bag', 'saree'].includes(body.kind) ? body.kind : 'garment';
   const bg = BACKGROUNDS[body.bg] || BACKGROUNDS.green;
   const prompt = prompts(bg)[kind][view];
   const src = await readSource(body.source);
