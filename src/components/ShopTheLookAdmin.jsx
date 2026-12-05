@@ -333,18 +333,21 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     if (picLocked) return;
     if (!file) return;
     setBusy('up'); setMsg(null); setBgFix(null);
+    let busyBg = false;
     try { const image = await prepareLookImage(file); setForm((f) => ({ ...f, image })); } catch (e) {
-      setMsg({ type: 'err', text: e.message });
-      if (e.code === 'busy-bg') setBgFix(file);
+      if (e.code === 'busy-bg') { busyBg = true; setBgFix(file); } else setMsg({ type: 'err', text: e.message });
     }
     setBusy('');
+    // a busy background is removed with AI at once (no extra click); the button stays only to try again after an error
+    if (busyBg) await aiRemoveBg(file);
   };
   // ✨ Remove background with AI (OpenAI, same daily limit as the looks): the same person, only the background goes
-  const aiRemoveBg = async () => {
-    if (!bgFix) return;
+  const aiRemoveBg = async (file) => {
+    const src = file instanceof Blob ? file : bgFix;
+    if (!src) return;
     setBusy('cut'); setMsg(null); setStartedAt(Date.now());
     try {
-      const raw = await aiCutoutLook(await toSendableJpeg(bgFix));
+      const raw = await aiCutoutLook(await toSendableJpeg(src));
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setBgFix(null);
