@@ -23,7 +23,7 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
       {colors.map((c) => (
         <div key={c} className="space-y-2">
           <Row color={c} url={value[c] || ''} set={set} isDarkMode={isDarkMode} onTransparent={onTransparent}
-            main={c === mainColor} onMakeFirst={onMakeFirst && value[c] && c !== mainColor ? () => onMakeFirst(c) : null} />
+            main={c === mainColor} onMakeFirst={onMakeFirst && value[c] ? () => { if (c !== mainColor) onMakeFirst(c); } : null} />
           {onGalleryChange && (
             <div className="pl-[68px]">
               <MorePhotos compact max={5} title={`More ${c} photos`} value={gallery[c] || []} isDarkMode={isDarkMode} onTransparent={onTransparent}
@@ -63,8 +63,13 @@ function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeF
     <div className="flex flex-wrap items-center gap-3">
       {url ? <img src={url} alt={color} className="w-14 h-14 object-cover rounded border border-gray-300" /> : <div className="w-14 h-14 rounded border border-dashed border-gray-400 flex items-center justify-center text-[10px] text-gray-500">No photo</div>}
       <span className="text-xs font-semibold w-24">{color}
-        {main && <span className="mt-1 block w-fit rounded bg-[#D4AF37] px-1.5 py-0.5 text-[10px] font-bold text-black">★ Shown first</span>}
-        {onMakeFirst && <button type="button" onClick={onMakeFirst} className="mt-1 block text-[11px] font-semibold text-[#B8962E] underline hover:text-[#D4AF37]">★ Show first</button>}
+        {/* ticked = this colour's photo is shown first; tick another colour to move it to the front (one is always ticked) */}
+        {onMakeFirst && (
+          <label className="mt-1 flex w-fit cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-gray-600">
+            <input type="checkbox" checked={main} onChange={(e) => { if (e.target.checked) onMakeFirst(); }} className="accent-[#D4AF37]" />
+            Show first
+          </label>
+        )}
       </span>
       <input type="text" value={uploaded ? '' : url} onChange={(e) => set(color, e.target.value.trim())} placeholder={uploaded ? 'Photo uploaded' : 'Image link (optional)'}
         className={`flex-1 min-w-[140px] border p-2 text-xs rounded focus:outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-gray-50 border-gray-300 text-black'}`} />
