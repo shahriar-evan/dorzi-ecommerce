@@ -43,6 +43,9 @@
 .dorzi-swing { transform-origin: 50% 0; animation: dorziSwing 5.5s ease-in-out infinite; }
 .dorzi-noscroll { scrollbar-width: none; }
 .dorzi-noscroll::-webkit-scrollbar { display: none; }
+/* a short row sits in the middle; a long one still scrolls from its first piece */
+.dorzi-center-row > :first-child { margin-left: auto; }
+.dorzi-center-row > :last-child { margin-right: auto; }
 @media (prefers-reduced-motion: reduce) { .dorzi-swing { animation: none; } }
 /* first-visit logo screen (App.jsx): a short gold bar slides across */
 @keyframes dorziLoad { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
