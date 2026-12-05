@@ -99,16 +99,28 @@ async function readSource(source) {
   const m = s.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (m) return { mime: m[1] === 'image/jpg' ? 'image/jpeg' : m[1], data: m[2] };
   if (!/^https:\/\/[^\s]+$/.test(s) || s.length > 2000) return null;
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 15000);
+  // supplier photos often come through a Next.js image link (site.com/_next/image?url=…): try the real photo first
+  const tries = [];
   try {
-    const r = await fetch(s, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
-    const type = String(r.headers.get('content-type') || '').split(';')[0].trim();
-    if (!r.ok || !/^image\/(png|jpeg|webp)$/.test(type)) return null;
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length > 8 * 1024 * 1024) return null;
-    return { mime: type, data: buf.toString('base64') };
-  } catch (e) { return null; } finally { clearTimeout(t); }
+    const u = new URL(s);
+    const inner = u.pathname.endsWith('/_next/image') && u.searchParams.get('url');
+    if (inner && /^https:\/\//.test(inner)) tries.push(inner);
+    else if (inner && inner.startsWith('/')) tries.push(`${u.origin}${inner}`);
+  } catch (e) { /* not a URL */ }
+  tries.push(s);
+  for (const url of tries) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'image/png,image/jpeg,image/webp;q=0.9,*/*;q=0.5' } });
+      const type = String(r.headers.get('content-type') || '').split(';')[0].trim();
+      if (!r.ok || !/^image\/(png|jpeg|webp)$/.test(type)) { console.error('ai-photo source', url.slice(0, 160), r.status, type); continue; }
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 8 * 1024 * 1024) { console.error('ai-photo source too big', url.slice(0, 160), buf.length); continue; }
+      return { mime: type, data: buf.toString('base64') };
+    } catch (e) { console.error('ai-photo source', url.slice(0, 160), e.message); } finally { clearTimeout(t); }
+  }
+  return null;
 }
 
 async function usage(token, day, add = 0) {
