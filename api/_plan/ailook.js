@@ -1,6 +1,7 @@
 import { FS, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails } from '../_owners.js';
-// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women', holdBag: 1-based index of a bag to hold out (women) }  (Owner / Manager)
+// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women', holdBag: 1-based index of a bag to hold out (women),
+//   styleRef?: data URL of a model photo whose pose / angle / styling to copy (never its face or clothes) }  (Owner / Manager)
 // "Shop the Look" (home page): one standing model wearing exactly these products, full body, on a TRANSPARENT background,
 // made with OpenAI image editing (gpt-image, several input pictures at once). Nothing is saved here: the Admin page shows
 // the picture and the team member saves the look (looks/{id}) if it is right.
@@ -26,20 +27,39 @@ const quality = (q) => (['medium', 'high'].includes(q) ? q : ['low', 'medium', '
 
 // a different person and pose each time (the Admin sends a number), so several looks do not look like one model
 const MEN = ['short neat black hair, light stubble', 'textured medium black hair, clean shaven', 'short fade haircut, trimmed beard', 'wavy dark hair, clean shaven'];
-const WOMEN = ['long straight black hair', 'shoulder-length wavy dark hair', 'hair in a neat low bun', 'long loose curls'];
+const WOMEN = ['long straight black hair', 'shoulder-length wavy dark hair', 'hair in a neat low bun', 'long loose curls',
+  'long voluminous dark brown waves with a soft side part', 'sleek high ponytail'];
 const POSES = ['standing relaxed, one hand in a pocket', 'standing straight, arms relaxed at the sides', 'mid-step walking pose toward the camera', 'standing with weight on one leg, slight three-quarter turn'];
-// women's looks with a bag: she holds it out toward the camera in one hand (handbag campaign pose), the bag big and clear
-const BAG_POSE = (k) => `standing facing the camera and holding the bag from input picture ${k} out toward the camera in one hand, `
-  + 'that arm stretched forward so the bag hangs in front of her body at chest height, large, sharp and fully visible '
-  + '(its whole shape, strap / handle and front design exactly as in its picture), the other arm relaxed at her side';
-const lookPrompt = (who, n, v = 0, bag = 0) => {
-  const person = who === 'women' ? `a young South Asian woman in her twenties, ${WOMEN[v % 4]}` : `a young South Asian man in his twenties, ${MEN[v % 4]}`;
-  const pose = who === 'women' && bag >= 1 && bag <= n ? BAG_POSE(bag) : POSES[Math.floor(v / 4) % 4];
-  return `High-end fashion lookbook photograph of ${person}, ${pose}, full body from head to shoes, centred, `
-  + 'with some empty space above the head and below the feet. Shot on a full-frame camera with an 85mm lens at eye level, soft diffused studio key light '
+const WOMEN_POSES = ['standing with weight on one leg, slight three-quarter turn, one hand lightly touching her hair',
+  'mid-step walking pose toward the camera, arms moving naturally', 'standing straight, one hand on her hip, chin slightly down',
+  'body turned to the side, looking back over her shoulder at the camera'];
+// women's looks with a bag: a different handbag campaign pose each time, the bag always big, sharp and fully visible
+const BAG_POSES = [
+  (k) => `body turned slightly to the side, one arm stretched straight out toward the camera holding the bag from input picture ${k} by its body, `
+    + 'so the bag is close to the lens, large and sharp in the foreground, its chain / strap hanging down freely; the other arm relaxed; head tilted a little, looking into the camera',
+  (k) => `standing facing the camera and holding the bag from input picture ${k} out toward the camera in one hand, `
+    + 'that arm stretched forward so the bag hangs in front of her body at chest height, the other arm relaxed at her side',
+  (k) => `holding the bag from input picture ${k} in both hands in front of her at waist height, presenting it to the camera, slight three-quarter turn`,
+  (k) => `the bag from input picture ${k} on her shoulder by its strap, one hand on the strap, the other hand lifting the bag a little forward toward the camera`,
+];
+const BAG_RULE = ' (the bag large, sharp and fully visible: its whole shape, strap / handle and front design exactly as in its picture)';
+// style reference (optional, last input picture): copy its pose, angle, framing, styling and mood, never its face, clothes or bag
+const STYLE = (n, k) => `The LAST input picture (number ${n + 1}) is ONLY a STYLE REFERENCE, not a product. Copy from it: the pose, body angle, `
+  + 'arm and hand positions, head tilt, gaze, camera angle, lens feel, framing / crop, lighting mood, hair style and make-up style. '
+  + `${k ? `If the person in it holds a bag, hold the bag from input picture ${k} in exactly that way. ` : ''}`
+  + 'Do NOT copy its face (use a different, original person), its clothes, its bag, its jewellery or its background. ';
+const lookPrompt = (who, n, v = 0, bag = 0, styled = false) => {
+  const person = who === 'women' ? `a young South Asian woman in her twenties${styled ? '' : `, ${WOMEN[v % WOMEN.length]}`}` : `a young South Asian man in his twenties${styled ? '' : `, ${MEN[v % 4]}`}`;
+  const hasBag = who === 'women' && bag >= 1 && bag <= n;
+  const pose = styled ? 'in the pose of the style reference (last picture)'
+    : hasBag ? BAG_POSES[Math.floor(v / 4) % BAG_POSES.length](bag) + BAG_RULE
+      : (who === 'women' ? WOMEN_POSES : POSES)[Math.floor(v / 4) % 4];
+  const frame = styled ? 'framed like the style reference, centred' : 'full body from head to shoes, centred, with some empty space above the head and below the feet';
+  return `${styled ? STYLE(n, hasBag ? bag : 0) : ''}High-end fashion lookbook photograph of ${person}, ${pose}${styled && hasBag ? BAG_RULE : ''}, ${frame}. `
+  + 'Shot on a full-frame camera with an 85mm lens at eye level, soft diffused studio key light '
   + 'with gentle fill, natural realistic shadows on the body and clothes. A real human: natural realistic face with true-to-life skin texture and pores, '
   + 'natural eyes and expression, realistic hair, correct hands with five fingers, natural body proportions. Calm confident expression, looking at the camera. '
-  + `The person wears EXACTLY the ${n} items shown in the ${n} input pictures, all together as one outfit, with a natural fit and realistic fabric folds and drape: `
+  + `The person wears EXACTLY the ${n} items shown in ${styled ? `input pictures 1 to ${n}` : `the ${n} input pictures`}, all together as one outfit, with a natural fit and realistic fabric folds and drape: `
   + 'keep each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. '
   + 'TEXT ON THE CLOTHES: any words, letters, numbers or logos printed on an item must be copied EXACTLY as in its input picture: the same words '
   + 'spelled letter for letter, the same font, size, colour, place on the garment and direction, readable and never mirrored, scrambled, misspelled or '
@@ -105,7 +125,16 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     if (!src) return res.status(400).json({ error: 'A product photo could not be opened. Use JPG / PNG / WebP photos.', code: 'bad-source' });
     sources.push(src);
   }
-  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', sources.length, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0);
+  // optional style reference picture (data URL from the Admin): sent last, after the products
+  let styled = false;
+  if (body.styleRef) {
+    const ref = await readSource(body.styleRef);
+    if (!ref) return res.status(400).json({ error: 'The style photo could not be opened. Use a JPG / PNG / WebP picture.', code: 'bad-source' });
+    styled = true;
+    sources.push(ref);
+  }
+  const n = sources.length - (styled ? 1 : 0);
+  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', n, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0, styled);
   const tried = [];
   for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos
