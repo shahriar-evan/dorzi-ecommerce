@@ -174,6 +174,12 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     if (!cur || !cur.side) return;
     change({ ...cur, side: await mirrorShowcaseImage(cur.side) });
   });
+  // Flip under FRONT: mirrors the front photo (a shoe that points the other way from the rest)
+  const flipFront = () => run(async () => {
+    const cur = await editable();
+    if (!cur || !cur.image) return;
+    change({ ...cur, image: await mirrorShowcaseImage(cur.image) });
+  });
   const removeExtra = (i) => run(async () => {
     const cur = await editable();
     cur.extra.splice(i, 1);
@@ -245,6 +251,10 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       <div className="mt-3 flex flex-wrap items-start gap-4">
         <div className="text-center">
           <Thumb src={shown && shown.src} big onOpen={setZoom} drag={shown ? dragOf('front') : null} />
+          {shown && (
+            <button type="button" disabled={busy} onClick={flipFront} title="Mirror the front photo (turn it to face the other way)"
+              className="mt-1 w-32 rounded border border-gray-300 py-1 text-[11px] font-semibold text-gray-600 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50">⇋ Flip</button>
+          )}
           <p className="mt-1 text-[10px] font-semibold text-gray-500">FRONT</p>
         </div>
         {shown && (
