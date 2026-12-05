@@ -28,6 +28,8 @@ export async function saveLook(look, staff) {
       id: String(it.id),
       x: Math.max(0, Math.min(100, Math.round(Number(it.x) || 50))),
       y: Math.max(0, Math.min(100, Math.round(Number(it.y) || 50))),
+      // the colour the model wears (product with 2+ colours); the home panel opens on it
+      ...(it.color ? { color: String(it.color).slice(0, 40) } : {}),
     })),
     order: Math.max(0, Math.min(999, parseInt(look.order, 10) || 0)),
     active: look.active !== false,

@@ -789,7 +789,8 @@ service cloud.firestore {
     // the Owner / a Manager write (Admin → Shop the Look).
     match /looks/{lid} {
       function lookItemOk(it) {
-        return it is map && it.keys().hasOnly(['id', 'x', 'y']) && it.id is string && it.id.matches('^[A-Za-z0-9_-]{1,60}$')
+        return it is map && it.keys().hasOnly(['id', 'x', 'y', 'color']) && it.id is string && it.id.matches('^[A-Za-z0-9_-]{1,60}$')
+          && it.get('color', '') is string && it.get('color', '').size() <= 40
           && it.x is int && it.x >= 0 && it.x <= 100 && it.y is int && it.y >= 0 && it.y <= 100;
       }
       function lookOk() {
