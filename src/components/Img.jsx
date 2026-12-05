@@ -13,8 +13,20 @@ export function thumb(url, w = 600) {
   return `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=${Math.round(w * 2)}&q=78&output=webp&we`;
 }
 
-export default function Img({ src, w = 600, ...rest }) {
+// Warm the image CDN for a product's photos (card + product page sizes), so the first customer does not wait the
+// few seconds the CDN needs to fetch a supplier photo it has never seen. Called when a product is approved.
+export function warmPhotos(p) {
+  if (!p || typeof Image === 'undefined') return;
+  const urls = [p.image, ...(p.images || []), ...Object.values(p.colorImages || {})].filter((u) => /^https?:\/\//i.test(String(u || '')));
+  [...new Set(urls)].slice(0, 30).forEach((u, i) => setTimeout(() => {
+    [400, 800].forEach((w) => { const t = thumb(u, w); if (t !== u) { const img = new Image(); img.src = t; } });
+  }, i * 300));
+}
+
+export default function Img({ src, w = 600, onError, ...rest }) {
   const [failed, setFailed] = useState(false);
   const small = thumb(src, w);
-  return <img src={failed ? src : small} decoding="async" onError={() => { if (!failed && small !== src) setFailed(true); }} {...rest} />;
+  // the CDN copy failed: try the original once; only then tell the caller
+  return <img src={failed ? src : small} decoding="async" {...rest}
+    onError={(e) => { if (!failed && small !== src) setFailed(true); else if (onError) onError(e); }} />;
 }

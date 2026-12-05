@@ -16,6 +16,7 @@ import { watchProfile, saveProfile, watchMyOrders, saveCartSummary } from './cus
 import { ensureSubscribed } from './subscribers';
 import PushPrompt from './components/PushPrompt';
 import { watchProducts, loadCatalog, cachedProducts, watchProductCosts, watchProductCommissions, setProductCommission, saveProductCost, removeProductCost, saveProduct, removeProduct, requestProductDelete, rejectProductDelete, approveProduct, migrateProducts } from './productsStore';
+import { warmPhotos } from './components/Img';
 import { watchStoreSettings, cachedStoreSettings, watchPlans, watchPromos } from './storeSettings';
 import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, couponActive, couponAmountFor, cleanCouponCode, storeCouponActive, storeCouponAmount, lookOffFor } from './data/priceCheck';
 import { themePreviewFromUrl, cleanTheme, cleanMode } from './data/themes';
@@ -1432,6 +1433,7 @@ export default function App() {
       // taken off the website by the stock sync, or colours back in stock: the server also lets those colours be sold again
       if (p.status === 'hidden' || backColours(p).length) { await callStock('approve', p.id); return; }
       await approveProduct(p, { email: loggedInUserEmail, name: adminName });
+      warmPhotos(p); // the first customer gets the photos fast
     } catch (err) {
       alert('Could not approve: ' + (err.code === 'permission-denied' ? 'you do not have permission (check the Firestore rules).' : err.message));
     }
