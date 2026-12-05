@@ -22,8 +22,9 @@ export const addAutoShowcase = (value, url) => {
   return { image: url, hanger: false, extra: [], auto: true };
 };
 
-const Thumb = ({ src, onRemove, big }) => (
-  <div className={`relative ${big ? 'h-36 w-32' : 'h-20 w-16'} shrink-0 rounded border border-gray-200 flex items-center justify-center overflow-hidden`}
+const Thumb = ({ src, onRemove, big, onOpen }) => (
+  <div onDoubleClick={src && onOpen ? () => onOpen(src) : undefined} title={src && onOpen ? 'Double-click to see it big' : undefined}
+    className={`relative ${big ? 'h-36 w-32' : 'h-20 w-16'} shrink-0 rounded border border-gray-200 flex items-center justify-center overflow-hidden ${src && onOpen ? 'cursor-zoom-in' : ''}`}
     style={{ backgroundColor: '#f1f1f0', backgroundImage: 'linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%),linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%)', backgroundSize: '16px 16px', backgroundPosition: '0 0,8px 8px' }}>
     {src ? <img src={src} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[11px] text-gray-400 px-2 text-center">No home page photo</span>}
     {onRemove && (
@@ -47,6 +48,13 @@ const A = ({ href, children }) => <a href={href} target="_blank" rel="noopener n
 // sourceNames = { photo url: colour name } (helps pick the AI background colour when a photo cannot be read)
 export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment' }) {
   const [saved, setSaved] = useState(null); // the Firestore entry of this product
+  const [zoom, setZoom] = useState(''); // double-click a photo: shown big on top of the page (Esc / click closes)
+  useEffect(() => {
+    if (!zoom) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setZoom(''); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const mainRef = useRef(null);
@@ -215,14 +223,14 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       </p>
       <div className="mt-3 flex flex-wrap items-start gap-4">
         <div className="text-center">
-          <Thumb src={shown && shown.src} big />
+          <Thumb src={shown && shown.src} big onOpen={setZoom} />
           <p className="mt-1 text-[10px] font-semibold text-gray-500">FRONT</p>
         </div>
         {shown && (
           <div className="text-center">
             {shown.side ? (
               <>
-                <Thumb src={shown.side} big onRemove={removeSide} />
+                <Thumb src={shown.side} big onRemove={removeSide} onOpen={setZoom} />
                 <button type="button" disabled={busy} onClick={flipSide} title="Mirror the side photo: the collar / buttons must point to the RIGHT, like every piece on the rail"
                   className="mt-1 w-32 rounded border border-gray-300 py-1 text-[11px] font-semibold text-gray-600 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50">⇋ Flip</button>
               </>
@@ -281,7 +289,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
         <div className="mt-4">
           <p className="text-[11px] font-semibold text-gray-500">More photos for the quick view ({shown.extra.length}/{MAX_EXTRA})</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {shown.extra.map((src, i) => <Thumb key={i} src={src} onRemove={() => removeExtra(i)} />)}
+            {shown.extra.map((src, i) => <Thumb key={i} src={src} onRemove={() => removeExtra(i)} onOpen={setZoom} />)}
             {shown.extra.length < MAX_EXTRA && (
               <button type="button" disabled={busy} onClick={() => moreRef.current && moreRef.current.click()}
                 className="h-20 w-16 rounded border border-dashed border-gray-300 text-xs font-semibold text-gray-500 hover:border-[#D4AF37] hover:text-[#D4AF37] disabled:opacity-50">+ More</button>
@@ -301,7 +309,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {sources.slice(0, 10).map((u, i) => (
-              <button key={u.slice(0, 80) + i} type="button" disabled={!!aiBusy} onClick={() => setSrcPick(i)} aria-label={`Use photo ${i + 1}`}
+              <button key={u.slice(0, 80) + i} type="button" disabled={!!aiBusy} onClick={() => setSrcPick(i)} onDoubleClick={() => setZoom(u)} title="Click to pick · double-click to see it big" aria-label={`Use photo ${i + 1}`}
                 className={`relative h-16 w-16 overflow-hidden rounded bg-white transition ${i === srcPick ? 'border-[3px] border-red-600 ring-2 ring-red-600/30 scale-105' : 'border-2 border-transparent opacity-80 hover:opacity-100'}`}>
                 <img src={u} alt="" className="h-full w-full object-cover" />
                 {i === srcPick && <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">✓</span>}
@@ -329,7 +337,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
           {views.filter((v) => aiRes[v]).map((v) => (
             <div key={v} className="mt-3 flex flex-wrap items-start gap-3">
               <div className="text-center">
-                <Thumb src={aiRes[v]} big />
+                <Thumb src={aiRes[v]} big onOpen={setZoom} />
                 <p className="mt-1 text-[10px] font-semibold uppercase text-gray-500">{v === 'clean' ? 'AI photo' : `AI ${v}`}</p>
               </div>
               <div className="flex flex-col gap-2 text-xs">
@@ -370,6 +378,13 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       <input ref={mainRef} type="file" accept="image/png,image/webp" className="hidden" onChange={pickMain} />
       <input ref={moreRef} type="file" accept="image/png,image/webp" multiple className="hidden" onChange={pickMore} />
       <input ref={sideRef} type="file" accept="image/png,image/webp" className="hidden" onChange={pickSide} />
+      {zoom && (
+        <div role="dialog" aria-label="Photo" onClick={() => setZoom('')} className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 cursor-zoom-out">
+          <img src={zoom} alt="" className="max-h-[90vh] max-w-[90vw] object-contain rounded"
+            style={{ backgroundColor: '#f1f1f0', backgroundImage: 'linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%),linear-gradient(45deg,#e4e4e2 25%,transparent 25%,transparent 75%,#e4e4e2 75%)', backgroundSize: '24px 24px', backgroundPosition: '0 0,12px 12px' }} />
+          <button type="button" onClick={() => setZoom('')} aria-label="Close" className="absolute right-4 top-4 h-10 w-10 rounded-full bg-white text-black text-xl font-bold shadow">×</button>
+        </div>
+      )}
     </div>
   );
 }
