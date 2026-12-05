@@ -107,6 +107,13 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     setNotice(`Saved as the ${color} piece ✓`);
   };
   useEffect(() => { setNotice(''); }, [edit && edit.product && edit.product.id, edit && edit.color]);
+  // a photo dragged from the box onto a colour button: it becomes that colour's front (the old one goes to its More photos)
+  const moveToColor = async (product, color, src) => {
+    if (!src || !/^data:image\/(png|webp);base64,/.test(src)) { alert('Only a background-free photo (FRONT / SIDE / More) can be moved to a colour.'); return; }
+    setBusy(true);
+    try { await saveForColor(product, color, 'front', src); } catch (e) { alert(e.message); }
+    setBusy(false);
+  };
   const savePhoto = async () => {
     const { product, value, adding, color } = edit;
     if (!value) { setEdit(null); return; }
@@ -264,13 +271,15 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             </div>
             {productColors(edit.product).length > 1 && (
               <div className="space-y-1.5">
-                <p className="text-xs text-gray-500">Each colour can hang as its own piece: pick a colour, make its photo, Save. Main = the product&apos;s own piece.</p>
+                <p className="text-xs text-gray-500">Each colour can hang as its own piece: pick a colour, make its photo, Save. Main = the product&apos;s own piece. A photo made on the wrong one: drag it onto its colour button to move it there.</p>
                 <div className="flex flex-wrap gap-1.5">
                   {[null, ...productColors(edit.product)].map((c) => {
                     const has = !!(uploaded[c ? colorKey(edit.product.id, c) : String(edit.product.id)] || {}).image;
                     const on = (edit.color || null) === c;
                     return (
-                      <button key={c || 'main'} type="button" disabled={busy || (!!edit.value && !on)} title={edit.value && !on ? 'Save or cancel this photo first' : ''}
+                      <button key={c || 'main'} type="button" disabled={busy || (!!edit.value && !on)} title={edit.value && !on ? 'Save or cancel this photo first' : c && !on ? `Drop a photo here to make it the ${c} piece` : ''}
+                        onDragOver={c && !on ? (e) => { if (e.dataTransfer.types.includes('text/x-showcase-src')) e.preventDefault(); } : undefined}
+                        onDrop={c && !on ? (e) => { e.preventDefault(); moveToColor(edit.product, c, e.dataTransfer.getData('text/x-showcase-src')); } : undefined}
                         onClick={() => setEdit((x) => ({ ...x, color: c, value: null }))}
                         className={`px-3 py-1 rounded-full border text-xs font-semibold disabled:opacity-40 ${on ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'border-gray-300 dark:border-gray-700'}`}>
                         {c || 'Main'}{has ? ' ✓' : ''}

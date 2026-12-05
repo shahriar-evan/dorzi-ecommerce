@@ -26,7 +26,7 @@ export const addAutoShowcase = (value, url) => {
 const Thumb = ({ src, onRemove, big, onOpen, drag }) => (
   <div onDoubleClick={src && onOpen ? () => onOpen(src) : undefined} title={src && onOpen ? (drag ? 'Drag onto another photo to swap · double-click to see it big' : 'Double-click to see it big') : undefined}
     draggable={!!(drag && src)}
-    onDragStart={drag && src ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-showcase-slot', drag.slot); } : undefined}
+    onDragStart={drag && src ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-showcase-slot', drag.slot); e.dataTransfer.setData('text/x-showcase-src', src); } : undefined}
     onDragOver={drag ? (e) => { if (e.dataTransfer.types.includes('text/x-showcase-slot')) { e.preventDefault(); drag.setOver(drag.slot); } } : undefined}
     onDragLeave={drag ? () => drag.setOver((o) => (o === drag.slot ? null : o)) : undefined}
     onDrop={drag ? (e) => { e.preventDefault(); drag.setOver(null); const from = e.dataTransfer.getData('text/x-showcase-slot'); if (from && from !== drag.slot) drag.onDrop(from, drag.slot); } : undefined}
