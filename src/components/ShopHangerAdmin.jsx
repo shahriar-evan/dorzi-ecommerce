@@ -198,7 +198,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
                     {(p.cutout || p.image) && <Img src={p.cutout || p.image} w={400} alt={p.name} draggable={false} className={`h-full w-full ${p.cutout ? 'object-contain p-2' : 'object-cover'}`} />}
                     <span className="absolute left-2 top-2 h-7 min-w-7 px-1.5 rounded-full bg-black/75 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
                     <GripVertical size={18} className="absolute right-2 top-2 text-gray-500" />
-                    {tab !== 'Bags' && cutouts && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">No hanger photo</span>}
+                    {(tab === 'Bags' || cutouts) && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">No hanger photo</span>}
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold truncate" title={p.name}>{p.name}</p>
@@ -207,12 +207,12 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
                   <div className="flex items-center gap-1.5">
                     <button type="button" title="Move left" disabled={busy || i === 0} onClick={() => move(i, i - 1)} className={iconBtn}><ChevronLeft size={16} /></button>
                     <button type="button" title="Move right" disabled={busy || i === list.length - 1} onClick={() => move(i, i + 1)} className={iconBtn}><ChevronRight size={16} /></button>
-                    {tab !== 'Bags' && (
+                    {(
                       <button type="button" title="Hanger photo" disabled={busy} onClick={() => setEdit({ product: p, value: null })}
                         className={`flex-1 h-9 rounded border text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-30 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}><Pencil size={13} /> Photo</button>
                     )}
                     <button type="button" title="Take off the rail" disabled={busy} onClick={() => toggleOff(p, true)}
-                      className={`${iconBtn} ${tab === 'Bags' ? 'ml-auto' : ''} border-red-300 text-red-500 hover:bg-red-500/10`}><X size={16} /></button>
+                      className={`${iconBtn} border-red-300 text-red-500 hover:bg-red-500/10`}><X size={16} /></button>
                   </div>
                 </div>
               ))}
@@ -234,7 +234,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className="text-gray-500"><X size={18} /></button>
             </div>
             <ShowcasePhotoField productId={String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
-              kind="garment" sources={photosOf(edit.product)} sourceNames={namesOf(edit.product)}
+              kind={edit.product.category === 'Bags' ? 'bag' : 'garment'} sources={photosOf(edit.product)} sourceNames={namesOf(edit.product)}
               onChange={(v) => setEdit((x) => ({ ...x, value: v }))} />
             <div className="flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className={`px-4 py-2 rounded border text-xs font-bold ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>Cancel</button>
