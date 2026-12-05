@@ -216,7 +216,7 @@ async function callOpenRouter(key, model, src, prompt) {
 // (or no OpenRouter / Gemini key) and OPENAI_API_KEY is set (Evan, 5 Dec 2026: use the OpenAI credit).
 // Same prompt and flat key-colour background, so the browser removes the background as before.
 const OPENAI_EDITS = 'https://api.openai.com/v1/images/edits';
-const OA_DEFAULT = ['gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'];
+const OA_DEFAULT = ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2']; // gpt-image-1.x were shut down (Oct / Dec 2026)
 // the image models this key can use (newest first), from OpenAI's own list; the fixed names only when that list fails
 async function oaModels(key) {
   let found = [];
