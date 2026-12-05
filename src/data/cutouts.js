@@ -3,7 +3,7 @@
 // hanger: the photo already shows its own hanger (only a wire is drawn); color: the colour in the photo.
 // A product that is gone or sold out is skipped; a rail with fewer than 4 falls back to photo cards.
 // Photos uploaded in the Admin product form (Firestore "showcase") replace these or add more (HomeShowcase.jsx).
-export const CUTOUT_VERSION = 11; // bump when the pictures change (browser cache)
+export const CUTOUT_VERSION = 12; // bump when the pictures change (browser cache)
 export const cutoutSrc = (id) => `/cutouts/${id}.webp?v=${CUTOUT_VERSION}`;
 // side: true = there is also a side-on picture (public/cutouts/<id>-side.webp); the piece hangs side-on and turns to the front on hover / tap
 export const cutoutSideSrc = (id) => `/cutouts/${id}-side.webp?v=${CUTOUT_VERSION}`;
@@ -50,7 +50,7 @@ export const CUTOUTS = {
     { id: '1794100032000', color: "Military Black & White" },
     { id: '1794100037000', color: "Valentine Crimson & White" },
   ],
-  // only on the Shoes collection page (ShoeWall.jsx), not on the home wheel; made with rembg (Nov 2026)
+  // only on the Shoes collection page (ShoeWall.jsx), not on the home wheel; 11 remade with OpenAI image edit (Dec 2026, clean sole, no rug)
   shoeWall: [
     { id: '1793322295581' },
     { id: '1793322608288' },
