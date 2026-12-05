@@ -479,9 +479,13 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                               ))}
                             </div>
                           )}
-                          {looks.some((l) => l.id !== form.id && l.items.some((x) => x.id === it.id)) && (
-                            <p className="text-[10px] text-[#B8921F] font-semibold">Already in: {looks.filter((l) => l.id !== form.id && l.items.some((x) => x.id === it.id)).map((l) => l.name || 'Look').join(', ')}</p>
-                          )}
+                          {(() => {
+                            // other looks with this product in the same colour (a product with one colour: any look)
+                            const cols = p ? productColors(p) : [];
+                            const colOf = (x) => x.color || cols[0] || '';
+                            const same = looks.filter((l) => l.id !== form.id && l.items.some((x) => x.id === it.id && (cols.length < 2 || colOf(x) === colOf(it))));
+                            return same.length > 0 && <p className="text-[10px] text-[#B8921F] font-semibold">Already in: {same.map((l) => l.name || 'Look').join(', ')}</p>;
+                          })()}
                         </div>
                         <div className="flex flex-col shrink-0">
                           <button type="button" disabled={i === 0} onClick={() => { moveItem(i, -1); if (pinFor === i) setPinFor(i - 1); else if (pinFor === i - 1) setPinFor(i); }} className="p-0.5 disabled:opacity-25" aria-label="Move up" title="Move up"><ChevronUp size={14} /></button>
