@@ -52,7 +52,8 @@ const AUTO = [
 const WOMEN_AUTO = ['Graceful', 'Evening Out', 'Everyday Chic', 'Weekend Ease'];
 const WOMEN_PIN = { dress: { x: 50, y: 62 }, bag: { x: 50, y: 40 }, shoes: { x: 50, y: 95 } };
 const isWomenShoe = (p) => pieceKind(p) === 'shoes' && /women|ladies|girl|heel|sandal|flat|pump/i.test(`${p.name} ${p.category}`);
-const QUALITY = { medium: { label: 'Standard', note: '~$0.06 · 30-60 s', secs: 50 }, high: { label: 'Premium', note: '~$0.25 · 1-3 min, sharper face & fabric', secs: 120 } };
+// Evan 5 Dec 2026: only Premium (sharper face & fabric); Standard removed
+const QUALITY = { high: { label: 'Premium', note: '~$0.25 · 1-3 min, sharper face & fabric', secs: 120 } };
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const absUrl = (u) => (/^https?:\/\//.test(u) || /^data:/.test(u) ? u : `${window.location.origin}${u.startsWith('/') ? '' : '/'}${u}`);
 
@@ -137,7 +138,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState(null);
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
-  const [quality, setQuality] = useState('medium');
+  const [quality, setQuality] = useState('high');
   // timer while OpenAI works
   const [startedAt, setStartedAt] = useState(0);
   const [, tick] = useState(0);

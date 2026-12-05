@@ -11,7 +11,7 @@
 //
 // Environment: OPENROUTER_API_KEY (openrouter.ai, prepaid credits; used first when set, same Nano Banana models)
 //   or GEMINI_API_KEY (Google AI Studio, billing on). Optional OPENROUTER_IMAGE_MODEL / GEMINI_IMAGE_MODEL,
-//   optional AI_PHOTO_DAILY_LIMIT (60). The answer's "provider" tells the Admin box which credit page to link.
+//   optional AI_PHOTO_DAILY_LIMIT (none = no limit). The answer's "provider" tells the Admin box which credit page to link.
 // Uses per day are counted in aiUsage/{YYYY-MM-DD} (server only; no client rule allows it).
 import { FS, accessToken, val } from '../_sslc.js';
 import { ownerEmails } from '../_owners.js';
@@ -22,7 +22,8 @@ const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 const orModels = () => [...new Set([process.env.OPENROUTER_IMAGE_MODEL, 'google/gemini-3.1-flash-image', 'google/gemini-2.5-flash-image', 'google/gemini-3.1-flash-lite-image'].filter(Boolean))];
 const models = () => [...new Set([process.env.GEMINI_IMAGE_MODEL, 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'].filter(Boolean))];
-const dailyLimit = () => Math.max(1, parseInt(process.env.AI_PHOTO_DAILY_LIMIT || '60', 10) || 60);
+// no daily cap unless AI_PHOTO_DAILY_LIMIT is set (Evan 5 Dec 2026: unlimited; team only, uses are still counted)
+const dailyLimit = () => { const n = parseInt(process.env.AI_PHOTO_DAILY_LIMIT || '', 10); return n > 0 ? n : Infinity; };
 
 // The background is one flat colour that is far from the product's colours (the browser picks it), so the browser can
 // cut it out cleanly afterwards: a white hoodie on white would lose its white parts.
