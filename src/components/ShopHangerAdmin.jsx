@@ -3,7 +3,7 @@ import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
 import ShowcasePhotoField from './ShowcasePhotoField';
 import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
-import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange } from '../showcaseStore';
+import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide } from '../showcaseStore';
 import { totalStock, productColors, colorOfPhoto } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
@@ -90,6 +90,14 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   };
   // an AI photo made from another colour's photo: saved straight away as that colour's own piece (front, or side once it has a front)
   const [notice, setNotice] = useState('');
+  // Bags rail: side view ON = bags with a side photo hang side-on (front on hover / tap), OFF = front only
+  const [sideMsg, setSideMsg] = useState('');
+  const toggleBagSide = async (on) => {
+    setBusy(true);
+    try { await setBagSide(on, by); await reload(); setSideMsg(on ? 'Saved ✓ bags hang side-on' : 'Saved ✓ bags show the front'); }
+    catch (e) { setSideMsg('Could not save: ' + (e.message || e)); }
+    finally { setBusy(false); }
+  };
   const saveForColor = async (product, color, view, image) => {
     // the main photo's own colour is the Main piece, not a second copy
     const docId = color === colorOfPhoto(product, product.image) ? String(product.id) : colorKey(product.id, color);
@@ -153,8 +161,28 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail (+ Add piece brings it back). Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>
           </div>
           {uploaded && (
-            <button type="button" disabled={busy} onClick={() => setPicking((x) => !x)}
-              className="px-4 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Plus size={14} /> Add piece</button>
+            <div className="flex flex-col items-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setPicking((x) => !x)}
+                className="px-4 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Plus size={14} /> Add piece</button>
+              {tab === 'Bags' && (() => {
+                const on = bagSideOn(uploaded);
+                return (
+                  <>
+                  <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={() => toggleBagSide(!on)}
+                    title={on ? 'Bags with a side photo hang side-on and turn to the front on hover' : 'Every bag hangs showing its front'}
+                    className="flex items-center gap-2 text-xs font-semibold disabled:opacity-50">
+                    <span className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>Side view</span>
+                    <span className={`relative inline-block h-5 w-9 rounded-full transition-colors ${on ? 'bg-[#D4AF37]' : isDarkMode ? 'bg-gray-600' : 'bg-gray-300'}`}>
+                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+                    </span>
+                    <span className="text-gray-500 w-10 text-left">{on ? 'ON' : 'OFF'}</span>
+                  </button>
+                  {sideMsg && <span className="text-[11px] font-semibold text-green-600">{sideMsg}</span>}
+                  <span className="text-[11px] text-gray-500 max-w-[14rem] text-right">{on ? 'Bags with a side photo hang side-on and turn to the front on hover.' : 'Every bag hangs showing its front.'}</span>
+                  </>
+                );
+              })()}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
