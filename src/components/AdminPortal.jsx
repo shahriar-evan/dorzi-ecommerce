@@ -23,10 +23,11 @@ import PlanSettings from './PlanSettings';
 import SellerDashBannerSettings from './SellerDashBannerSettings';
 import StorePromoCodes from './StorePromoCodes';
 import ShopTheLookAdmin from './ShopTheLookAdmin';
+import ShopHangerAdmin from './ShopHangerAdmin';
 import SellerDashLayout from './SellerDashLayout';
 import { AdminDashboard } from './AdminDashboard';
 import AdminCRM from './AdminCRM';
-import { LayoutDashboard, Contact, ShoppingBag, Package, PlusCircle, Boxes, Users, Store, UserCheck, Gem, ShieldCheck, Settings, Palette, ShoppingBasket, Shirt } from 'lucide-react';
+import { LayoutDashboard, Contact, ShoppingBag, Package, PlusCircle, Boxes, Users, Store, UserCheck, Gem, ShieldCheck, Settings, Palette, ShoppingBasket, Shirt, Columns3 } from 'lucide-react';
 import ThemePicker from './ThemePicker';
 import { watchSiteTheme, saveSiteTheme } from '../themeStore';
 import SellersPanel from './SellersPanel';
@@ -490,7 +491,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                   { key: 'products', label: `Products (${products.length})`, icon: Package, count: pendingCount },
                   ...((canAddProduct || editingProductId) ? [{ key: 'add-product', label: editingProductId ? 'Edit Product' : 'Add Product', icon: PlusCircle }] : []),
                   { key: 'my-products', label: `My Products (${products.filter((p) => p.addedBy && String(p.addedBy).toLowerCase() === String(loggedInUserEmail || '').toLowerCase()).length})`, icon: Boxes },
-                  ...(canManageTeam ? [{ key: 'looks', label: 'Shop the Look', icon: Shirt }] : []),
+                  ...(canManageTeam ? [{ key: 'looks', label: 'Shop Character Look', icon: Shirt }, { key: 'hanger', label: 'Shop Hanger Look', icon: Columns3 }] : []),
                 ] },
                 { title: 'Team & Shops', items: [
                   { key: 'stats', label: isOwner ? 'Team Stats' : 'My Stats', icon: Users },
@@ -506,6 +507,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
               ]}>
               {adminTab === 'dashboard' && <AdminDashboard orders={orders} products={products} adminRole={adminRole} adminName={adminName} formatPrice={formatPrice} isDarkMode={isDarkMode} goTab={goTab} canSeeProfit={canSeeSupplier} openStock={(k) => goTab('products', () => { setStockFilter(k); setCatKey(''); setAddedFilter(''); setProductSearch(''); })} />}
               {adminTab === 'looks' && canManageTeam && <ShopTheLookAdmin products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} />}
+          {adminTab === 'hanger' && canManageTeam && <ShopHangerAdmin products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {adminTab === 'theme' && isOwner && <SiteThemePage isDarkMode={isDarkMode} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {(adminTab === 'crm' || adminTab === 'analytics') && <AdminCRM orders={orders} formatPrice={formatPrice} isDarkMode={isDarkMode} adminRole={adminRole} adminName={adminName} loggedInUserEmail={loggedInUserEmail} startTab={crmStart} orderTools={{ products, productCosts, canUnblock: adminRole === 'owner' || adminRole === 'manager', isOwner: adminRole === 'owner', canDeliver: adminRole === 'owner' || adminRole === 'manager', showSupplier: canSeeSupplier }} />}
               {adminTab === 'plan-members' && canManageTeam && <PlanMembers isOwner={isOwner} isDarkMode={isDarkMode} />}

@@ -346,7 +346,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold">Shop the Look</h3>
+            <h3 className="text-lg font-bold">Shop Character Look</h3>
             <p className="text-xs text-gray-500 mt-1">Models wearing your products, on the home page between Men&apos;s and Women&apos;s Collection. Customers tap a model to see each piece with its price, stock and Add to cart. Pick 2-4 products, then ✨ Make with AI (OpenAI, about $0.05 a picture) or upload your own transparent PNG.</p>
           </div>
           {!form && (
