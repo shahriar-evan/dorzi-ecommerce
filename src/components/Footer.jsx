@@ -71,6 +71,7 @@ export default function Footer({ shopBrand = null, onStartSelling, sellLabel = '
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12 pt-6 border-t text-center text-gray-500 text-[11px]">
           &copy; 2026 Dorzi &middot; দর্জি &bull; www.dorzi.store. All rights reserved.
+        <span className="block mt-1 text-[10px] text-gray-400">Online payments empowered by Xeronce Pvt. Ltd.</span>
           {/* the team's way in (also dorzi.store/Admin); kept small on purpose */}
           <button type="button" onClick={() => setCurrentView('admin')} className="block mx-auto mt-2 text-[10px] text-gray-400 hover:text-gray-500 hover:underline">Team login</button>
         </div>

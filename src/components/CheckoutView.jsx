@@ -292,6 +292,7 @@ export default function CheckoutView({
                 {showCard && <button type="submit" name="payvia" value="card" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
                   {placingOrder ? 'Placing order...' : cardLabel}
                 </button>}
+                {PAY_PROVIDER === 'shadhinpay' && <p className="text-center text-[11px] text-gray-500">Payments secured by ShadhinPay &middot; Empowered by Xeronce Pvt. Ltd.</p>}
               </div>
             ) : (
               <button type="submit" disabled={placingOrder} className="hidden lg:block w-full bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-widest uppercase hover:opacity-90 transition disabled:opacity-50">
@@ -379,6 +380,7 @@ export default function CheckoutView({
             </button>
           )}
         </div>
+        {showPayBtn && PAY_PROVIDER === 'shadhinpay' && <p className="mt-1.5 text-center text-[10px] text-gray-500">Payments secured by ShadhinPay &middot; Empowered by Xeronce Pvt. Ltd.</p>}
       </div>
     </div>
   );
