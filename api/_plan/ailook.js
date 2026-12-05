@@ -8,7 +8,20 @@ import { ownerEmails } from '../_owners.js';
 // Environment: OPENAI_API_KEY (platform.openai.com, prepaid credit). Optional OPENAI_IMAGE_MODEL, OPENAI_IMAGE_QUALITY
 // (low | medium | high, default medium; the Admin can ask for 'high' = Premium). Counted in the same aiUsage/{day} as the other AI photos.
 const OPENAI_EDITS = 'https://api.openai.com/v1/images/edits';
-const models = () => [...new Set([process.env.OPENAI_IMAGE_MODEL, 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'].filter(Boolean))];
+// gpt-image-1 / 1.5 / 1-mini were shut down by OpenAI (Oct 23 and Dec 1, 2026); gpt-image-2 ends Feb 10, 2027
+const FIXED = ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2'];
+// the key's own image models (newest first, read once per server start) + the fixed names, so a new OpenAI model works without a code change
+let listed = null;
+async function models(key) {
+  if (!listed) {
+    listed = fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } })
+      .then((r) => r.json())
+      .then((j) => (j.data || []).filter((m) => /^gpt-image/i.test(m.id) && !/^gpt-image-1/i.test(m.id))
+        .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0)).map((m) => m.id))
+      .catch(() => []);
+  }
+  return [...new Set([process.env.OPENAI_IMAGE_MODEL, ...FIXED, ...(await listed)].filter(Boolean))].slice(0, 6);
+}
 const quality = (q) => (['medium', 'high'].includes(q) ? q : ['low', 'medium', 'high'].includes(process.env.OPENAI_IMAGE_QUALITY) ? process.env.OPENAI_IMAGE_QUALITY : 'medium');
 
 // a different person and pose each time (the Admin sends a number), so several looks do not look like one model
@@ -94,7 +107,7 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
   }
   const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', sources.length, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0);
   const tried = [];
-  for (const model of models()) {
+  for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos
     let out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', 'high');
     if (out.retryPlain) out = await callOpenAI(key, model, sources, prompt, body.quality);
@@ -120,7 +133,7 @@ export async function cutoutLook(req, res, { body, readSource, token, day, usage
     + 'prints, logos and any text letter for letter. Do not redraw, restyle, retouch, crop or move anything. Keep the whole person from head '
     + 'to feet. Everything that is not the person (walls, floor, furniture, other people, shadows on the ground) becomes fully TRANSPARENT.';
   const tried = [];
-  for (const model of models()) {
+  for (const model of await models(key)) {
     let out = await callOpenAI(key, model, [src], prompt, 'medium', 'png', 'high');
     if (out.retryPlain) out = await callOpenAI(key, model, [src], prompt, 'medium');
     if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 120)}`); continue; }
@@ -237,7 +250,7 @@ export async function lookColor(req, res, { body, readSource }) {
     + 'Do NOT change anything else: the other clothes, the shoes, the framing, the size and position of the person, the empty space above the head and below the feet. '
     + 'The whole person stays fully inside the picture from the top of the head to the shoes. Do not add or change any text or logo. '
     + 'Keep the fully transparent background with no floor and no shadow. Photorealistic.';
-  for (const m of models()) {
+  for (const m of await models(key)) {
     let out = await callOpenAI(key, m, [model, item], prompt, 'medium', 'webp', 'high');
     if (out.retryPlain) out = await callOpenAI(key, m, [model, item], prompt, 'medium', 'webp');
     if (out.next || out.retryPlain) continue;
