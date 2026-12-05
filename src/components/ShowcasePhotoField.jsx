@@ -347,7 +347,10 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
           {aiErr && (
             <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-xs text-red-700 leading-relaxed">
               <p className="font-semibold">{aiErr.error}</p>
-              {aiErr.code === 'no-credit' && (aiErr.provider === 'openrouter' ? (
+              {aiErr.code === 'no-credit' && aiErr.provider === 'openai' && (
+                <p className="mt-1">Add credit, then try again: <A href="https://platform.openai.com/settings/organization/billing/overview">OpenAI → Billing →</A></p>
+              )}
+              {aiErr.code === 'no-credit' && aiErr.provider !== 'openai' && (aiErr.provider === 'openrouter' ? (
                 <p className="mt-1">Buy more credit, then try again: <A href={LINKS.orCredits}>OpenRouter → Credits (buy) →</A> · if the key has a limit, raise it in <A href={LINKS.orKeys}>OpenRouter → Keys</A>.</p>
               ) : (
                 <p className="mt-1">Add credit or turn billing on, then try again: <A href={LINKS.billing}>Google Cloud billing →</A> · <A href={LINKS.usage}>AI Studio usage →</A></p>

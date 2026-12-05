@@ -177,6 +177,46 @@ async function callOpenRouter(key, model, src, prompt) {
   return { error: `The AI could not make the picture (${code}). Try again.`, code: 'failed' };
 }
 
+// OpenAI image edit (gpt-image) for the same front / side / clean photo: used when OpenRouter's credit is finished
+// (or no OpenRouter / Gemini key) and OPENAI_API_KEY is set (Evan, 5 Dec 2026: use the OpenAI credit).
+// Same prompt and flat key-colour background, so the browser removes the background as before.
+const OPENAI_EDITS = 'https://api.openai.com/v1/images/edits';
+const oaModels = () => [...new Set([process.env.OPENAI_PHOTO_MODEL, 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'].filter(Boolean))];
+async function callOpenAIPhoto(key, model, src, prompt, square, fidelity = true) {
+  const form = new FormData();
+  form.append('model', model);
+  form.append('prompt', prompt);
+  form.append('image[]', new Blob([Buffer.from(src.data, 'base64')], { type: src.mime }), `photo.${src.mime.split('/')[1].replace('jpeg', 'jpg')}`);
+  form.append('size', square ? '1024x1024' : '1024x1536');
+  form.append('background', 'opaque');
+  form.append('output_format', 'png');
+  form.append('quality', process.env.OPENAI_PHOTO_QUALITY || 'medium');
+  form.append('n', '1');
+  if (fidelity) form.append('input_fidelity', 'high'); // keep the product's print / logo / colour
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 240000);
+  try {
+    const r = await fetch(OPENAI_EDITS, { method: 'POST', signal: ctrl.signal, headers: { Authorization: `Bearer ${key}` }, body: form });
+    let j = {};
+    try { j = await r.json(); } catch (e) { /* not json */ }
+    const msg = String((j.error && j.error.message) || '');
+    if (r.ok) {
+      const b64 = ((j.data || [])[0] || {}).b64_json;
+      return b64 ? { image: `data:image/png;base64,${b64}` } : { error: 'OpenAI did not send a picture back. Try again or use another photo.', code: 'no-image' };
+    }
+    if (fidelity && /input_fidelity/i.test(msg)) return callOpenAIPhoto(key, model, src, prompt, square, false);
+    if (/model/i.test(msg) && (r.status === 404 || /does not exist|not found|invalid model|not supported|unknown/i.test(msg))) return { next: true };
+    if (/verif/i.test(msg)) return { error: 'OpenAI asks you to verify your organization before it makes pictures: platform.openai.com/settings/organization/general → Verify Organization.', code: 'verify' };
+    if (r.status === 429 && /quota|billing|credit/i.test(msg)) return { error: 'Your OpenAI credit is finished.', code: 'no-credit' };
+    if (r.status === 401) return { error: 'The OpenAI API key is not valid.', code: 'bad-key' };
+    if (r.status === 400 && /safety|moderation|rejected/i.test(msg)) return { error: 'OpenAI refused this photo. Try another photo.', code: 'no-image' };
+    if (r.status === 429) return { error: 'Too many AI requests right now. Wait a minute and try again.', code: 'failed' };
+    return { error: `OpenAI could not make the picture (${r.status}). Try again.`, code: 'failed' };
+  } catch (e) {
+    return { error: 'OpenAI took too long. Try again.', code: 'failed' };
+  } finally { clearTimeout(t); }
+}
+
 export default async function aiPhoto(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only.' });
   // a customer trying another colour on a Shop the Look model (signed in, limited per day): ./ailook.js
@@ -197,8 +237,9 @@ export default async function aiPhoto(req, res) {
   }
   const orKey = process.env.OPENROUTER_API_KEY;
   const key = process.env.GEMINI_API_KEY;
-  const provider = orKey ? 'openrouter' : 'gemini';
-  if (!orKey && !key) return res.status(503).json({ error: 'AI photos are not set up yet (no OPENROUTER_API_KEY or GEMINI_API_KEY in Vercel).', code: 'no-key', provider: 'openrouter' });
+  const oaKey = process.env.OPENAI_API_KEY;
+  const provider = orKey ? 'openrouter' : key ? 'gemini' : 'openai';
+  if (!orKey && !key && !oaKey) return res.status(503).json({ error: 'AI photos are not set up yet (no OPENROUTER_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY in Vercel).', code: 'no-key', provider: 'openrouter' });
 
   const body = body0;
   const view = ['front', 'side', 'clean'].includes(body.view) ? body.view : 'front';
@@ -215,16 +256,33 @@ export default async function aiPhoto(req, res) {
     return res.status(429).json({ error: `Today's AI photo limit (${limit}) is used up. Try again tomorrow.`, code: 'daily-limit' });
   }
 
+  // OpenAI (when its key is set): after OpenRouter / Gemini run out of credit, or as the only key
+  const viaOpenAI = async () => {
+    for (const model of oaModels()) {
+      const out = await callOpenAIPhoto(oaKey, model, src, prompt, kind === 'shoe');
+      if (out.next) continue;
+      if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
+      await usage(token, day, 1);
+      return res.status(200).json({ image: out.image, model, provider: 'openai' });
+    }
+    return res.status(502).json({ error: 'No OpenAI image model is available for this key. Set OPENAI_PHOTO_MODEL in Vercel.', code: 'failed', provider: 'openai' });
+  };
+  if (provider === 'openai') return viaOpenAI();
+
   const list = provider === 'openrouter' ? orModels() : models();
   for (const model of list) {
     const out = provider === 'openrouter'
       ? await callOpenRouter(orKey, model, src, prompt)
       : await callGemini(key, model, src, prompt);
     if (out.next) continue;
-    if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider });
+    if (out.error) {
+      if (out.code === 'no-credit' && oaKey) return viaOpenAI();
+      return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider });
+    }
     await usage(token, day, 1);
     return res.status(200).json({ image: out.image, model, provider });
   }
+  if (oaKey) return viaOpenAI();
   const envName = provider === 'openrouter' ? 'OPENROUTER_IMAGE_MODEL' : 'GEMINI_IMAGE_MODEL';
   return res.status(502).json({ error: `No image model is available for this key. Set ${envName} in Vercel.`, code: 'failed', provider });
 }
