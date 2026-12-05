@@ -186,6 +186,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
   const [nameSeed, setNameSeed] = useState(0);
   const [lockedPic, setLockedPic] = useState(false);
+  // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
+  const savedLook = form && form.id ? (looks || []).find((l) => l.id === form.id) : null;
+  const pieceKey = (it) => `${it.id}|${String(it.color || (byId[it.id] ? productColors(byId[it.id])[0] : '') || '').toLowerCase()}`; // no colour = the first colour
+  const addedPieces = savedLook ? form.items.filter((it) => !savedLook.items.some((x) => pieceKey(x) === pieceKey(it))) : [];
+  const newPic = !!(savedLook && form.image && form.image !== savedLook.image);
+  const picLocked = lockedPic && !newPic && addedPieces.length === 0;
   const nameIdeas = useMemo(() => (form ? lookNameIdeas(form.items.map((it) => byId[it.id]).filter(Boolean), form.who, nameSeed,
     (looks || []).filter((l) => l.id !== form.id).map((l) => l.name)) : []), [form, byId, nameSeed, looks]);
   // a product with 2+ colours: the picked colour (dot) is the one the model wears; the AI gets that colour's photo
@@ -212,7 +218,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
 
   const makeAi = async () => {
-    if (lockedPic) return;
+    if (picLocked) return;
     if (form.items.length < 2) { setMsg({ type: 'err', text: 'Pick at least 2 products first.' }); return; }
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
@@ -320,7 +326,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     </div>
   );
   const upload = async (file) => {
-    if (lockedPic) return;
+    if (picLocked) return;
     if (!file) return;
     setBusy('up'); setMsg(null); setBgFix(null);
     try { const image = await prepareLookImage(file); setForm((f) => ({ ...f, image })); } catch (e) {
@@ -345,6 +351,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const save = async () => {
     if (!form.image) { setMsg({ type: 'err', text: 'Make or upload the model picture first.' }); return; }
     if (!form.items.length) { setMsg({ type: 'err', text: 'Pick the products in this look.' }); return; }
+    if (lockedPic && !newPic && addedPieces.length) { setMsg({ type: 'err', text: 'The products changed: make a new picture first (✨ Make with AI or Upload picture), so the model wears them.' }); return; }
     const group = (looks || []).filter((l) => whoOf(l) === whoOf(form));
     if (!form.id && group.length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} ${whoOf(form) === 'women' ? "women's" : "men's"} looks. Delete one first.` }); return; }
     setBusy('save'); setMsg(null);
@@ -352,9 +359,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       // put this look at its Position and number every look 0, 1, 2 … so Position 4 really is the 4th look
       const others = group.filter((l) => l.id !== form.id);
       const at = Math.max(1, Math.min(others.length + 1, parseInt(form.pos, 10) || others.length + 1)) - 1;
-      const { pos, ...mine } = form;
+      const { pos, ...rest } = form;
+      // a saved look with a new picture gets a new id: the colour try-on pictures made for the old model are not reused
+      const mine = newPic ? { ...rest, id: '' } : rest;
       const ordered = [...others.slice(0, at), mine, ...others.slice(at)];
       await saveLook({ ...mine, order: at }, staff);
+      if (newPic) await deleteLook(form.id).catch(() => {});
       // only the looks whose number changed are written again
       await Promise.all(ordered.map((l, k) => (l === mine || l.order === k ? null : saveLook({ ...l, order: k }, staff))));
       setForm(null);
@@ -474,7 +484,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
                               {productColors(p).map((c) => (
-                                <button key={c} type="button" onClick={() => setItemColor(p.id, c)} disabled={!!form.image && lockedPic}
+                                <button key={c} type="button" onClick={() => setItemColor(p.id, c)}
                                   className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold disabled:opacity-50 ${(it.color || productColors(p)[0]) === c ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'} ${stockForColor(p, c) <= 0 ? 'line-through opacity-60' : ''}`}>{c}</button>
                               ))}
                             </div>
@@ -553,9 +563,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </div>
               ) : <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-gray-500">{busy === 'ai' ? `Making the picture… ${clock(secs)}` : 'The model picture shows here.'}</p>}
             </div>
-              {lockedPic ? (
+              {picLocked ? (
                 <div className={`rounded border p-3 text-xs space-y-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-                  <p className="text-gray-500">This look is saved, so its picture stays as it is. Want a new picture? Delete this look and make a new one.</p>
+                  <p className="text-gray-500">This look is saved, so its picture stays as it is. For a new picture, change a product (✕ and pick another, or another colour): ✨ Make with AI shows up.</p>
                   <button type="button" onClick={async () => { const l = (looks || []).find((x) => x.id === form.id); if (!l) return; if (!(await askConfirm(`Delete the look "${l.name || 'Look'}"?`, { danger: true, confirmText: 'Delete' }))) return; try { await deleteLook(l.id); setForm(null); } catch (e) { alert(e.message); } }}
                     className="px-4 py-2 rounded border border-red-400 text-red-500 text-xs font-bold uppercase">Delete this look</button>
                 </div>
