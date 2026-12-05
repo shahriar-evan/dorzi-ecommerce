@@ -48,19 +48,30 @@ const STYLE = (n, k) => `The LAST input picture (number ${n + 1}) is ONLY a STYL
   + 'arm and hand positions, head tilt, gaze, camera angle, lens feel, framing / crop, lighting mood, hair style and make-up style. '
   + `${k ? `If the person in it holds a bag, hold the bag from input picture ${k} in exactly that way. ` : ''}`
   + 'Do NOT copy its face (use a different, original person), its clothes, its bag, its jewellery or its background. ';
-const lookPrompt = (who, n, v = 0, bag = 0, styled = false) => {
+// a jacket over a top: worn open, the top under it straight and clearly visible (the AI often twisted / hid the inner top)
+const LAYER = (outer, inner) => `LAYERING: the item in input picture ${outer} is the OUTER layer and the item in input picture ${inner} is worn UNDER it. `
+  + `Wear the outer layer OPEN (unbuttoned / unzipped), its two front sides falling straight and evenly on both sides. The top from picture ${inner} `
+  + 'is fully visible in the opening from its collar down to its hem, sitting straight, flat and symmetric on the chest and centred on the body, '
+  + 'its collar neat and on top of the jacket collar line, its hem visible below or at the jacket hem, never tucked into the jacket. '
+  + 'Its pattern (stripes, checks, print) runs straight and level exactly as in its picture: horizontal stripes stay horizontal and parallel, '
+  + 'never bent, twisted, slanted, wavy or pulled to one side. ';
+const lookPrompt = (who, n, v = 0, bag = 0, styled = false, roles = []) => {
   const person = who === 'women' ? `a young South Asian woman in her twenties${styled ? '' : `, ${WOMEN[v % WOMEN.length]}`}` : `a young South Asian man in his twenties${styled ? '' : `, ${MEN[v % 4]}`}`;
   const hasBag = who === 'women' && bag >= 1 && bag <= n;
   const pose = styled ? 'in the pose of the style reference (last picture)'
     : hasBag ? BAG_POSES[Math.floor(v / 4) % BAG_POSES.length](bag) + BAG_RULE
       : (who === 'women' ? WOMEN_POSES : POSES)[Math.floor(v / 4) % 4];
   const frame = styled ? 'framed like the style reference, centred' : 'full body from head to shoes, centred, with some empty space above the head and below the feet';
+  const outer = roles.indexOf('outer') + 1;
+  const inner = roles.indexOf('inner') + 1;
+  const layer = outer && inner && outer <= n && inner <= n ? LAYER(outer, inner) : '';
   return `${styled ? STYLE(n, hasBag ? bag : 0) : ''}High-end fashion lookbook photograph of ${person}, ${pose}${styled && hasBag ? BAG_RULE : ''}, ${frame}. `
   + 'Shot on a full-frame camera with an 85mm lens at eye level, soft diffused studio key light '
   + 'with gentle fill, natural realistic shadows on the body and clothes. A real human: natural realistic face with true-to-life skin texture and pores, '
   + 'natural eyes and expression, realistic hair, correct hands with five fingers, natural body proportions. Calm confident expression, looking at the camera. '
   + `The person wears EXACTLY the ${n} items shown in ${styled ? `input pictures 1 to ${n}` : `the ${n} input pictures`}, all together as one outfit, with a natural fit and realistic fabric folds and drape: `
   + 'keep each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. '
+  + layer
   + 'TEXT ON THE CLOTHES: any words, letters, numbers or logos printed on an item must be copied EXACTLY as in its input picture: the same words '
   + 'spelled letter for letter, the same font, size, colour, place on the garment and direction, readable and never mirrored, scrambled, misspelled or '
   + 'shortened (for example a trouser printed "I LOVE MY GIRLFRIEND" must still read "I LOVE MY GIRLFRIEND"). If a text cannot be copied exactly, '
@@ -134,7 +145,8 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     sources.push(ref);
   }
   const n = sources.length - (styled ? 1 : 0);
-  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', n, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0, styled);
+  const prompt = lookPrompt(body.who === 'women' ? 'women' : 'men', n, Math.max(0, parseInt(body.variant, 10) || 0), parseInt(body.holdBag, 10) || 0, styled,
+    (Array.isArray(body.roles) ? body.roles : []).slice(0, 6).map((r) => String(r || '').slice(0, 10)));
   const tried = [];
   for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos

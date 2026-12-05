@@ -227,7 +227,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -303,7 +303,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       setAuto(`Look ${k + 1} of ${plan.length}: ${l.name}`); setStartedAt(Date.now());
       try {
         const bagAt = l.items.findIndex(([kind]) => kind === 'bag');
-        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who, quality, variant: k * 5 + Math.floor(Math.random() * 4), holdBag: bagAt + 1 });
+        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who, quality, variant: k * 5 + Math.floor(Math.random() * 4), holdBag: bagAt + 1, roles: l.items.map(([, p]) => lookSlots(p)[0]) });
         const image = await prepareLookImage(raw);
         await saveLook({ name: l.name, who, image, active: true, order: mine.length + k,
           items: l.items.map(([kind, p]) => ({ id: String(p.id), ...(women ? WOMEN_PIN : PIN)[kind] })) }, staff);
