@@ -150,8 +150,9 @@ const WOMEN_GROUPS = [inPage('Women', 'Saree'), inPage('Women', 'Three Piece'), 
 // (background-free first, pinned first); no section = the background-free pieces (pinned first), else a best-seller mix.
 export const collectionRailItems = (products, col, sub, uploaded) => {
   if (sub) return sectionItems(products, col, sub, uploaded);
-  if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded); }
-  if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded); }
+  // fewer than MIN_CUT hanger photos: the best-seller mix, but a piece that has its hanger photo already hangs with it
+  if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)); }
+  if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)); }
   if (col === 'Bags') return bagsRail(products, uploaded);
   return [];
 };
@@ -196,9 +197,9 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const menCut = useMemo(() => cutoutsFor(products, 'men', uploaded), [products, uploaded]);
   const womenCut = useMemo(() => cutoutsFor(products, 'women', uploaded), [products, uploaded]);
   const shoesCut = useMemo(() => cutoutsFor(products, 'shoes', uploaded), [products, uploaded]);
-  const menMix = useMemo(() => mix(products, MEN_GROUPS, LIMIT, uploaded), [products, uploaded]);
+  const menMix = useMemo(() => mix(products, MEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)), [products, uploaded]);
   const men = menCut.length >= MIN_CUT ? menCut : menMix;
-  const womenMix = useMemo(() => mix(products, WOMEN_GROUPS, LIMIT, uploaded), [products, uploaded]);
+  const womenMix = useMemo(() => mix(products, WOMEN_GROUPS, LIMIT, uploaded).map((p) => withCutout(p, uploaded)), [products, uploaded]);
   const women = womenCut.length >= MIN_CUT ? womenCut : womenMix;
   // section picker (Men > T-Shirt, Women > Saree ...)
   const [menSub, setMenSub] = useState(null);
