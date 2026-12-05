@@ -38,7 +38,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
 
   const reload = () => loadShowcase(true).then(setUploaded).catch(() => setUploaded((x) => x || {}));
   useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setPicking(false); setQ(''); setPickGender(''); setPickCat(''); }, [tab]);
+  useEffect(() => { setQ(''); setPickGender(''); setPickCat(''); }, [tab]);
 
   const items = useMemo(() => (uploaded ? collectionRailItems(products, tab, null, uploaded) : []), [products, tab, uploaded]);
   const cutouts = useMemo(() => (uploaded ? railUsesCutouts(products, tab, uploaded) : false), [products, tab, uploaded]);
@@ -74,11 +74,10 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     if (list.length >= max) { alert(`This rail is full (${max} pieces). Take one off first (×).`); return; }
     if (tab === 'Bags' || !cutouts || (uploaded[String(p.id)] || {}).image) {
       setBusy(true);
-      try { if ((uploaded[String(p.id)] || {}).off) await setRailOff(p.id, false, by); await setRailPins({ [p.id]: list.length + 1 }, by); await reload(); setPicking(false); } catch (e) { alert(e.message); }
+      try { if ((uploaded[String(p.id)] || {}).off) await setRailOff(p.id, false, by); await setRailPins({ [p.id]: list.length + 1 }, by); await reload(); } catch (e) { alert(e.message); }
       setBusy(false);
       return;
     }
-    setPicking(false);
     setEdit({ product: p, value: null, adding: true });
   };
   const savePhoto = async () => {
@@ -140,11 +139,18 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
                 className={`flex-1 bg-transparent text-sm outline-none ${isDarkMode ? 'text-white' : 'text-gray-900'}`} />
               <button type="button" onClick={() => setPicking(false)} className="text-gray-500"><X size={16} /></button>
             </div>
+            {/* the rail to add to (same as the tabs above; the box stays open when you switch) */}
+            <div className="flex flex-wrap gap-1.5">
+              {TABS.map((t) => (
+                <button key={t.key} type="button" onClick={() => setTab(t.key)}
+                  className={`px-4 py-1.5 rounded-lg border text-xs font-bold uppercase ${tab === t.key ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{t.label}</button>
+              ))}
+            </div>
             {genders.length > 1 && (
               <div className="flex flex-wrap gap-1.5">
                 {genders.map((g) => (
                   <button key={g} type="button" onClick={() => { setPickGender(g); setPickCat(''); setQ(''); }}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${gender === g && !term ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{GENDER_LABEL[g] || g}</button>
+                    className={`px-3 py-1 rounded-full border text-[11px] font-bold ${gender === g && !term ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{GENDER_LABEL[g] || g}</button>
                 ))}
               </div>
             )}
