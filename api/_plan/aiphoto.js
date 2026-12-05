@@ -39,15 +39,16 @@ const keep = (bg) => 'Keep the exact same product: same colours, fabric, pattern
   + `No person, no mannequin, no hands, no props, no extra items. The whole background must be one ${bg} colour, with no shadow, no floor, no gradient, `
   + 'and that colour must not appear on the product or as a colour cast on it. '
   + 'Show the whole product centred with empty space around it, sharp focus, soft even studio light, photorealistic e-commerce product photo.';
+const NO_RAIL = 'Only the hanger and its hook: no clothing rail, rod, bar, pipe, rope or line above or behind the hanger (the shop draws its own rail). ';
 const prompts = (bg) => ({
   garment: {
     clean: 'Keep this exact same garment exactly as it is in the photo: same angle, same shape, same colours, print, logos and details. '
       + `Only remove everything around it (background, floor, wall, other items) and put it on a ${bg} background with no shadow. `
       + 'If a person wears it, remove the person and show only the garment. Do not add or change any text or logo. Photorealistic e-commerce product photo.',
-    front: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly and not folded. ' + keep(bg),
+    front: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly and not folded. ' + NO_RAIL + keep(bg),
     side: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
-      + 'so only one sleeve and the side seam face the camera, as if it hangs on a clothing rail. '
-      + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. ' + keep(bg),
+      + 'so only one sleeve and the side seam face the camera. '
+      + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. ' + NO_RAIL + keep(bg),
   },
   shoe: {
     clean: 'Keep this exact same shoe exactly as it is in the photo: same angle, same position, same size, same colours, laces, logos and sole. '
