@@ -83,6 +83,7 @@ export default function HangerRail({
   tagline = [], variant = 'curve', tone = 'grey', card = 'portrait',
   filters = null, filter = null, onFilter = null, tabs = null, activeTab, onTab, // filters: section picker next to the title [{ key, label }], key null = All
   hook = 'wire', // 'wire' = curved wire hook + wooden hanger; 'straight' = straight metal hook, no hanger (bags: they hang by their strap)
+  sideView = false, // straight hook (bags): true = pieces with a side photo hang side-on and turn to the front on hover / tap
   full = true, // home: the rail fills the screen height on a computer; a collection page uses its natural height
 }) {
   const scRef = useRef(null);
@@ -199,7 +200,7 @@ export default function HangerRail({
           <div ref={scRef} onScroll={update} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
             className={`dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none ${hook === 'straight' ? 'dorzi-center-row' : ''}`}
             style={{ paddingTop: ROD_Y - 8, paddingBottom: 84 }}>
-            {products.map((p0, i) => { const p = hook === 'straight' && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
+            {products.map((p0, i) => { const p = hook === 'straight' && !sideView && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
               <div key={p.pieceKey || p.id} data-hang onTransitionEnd={update}
                 className={`relative shrink-0 transition-[width] duration-500 ease-in-out ${!p.cutout ? (card === 'square' ? 'w-[160px] sm:w-[210px] lg:w-[250px]' : 'w-[158px] sm:w-[200px] lg:w-[230px]')
                   : (p.cutoutSide && hover !== i && tapped !== i) ? 'w-[78px] sm:w-[98px] lg:w-[112px]' : 'w-[136px] sm:w-[172px] lg:w-[196px]'}`}

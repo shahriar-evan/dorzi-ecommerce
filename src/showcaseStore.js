@@ -61,4 +61,12 @@ export async function setRailOff(id, off, by = "") {
     { off: off ? true : deleteField(), pin: deleteField(), updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) }, { merge: true });
 }
 
+// Bags rail: show every bag side-on (turns to the front on hover / tap) or front only. Kept in showcase/~bags (hanger = side ON),
+// so the existing showcase rules cover it (no product has that id).
+export const BAG_SIDE_DOC = "~bags";
+export const bagSideOn = (uploaded) => !!(uploaded && uploaded[BAG_SIDE_DOC] && uploaded[BAG_SIDE_DOC].hanger);
+export async function setBagSide(on, by = "") {
+  await setDoc(doc(db, "showcase", BAG_SIDE_DOC), { hanger: !!on, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });
+}
+
 export const removeShowcase = (id) => deleteDoc(doc(db, "showcase", String(id)));
