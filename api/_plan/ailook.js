@@ -1,7 +1,7 @@
 import { FS, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails } from '../_owners.js';
 // POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women', holdBag: 1-based index of a bag to hold out (women),
-//   styleRef?: data URL of a model photo to recreate (pose, grip, crop; never its clothes), sameFace?: keep that photo's face }  (Owner / Manager)
+//   styleRef?: data URL of a model photo to recreate (pose, grip, crop; never its clothes), sameFace (default true): keep that photo's face, refShape: landscape | portrait | square }  (Owner / Manager)
 // "Shop the Look" (home page): one standing model wearing exactly these products, full body, on a TRANSPARENT background,
 // made with OpenAI image editing (gpt-image, several input pictures at once). Nothing is saved here: the Admin page shows
 // the picture and the team member saves the look (looks/{id}) if it is right.
@@ -83,25 +83,28 @@ const lookPrompt = (who, n, v = 0, bag = 0, roles = []) => {
   + layer
   + TAIL;
 };
-// style photo given: it goes FIRST (input_fidelity high keeps the first picture closest), products are pictures 2 … n+1.
-// The shot is recreated like the same photo shoot: pose, grip on the bag, crop; the face is new unless sameFace (Admin's choice).
-const styledPrompt = (who, n, bag = 0, roles = [], sameFace = false) => {
+// style photo given: the look is an EDIT of that photo (sent first: input_fidelity high keeps it closest), products are pictures 2 … n+1.
+// Everything stays as in the photo (person, pose, hands, crop); only the garments / bag that a product replaces change.
+// sameFace (default on): the same face; off = a new face, the rest unchanged.
+const styledPrompt = (who, n, bag = 0, roles = [], sameFace = true) => {
   const k = bag >= 1 && bag <= n ? bag + 1 : 0;
   const outer = roles.indexOf('outer') + 1;
   const inner = roles.indexOf('inner') + 1;
-  return `Recreate input picture 1 (the REFERENCE photo) as closely as possible, as if it were another frame of the same photo shoot: the exact same pose, `
-  + 'body angle, shoulder line, arm, hand and finger positions, head tilt, gaze direction, facial expression, camera angle, lens perspective, distance and crop. '
-  + (k ? `She holds the bag from input picture ${k} EXACTLY the way the person in picture 1 holds her bag: the same hand, the same grip and fingers, the same arm `
-    + 'angle and distance from the camera, the bag at the same place and size in the frame, its chain / strap / handle hanging the same way; the bag itself looks exactly '
-    + `like picture ${k} (shape, colour, material, hardware, strap). ` : '')
-  + (sameFace
-    ? 'Keep the SAME person as picture 1: the same face, identity, features, skin tone, hair and make-up, unchanged. '
-    : `Use a different, original ${who === 'women' ? 'young South Asian woman' : 'young South Asian man'} with a natural realistic face (do not copy the face in picture 1), keeping the hair and make-up style. `)
-  + `Replace ALL clothes, the bag and every accessory of picture 1 with EXACTLY the ${n} items in input pictures 2 to ${n + 1}, worn together as one outfit `
-  + 'with a natural fit and realistic fabric folds and drape; keep each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. '
-  + 'Nothing of picture 1\'s own clothes, bag or jewellery stays. '
+  const items = Array.from({ length: n }, (_, i) => i + 2).filter((x) => x !== k);
+  return 'EDIT input picture 1 (a photo of a person). Keep picture 1 IDENTICAL in everything except the products listed below: '
+  + (sameFace ? 'the same person with the same face, identity and features, ' : `the same body and look but a different, original ${who === 'women' ? 'young South Asian woman\'s' : 'young South Asian man\'s'} face, `)
+  + 'the same hair, make-up, skin tone, body shape and size, the exact same pose, shoulders, arms, every hand and finger in the same place, '
+  + 'the same size of hands and head, the same head tilt, gaze and expression, the same camera angle, lens perspective, distance and crop, '
+  + 'the person the same size and in the same place in the frame, the same lighting. Do not re-pose, re-frame, zoom, enlarge or redraw the person. '
+  + (k ? `BAG: replace the bag in picture 1 with the bag from input picture ${k}: in the same hand, with the same grip and fingers, at the same place, `
+    + 'angle and distance from the camera, about the same size in the frame (scaled only as much as its real shape needs), its chain / strap / handle hanging the same way; '
+    + `the bag itself looks exactly like picture ${k}: shape, colour, material, embroidery, hardware and strap. ` : '')
+  + (items.length ? `CLOTHES: dress the person in the item${items.length > 1 ? 's' : ''} from input picture${items.length > 1 ? 's' : ''} ${items.join(', ')}, each one replacing `
+    + 'the garment of the same kind in picture 1 (a coat replaces the coat, a top the top, trousers the trousers, shoes the shoes), with the same fit, length and drape as that garment '
+    + 'and the exact colour, shade, fabric, pattern, print, stitching, buttons, collar and pockets of the product. ' : '')
+  + 'Every garment or accessory of picture 1 that no product replaces stays exactly as it is. '
   + (outer && inner ? LAYER(outer + 1, inner + 1) : '')
-  + 'A real photo of a real human: true-to-life skin texture, natural eyes, correct hands with five fingers, real anatomy and proportions. '
+  + 'A real, unedited-looking photo: true-to-life skin, natural eyes, correct hands with five fingers. '
   + TAIL;
 };
 
@@ -111,12 +114,12 @@ function toBlob(src) {
 }
 
 // { image } / { next } / { error, code }
-async function callOpenAI(key, model, sources, prompt, q, fmt = 'png', fidelity = '') {
+async function callOpenAI(key, model, sources, prompt, q, fmt = 'png', fidelity = '', size = '1024x1536') {
   const form = new FormData();
   form.append('model', model);
   form.append('prompt', prompt);
   sources.forEach((s, i) => form.append('image[]', toBlob(s), `item${i + 1}.${s.mime.split('/')[1].replace('jpeg', 'jpg')}`));
-  form.append('size', '1024x1536');
+  form.append('size', size);
   form.append('background', 'transparent');
   form.append('output_format', fmt);
   if (fmt === 'webp') form.append('output_compression', '80');
@@ -167,17 +170,20 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
   const roles = (Array.isArray(body.roles) ? body.roles : []).slice(0, 6).map((r) => String(r || '').slice(0, 10));
   const bag = parseInt(body.holdBag, 10) || 0;
   let prompt;
+  let size = '1024x1536';
   if (body.styleRef) {
     const ref = await readSource(body.styleRef);
     if (!ref) return res.status(400).json({ error: 'The style photo could not be opened. Use a JPG / PNG / WebP picture.', code: 'bad-source' });
     sources.unshift(ref); // first = kept closest by input_fidelity high
-    prompt = styledPrompt(who, n, bag, roles, body.sameFace === true);
+    prompt = styledPrompt(who, n, bag, roles, body.sameFace !== false);
+    // keep the photo's own shape, so the person is not re-framed (the Admin then puts it in the 2:3 look frame)
+    size = { landscape: '1536x1024', square: '1024x1024' }[body.refShape] || '1024x1536';
   } else prompt = lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles);
   const tried = [];
   for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos
-    let out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', 'high');
-    if (out.retryPlain) out = await callOpenAI(key, model, sources, prompt, body.quality);
+    let out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', 'high', size);
+    if (out.retryPlain) out = await callOpenAI(key, model, sources, prompt, body.quality, 'png', '', size);
     if (out.next) { tried.push(`${model}: ${String(out.msg || '').slice(0, 120)}`); continue; }
     if (out.error) return res.status(out.code === 'no-credit' ? 402 : 502).json({ error: out.error, code: out.code, provider: 'openai' });
     await usage(token, day, 1);
