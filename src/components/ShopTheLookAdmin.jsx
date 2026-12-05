@@ -177,7 +177,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
-    setTouched(false); setStyleRef('');
+    setTouched(false); setStyleRef(''); setSameFace(false);
     setMsg(null); setPinFor(0); setQ('');
   };
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
@@ -188,6 +188,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
   const [nameSeed, setNameSeed] = useState(0);
   const [lockedPic, setLockedPic] = useState(false);
+  const [sameFace, setSameFace] = useState(false); // keep the style photo's face (only photos the shop may use)
   const [styleRef, setStyleRef] = useState(''); // optional model photo whose pose / angle / styling the AI copies (not its face or clothes)
   const [touched, setTouched] = useState(false); // ✕ or a colour change in this edit: a new picture can be made
   // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
@@ -227,7 +228,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -596,7 +597,13 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 {styleRef ? <img src={styleRef} alt="" className="w-12 h-16 object-cover rounded" /> : <span className="w-12 h-16 rounded bg-gray-500/15 flex items-center justify-center text-gray-400"><Upload size={14} /></span>}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold">Style photo (optional)</p>
-                  <p className="text-[11px] text-gray-500">AI copies its pose, angle and styling, with these products and a new face.</p>
+                  <p className="text-[11px] text-gray-500">AI recreates this photo (pose, bag grip, crop) with these products{sameFace ? ' and the same face' : ' and a new face'}.</p>
+                  {styleRef && (
+                    <label className="mt-1 flex items-start gap-1.5 text-[11px]">
+                      <input type="checkbox" checked={sameFace} onChange={(e) => setSameFace(e.target.checked)} className="mt-0.5" />
+                      <span>Same face as this photo <span className="text-gray-500">(only your own model or an AI picture you may use)</span></span>
+                    </label>
+                  )}
                 </div>
                 <label className="px-3 py-1.5 rounded border border-gray-400 font-semibold cursor-pointer shrink-0">
                   {styleRef ? 'Change' : 'Upload'}
