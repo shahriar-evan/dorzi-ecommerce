@@ -52,7 +52,8 @@ const A = ({ href, children }) => <a href={href} target="_blank" rel="noopener n
 
 // sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe' | 'bag'
 // sourceNames = { photo url: colour name } (helps pick the AI background colour when a photo cannot be read)
-export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment' }) {
+// color + onAiForColor (Hanger Look): an AI photo made from another colour's photo is saved as that colour's own piece
+export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment', color = null, onAiForColor = null }) {
   const [saved, setSaved] = useState(null); // the Firestore entry of this product
   const [zoom, setZoom] = useState(''); // double-click a photo: shown big on top of the page (Esc / click closes)
   useEffect(() => {
@@ -187,6 +188,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   const [srcPick, setSrcPick] = useState(0);
   const [aiBusy, setAiBusy] = useState(null); // { view, at } while the AI works
   const [aiRes, setAiRes] = useState({}); // { front, side, clean }: each finished picture stays until used / discarded
+  const [aiFrom, setAiFrom] = useState({}); // { view: the colour of the photo it was made from }
   const [aiErr, setAiErr] = useState(null); // { error, code, provider }
   const [secs, setSecs] = useState(0);
   useEffect(() => {
@@ -209,15 +211,19 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       const raw = await makeAiPhoto({ source, view, kind, bg });
       const cut = await keyBgToShowcase(raw);
       setAiRes((r) => ({ ...r, [view]: cut }));
+      setAiFrom((r) => ({ ...r, [view]: sourceNames[source] || null }));
     } catch (ex) { setAiErr({ error: ex.message || 'Could not make the picture.', code: ex.code || 'failed', provider: ex.provider || 'gemini' }); }
     setAiBusy(null);
   };
-  const dropAi = (view) => setAiRes((r) => { const n = { ...r }; delete n[view]; return n; });
+  const dropAi = (view) => { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
   // Confirm: the AI front goes to Front, the AI side to Side (the other slot keeps what it has).
   // A photo that was already in that slot is not lost: it moves to "More photos" (while there is room).
   const useAi = (view) => run(async () => {
     const cut = aiRes[view];
     if (!cut) return;
+    // made from another colour's photo: it goes to that colour's piece (saved there), not this one
+    const other = onAiForColor && aiFrom[view] && aiFrom[view] !== color ? aiFrom[view] : null;
+    if (other) { await onAiForColor(other, view === 'side' ? 'side' : 'front', cut); dropAi(view); return; }
     const as = view === 'side' ? 'side' : 'front';
     const cur = (await editable()) || { image: null, side: null, hanger: false, extra: [] };
     if (as === 'side' && !cur.image) throw new Error('Confirm the front photo first, then the side.');
@@ -364,11 +370,13 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                 <p className="mt-1 text-[10px] font-semibold uppercase text-gray-500">{v === 'clean' ? 'AI photo' : `AI ${v}`}</p>
               </div>
               <div className="flex flex-col gap-2 text-xs">
-                <span className="text-gray-500">{v === 'clean' ? 'Background removed by AI.' : `AI ${v} photo, background removed.`} Does it match the real product? Confirm puts it in the {v === 'side' ? 'SIDE' : 'FRONT'} box above (the photo that was there moves to More photos).</span>
+                {onAiForColor && aiFrom[v] && aiFrom[v] !== color
+                  ? <span className="font-semibold text-[#9A7A1A] dark:text-[#D4AF37]">Made from the {aiFrom[v]} photo: Confirm saves it as the {aiFrom[v]} piece on the rail (its own place; this one stays as it is).</span>
+                  : <span className="text-gray-500">{v === 'clean' ? 'Background removed by AI.' : `AI ${v} photo, background removed.`} Does it match the real product? Confirm puts it in the {v === 'side' ? 'SIDE' : 'FRONT'} box above (the photo that was there moves to More photos).</span>}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={() => useAi(v)}
                     title={v === 'side' ? 'Puts this picture in the SIDE slot' : 'Puts this picture in the FRONT slot'}
-                    className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm{v === 'clean' ? '' : ` ${v}`}</button>
+                    className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm{v === 'clean' ? '' : ` ${v}`}{onAiForColor && aiFrom[v] && aiFrom[v] !== color ? ` · ${aiFrom[v]}` : ''}</button>
                   <button type="button" disabled={!!aiBusy} onClick={() => makeAi(v)} className="rounded border border-gray-300 px-3 py-2 disabled:opacity-50">Try again</button>
                   <button type="button" onClick={() => dropAi(v)} className="px-3 py-2 text-gray-500 hover:underline">Discard</button>
                 </div>
