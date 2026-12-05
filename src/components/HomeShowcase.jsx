@@ -57,7 +57,7 @@ const mix = (products, groups, limit = LIMIT, uploaded = null) => {
 // Background-free pictures: the built-in ones (src/data/cutouts.js, in that order) and the ones uploaded in the
 // Admin product form (Firestore "showcase"; an upload replaces the built-in picture, "off" hides it).
 const MIN_CUT = 4; // a rail switches to background-free pictures from this many
-const CUT_LIMIT = 18;
+const CUT_LIMIT = 25; // Admin can hang up to 25 pieces on a rail (Shop the Look → Hanger Look)
 const railOf = (p) => {
   if (p.gender === 'Shoes' || p.category === 'Shoes') return 'shoes';
   if (p.gender === 'Women' && p.category !== 'Bags') return 'women';
@@ -90,6 +90,9 @@ const cutoutsFor = (products, rail, uploaded) => {
   return byPin(out, uploaded).slice(0, CUT_LIMIT);
 };
 
+// Bags: 14 best sellers, or more (up to 25) when Admin placed more pieces
+const bagLimit = (products, uploaded) => Math.min(CUT_LIMIT, Math.max(LIMIT,
+  products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p) && !isOff(p, uploaded) && pinOf(p, uploaded) > 0).length));
 export const ACCESSORIES = [
   { key: 'Bags', label: 'Bags', pick: inPage('Women', 'Bags'), open: ['Women', 'Bags'] },
   { key: 'Watches', label: 'Watches', pick: isKind('Watches'), open: ['Watches'] },
@@ -125,16 +128,15 @@ export const collectionRailItems = (products, col, sub, uploaded) => {
   if (sub) return sectionItems(products, col, sub, uploaded);
   if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded); }
   if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded); }
-  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], LIMIT, uploaded);
+  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded);
   return [];
 };
 // Admin: products of a rail that are not on it yet (in stock; removed ones too), to add one
-export const railCandidates = (products, col, uploaded, onRail) => {
-  const ids = new Set(onRail.map((p) => String(p.id)));
-  return rankBySales(products.filter((p) => totalStock(p) > 0 && !ids.has(String(p.id))
+export const railCandidates = (products, col, uploaded) => {
+  return rankBySales(products.filter((p) => totalStock(p) > 0
     && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === (col === 'Men' ? 'men' : 'women'))));
 };
-export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: LIMIT };
+export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: CUT_LIMIT };
 export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, col === 'Men' ? 'men' : 'women', uploaded).length >= MIN_CUT;
 
 // The same hanging rail at the top of the Men / Women collection page (ShopView); the page lists the rest below.
@@ -181,7 +183,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const womenSections = useMemo(() => sectionsOf(products, 'Women', ['Bags']), [products]);
   const menShown = useMemo(() => (menSub ? sectionItems(products, 'Men', menSub, uploaded) : men), [menSub, products, uploaded, men]);
   const womenShown = useMemo(() => (womenSub ? sectionItems(products, 'Women', womenSub, uploaded) : women), [womenSub, products, uploaded, women]);
-  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: mix(products, [t.pick], LIMIT, t.key === 'Bags' ? uploaded : null) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
+  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? mix(products, [t.pick], bagLimit(products, uploaded), uploaded) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
   const shoesMix = useMemo(() => mix(products, [isKind('Shoes')], 12), [products]);
   const shoes = shoesCut.length >= MIN_CUT ? shoesCut : shoesMix;
 
