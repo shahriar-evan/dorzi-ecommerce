@@ -278,7 +278,8 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
             )}
             {value && <button type="button" onClick={() => onChange(null)} className="px-3 py-2 rounded text-gray-500 hover:underline">Undo</button>}
           </div>
-          {shown && (
+          {/* only clothes hang from the rail: shoes stand on a shelf, bags hang by their own strap (Evan 6 Dec 2026) */}
+          {shown && kind !== 'shoe' && kind !== 'bag' && (
             <label className="flex items-center gap-2 text-gray-500">
               <input type="checkbox" checked={!!shown.hanger} disabled={busy} onChange={(e) => setHanger(e.target.checked)} />
               The photo already shows a hanger (do not draw ours)
