@@ -12,6 +12,26 @@ import { rankBySales, hasSizeStock, hasColorStock, colorLimited, totalStock, sto
 
 // Photo slider: the photos sit side by side and slide in from the side.
 // Works with a finger on a phone, mouse drag, and a two-finger sideways swipe on a laptop trackpad.
+// one photo of the slider: the small copy the shop cards already loaded shows at once (blurred), the sharp one fades in
+// over it when it is ready (a supplier photo the image CDN has not seen at this size takes a few seconds the first time)
+function SlidePhoto({ src, alt, eager }) {
+  const [sharp, setSharp] = useState(false);
+  const wrap = useRef(null);
+  // a photo already in the browser cache can finish before React listens: check once after mount
+  useEffect(() => {
+    const img = wrap.current && wrap.current.parentElement && wrap.current.parentElement.querySelector('img[data-sharp]');
+    if (img && img.complete && img.naturalWidth > 0) setSharp(true);
+  }, []);
+  return (
+    <>
+      <span ref={wrap} hidden />
+      {!sharp && <Img src={src} w={400} alt="" aria-hidden="true" draggable={false} loading={eager ? 'eager' : 'lazy'} className="absolute inset-0 block w-full h-full object-contain select-none blur-[2px]" />}
+      <Img data-sharp="" src={src} w={800} alt={alt} draggable={false} loading={eager ? 'eager' : 'lazy'} onLoad={() => setSharp(true)} onError={() => setSharp(true)}
+        className={`relative block w-full h-full object-contain select-none transition-opacity duration-300 ${sharp ? 'opacity-100' : 'opacity-0'}`} />
+    </>
+  );
+}
+
 function PhotoSlider({ photos, index, onIndex, alt, className, onTap, children }) {
   const [drag, setDrag] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -83,8 +103,8 @@ function PhotoSlider({ photos, index, onIndex, alt, className, onTap, children }
       style={{ touchAction: 'pan-y', overscrollBehaviorX: 'contain', cursor: dragging ? 'grabbing' : photos.length > 1 ? 'grab' : 'default' }}>
       <div className="flex h-full" style={{ transform: `translateX(calc(${-index * 100}% + ${drag}px))`, transition: dragging ? 'none' : 'transform 420ms cubic-bezier(.22,.8,.28,1)', willChange: 'transform' }}>
         {photos.map((src, i) => (
-          <div key={src + i} className="shrink-0 w-full h-full flex items-center justify-center" aria-hidden={i !== index}>
-            <Img src={src} w={800} alt={i === index ? alt : ''} draggable={false} loading={Math.abs(i - index) <= 1 ? 'eager' : 'lazy'} className="block w-full h-full object-contain select-none" />
+          <div key={src + i} className="relative shrink-0 w-full h-full flex items-center justify-center" aria-hidden={i !== index}>
+            <SlidePhoto src={src} alt={i === index ? alt : ''} eager={Math.abs(i - index) <= 1} />
           </div>
         ))}
       </div>
