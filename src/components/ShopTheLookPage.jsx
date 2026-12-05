@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import ShopTheLookAdmin from './ShopTheLookAdmin';
 import ShopHangerAdmin from './ShopHangerAdmin';
 
-// Admin → Shop the Look: two tabs, Character Look (models wearing the products) and Hanger Look (the hanging rails)
+// Admin → Shop the Look: Character Look (models wearing the products), Hanger Look (the hanging rails) and
+// Shoes (the home page shoe wheel: order, photo, add / take off)
 export default function ShopTheLookPage(props) {
   const [tab, setTab] = useState('character');
   const btn = (key, label) => (
@@ -12,8 +13,8 @@ export default function ShopTheLookPage(props) {
   );
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">{btn('character', 'Character Look')}{btn('hanger', 'Hanger Look')}</div>
-      {tab === 'character' ? <ShopTheLookAdmin {...props} /> : <ShopHangerAdmin {...props} />}
+      <div className="flex flex-wrap gap-2">{btn('character', 'Character Look')}{btn('hanger', 'Hanger Look')}{btn('shoes', 'Shoes')}</div>
+      {tab === 'character' ? <ShopTheLookAdmin {...props} /> : tab === 'shoes' ? <ShopHangerAdmin key="shoes" {...props} only="Shoes" /> : <ShopHangerAdmin key="hanger" {...props} />}
     </div>
   );
 }
