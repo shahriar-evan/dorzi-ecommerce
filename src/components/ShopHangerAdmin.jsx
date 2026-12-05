@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
 import ShowcasePhotoField from './ShowcasePhotoField';
-import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX } from './HomeShowcase';
+import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
 import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange } from '../showcaseStore';
-import { totalStock } from '../data/catalog';
+import { totalStock, productColors } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
 // Collection, Bags), as cards like the Character Look. Drag a card (or ‹ ›) to change its place (showcase/{id}.pin 1..N),
@@ -16,6 +16,13 @@ const TABS = [
   { key: 'Bags', label: 'Bags' },
 ];
 const CHECKER = { backgroundColor: '#f1f1f0' };
+// a piece on the rail: a product, or one colour of it with its own photo (pieceKey = showcase doc id)
+const keyOf = (p) => String(p.pieceKey || p.id);
+// the product's photos for the photo maker; a colour's own photos first
+const photosFor = (p, color) => {
+  const own = color ? [(p.colorImages || {})[color], ...(((p.colorGallery || {})[color]) || [])] : [];
+  return [...new Set([...own, ...photosOf(p)].filter((u) => typeof u === 'string' && u))];
+};
 const photosOf = (p) => [...new Set([p.image, ...Object.values(p.colorImages || {}), ...(p.extraImages || []),
   ...Object.values(p.colorGallery || {}).flat()].filter((u) => typeof u === 'string' && u))];
 const namesOf = (p) => Object.fromEntries([
@@ -45,7 +52,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   const candidates = useMemo(() => (uploaded && picking ? railCandidates(products, tab, uploaded) : []), [products, tab, uploaded, picking]);
   const placeOf = useMemo(() => Object.fromEntries(items.map((p, i) => [String(p.id), i + 1])), [items]);
   useEffect(() => { setOrder(null); }, [items]);
-  const list = order ? order.map((id) => items.find((p) => String(p.id) === id)).filter(Boolean) : items;
+  const list = order ? order.map((id) => items.find((p) => keyOf(p) === id)).filter(Boolean) : items;
   const by = staff ? (staff.email || staff.name || '') : '';
   const max = RAIL_MAX[tab];
 
@@ -60,14 +67,14 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   };
   const move = (from, to) => {
     if (to < 0 || to >= list.length || from === to) return;
-    const ids = list.map((p) => String(p.id));
+    const ids = list.map(keyOf);
     const [x] = ids.splice(from, 1);
     ids.splice(to, 0, x);
     saveOrder(ids);
   };
   const toggleOff = async (p, off) => {
     setBusy(true);
-    try { await setRailOff(p.id, off, by); await reload(); } catch (e) { alert(e.message); }
+    try { await setRailOff(keyOf(p), off, by); await reload(); } catch (e) { alert(e.message); }
     setBusy(false);
   };
   // a new piece: Bags just take their place at the end; Men / Women need a hanger photo first
@@ -82,12 +89,15 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     setEdit({ product: p, value: null, adding: true });
   };
   const savePhoto = async () => {
-    const { product, value, adding } = edit;
+    const { product, value, adding, color } = edit;
     if (!value) { setEdit(null); return; }
+    const docId = color ? colorKey(product.id, color) : String(product.id);
+    const isNew = !(uploaded[docId] || {}).image;
+    if ((adding || (color && isNew)) && value.image && list.length >= max) { alert(`This rail is full (${max} pieces). Take one off first (×).`); return; }
     setBusy(true);
     try {
-      const pin = Number(value.pin) || Number((uploaded[String(product.id)] || {}).pin) || (adding ? list.length + 1 : 0);
-      await applyShowcaseChange(product.id, value.image ? { ...value, pin } : value, by);
+      const pin = Number(value.pin) || Number((uploaded[docId] || {}).pin) || (adding || (color && isNew) ? list.length + 1 : 0);
+      await applyShowcaseChange(docId, value.image ? { ...value, pin } : value, by);
       await reload();
       setEdit(null);
     } catch (e) { alert(e.message); }
@@ -187,7 +197,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
           <>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {list.map((p, i) => (
-                <div key={p.id} draggable={!busy}
+                <div key={keyOf(p)} draggable={!busy}
                   onDragStart={(e) => { setDrag(i); e.dataTransfer.effectAllowed = 'move'; }}
                   onDragOver={(e) => { e.preventDefault(); if (over !== i) setOver(i); }}
                   onDragLeave={() => setOver((o) => (o === i ? null : o))}
@@ -201,14 +211,14 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
                     {(tab === 'Bags' || cutouts) && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">No hanger photo</span>}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate" title={p.name}>{p.name}</p>
+                    <p className="text-sm font-semibold truncate" title={p.name}>{p.pieceKey && p.cutoutColor && <span className="mr-1 rounded bg-[#D4AF37]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#9A7A1A] dark:text-[#D4AF37]">{p.cutoutColor}</span>}{p.name}</p>
                     <p className="text-xs text-gray-500 truncate">{p.category} · {price(p)} · stock {totalStock(p)}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button type="button" title="Move left" disabled={busy || i === 0} onClick={() => move(i, i - 1)} className={iconBtn}><ChevronLeft size={16} /></button>
                     <button type="button" title="Move right" disabled={busy || i === list.length - 1} onClick={() => move(i, i + 1)} className={iconBtn}><ChevronRight size={16} /></button>
                     {(
-                      <button type="button" title="Hanger photo" disabled={busy} onClick={() => setEdit({ product: p, value: null })}
+                      <button type="button" title="Hanger photo" disabled={busy} onClick={() => setEdit({ product: p, value: null, color: p.pieceKey ? p.cutoutColor : null })}
                         className={`flex-1 h-9 rounded border text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-30 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}><Pencil size={13} /> Photo</button>
                     )}
                     <button type="button" title="Take off the rail" disabled={busy} onClick={() => toggleOff(p, true)}
@@ -228,13 +238,31 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
           <div onClick={(e) => e.stopPropagation()} className={`w-full max-w-3xl my-8 rounded-lg p-5 space-y-4 ${isDarkMode ? 'bg-[#161616] text-white' : 'bg-white text-gray-900'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h4 className="font-bold">{edit.adding ? 'Add to the rail: hanger photo' : 'Hanger photo'}</h4>
+                <h4 className="font-bold">{edit.adding ? 'Add to the rail: hanger photo' : 'Hanger photo'}{edit.color ? ` · ${edit.color}` : ''}</h4>
                 <p className="text-xs text-gray-500 truncate">{edit.product.name}</p>
               </div>
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className="text-gray-500"><X size={18} /></button>
             </div>
-            <ShowcasePhotoField productId={String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
-              kind={edit.product.category === 'Bags' ? 'bag' : 'garment'} sources={photosOf(edit.product)} sourceNames={namesOf(edit.product)}
+            {productColors(edit.product).length > 1 && (
+              <div className="space-y-1.5">
+                <p className="text-xs text-gray-500">Each colour can hang as its own piece: pick a colour, make its photo, Save. Main = the product&apos;s own piece.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[null, ...productColors(edit.product)].map((c) => {
+                    const has = !!(uploaded[c ? colorKey(edit.product.id, c) : String(edit.product.id)] || {}).image;
+                    const on = (edit.color || null) === c;
+                    return (
+                      <button key={c || 'main'} type="button" disabled={busy || (!!edit.value && !on)} title={edit.value && !on ? 'Save or cancel this photo first' : ''}
+                        onClick={() => setEdit((x) => ({ ...x, color: c, value: null }))}
+                        className={`px-3 py-1 rounded-full border text-xs font-semibold disabled:opacity-40 ${on ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'border-gray-300 dark:border-gray-700'}`}>
+                        {c || 'Main'}{has ? ' ✓' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <ShowcasePhotoField key={edit.color || 'main'} productId={edit.color ? colorKey(edit.product.id, edit.color) : String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
+              kind={edit.product.category === 'Bags' ? 'bag' : 'garment'} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
               onChange={(v) => setEdit((x) => ({ ...x, value: v }))} />
             <div className="flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setEdit(null)} className={`px-4 py-2 rounded border text-xs font-bold ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>Cancel</button>

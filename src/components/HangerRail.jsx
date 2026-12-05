@@ -200,7 +200,7 @@ export default function HangerRail({
             className={`dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none ${hook === 'straight' ? 'dorzi-center-row' : ''}`}
             style={{ paddingTop: ROD_Y - 8, paddingBottom: 84 }}>
             {products.map((p0, i) => { const p = hook === 'straight' && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
-              <div key={p.id} data-hang onTransitionEnd={update}
+              <div key={p.pieceKey || p.id} data-hang onTransitionEnd={update}
                 className={`relative shrink-0 transition-[width] duration-500 ease-in-out ${!p.cutout ? (card === 'square' ? 'w-[160px] sm:w-[210px] lg:w-[250px]' : 'w-[158px] sm:w-[200px] lg:w-[230px]')
                   : (p.cutoutSide && hover !== i && tapped !== i) ? 'w-[78px] sm:w-[98px] lg:w-[112px]' : 'w-[136px] sm:w-[172px] lg:w-[196px]'}`}
                 style={{ marginTop: 'var(--sag, 0px)' }}>

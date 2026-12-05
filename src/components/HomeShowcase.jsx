@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { matchesCollectionPage, rankBySales, totalStock, flatSubCategories, subLabel } from '../data/catalog';
+import { matchesCollectionPage, rankBySales, totalStock, flatSubCategories, subLabel, productColors, stockForColor } from '../data/catalog';
 import { isFoldedPhoto } from '../data/photoShape';
 import HangerRail from './HangerRail';
 import ShoeOrbit from './ShoeOrbit';
@@ -66,7 +66,17 @@ const railOf = (p) => {
   return null;
 };
 // 📌 pinned products (Admin "Pin first", showcase/{id}.pin) come first by their position; the rest keep their order
-const pinOf = (p, uploaded) => Number((uploaded[String(p.id)] || {}).pin) || 0;
+const pinOf = (p, uploaded) => Number((uploaded[String(p.pieceKey || p.id)] || {}).pin) || 0;
+// A colour of a product can hang as its own piece (Hanger Look → Photo → pick the colour): showcase doc id
+// "<productId>~c~<colour>" holds that colour's photo / pin / off. The piece keeps the real product id (cart, links)
+// and opens on that colour; pieceKey tells the pieces apart.
+export const colorKey = (pid, color) => `${pid}~c~${encodeURIComponent(color)}`;
+const colorPieces = (p, uploaded, bag = false) => productColors(p).flatMap((c) => {
+  const k = colorKey(p.id, c);
+  const up = uploaded && uploaded[k];
+  if (!up || !up.image || up.off || stockForColor(p, c) <= 0) return [];
+  return [{ ...p, pieceKey: k, cutout: up.image, cutoutHanger: bag ? true : !!up.hanger, cutoutColor: c, cutoutExtra: up.extra || [], cutoutSide: up.side || null }];
+});
 const byPin = (list, uploaded) => list.map((p, i) => [p, i]).sort(([a, i], [b, j]) => {
   const pa = pinOf(a, uploaded) || 1000;
   const pb = pinOf(b, uploaded) || 1000;
@@ -87,6 +97,7 @@ const cutoutsFor = (products, rail, uploaded) => {
   const extra = rankBySales(products.filter((p) => !seen.has(String(p.id)) && totalStock(p) > 0 && railOf(p) === rail
     && uploaded[String(p.id)] && uploaded[String(p.id)].image && !uploaded[String(p.id)].off));
   for (const p of extra) { const up = uploaded[String(p.id)]; out.push({ ...p, cutout: up.image, cutoutHanger: !!up.hanger, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null }); }
+  if (rail !== 'shoes') rankBySales(products.filter((p) => totalStock(p) > 0 && railOf(p) === rail)).forEach((p) => out.push(...colorPieces(p, uploaded)));
   return byPin(out, uploaded).slice(0, CUT_LIMIT);
 };
 
@@ -98,6 +109,14 @@ const withBagPhoto = (p, uploaded) => {
 // Bags: 14 best sellers, or more (up to 25) when Admin placed more pieces
 const bagLimit = (products, uploaded) => Math.min(CUT_LIMIT, Math.max(LIMIT,
   products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p) && !isOff(p, uploaded) && pinOf(p, uploaded) > 0).length));
+// the Bags rail: best sellers (+ placed ones) with their hang photo, plus each colour that has its own photo
+const bagsRail = (products, uploaded) => {
+  const bags = rankBySales(products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p)));
+  const colours = bags.flatMap((p) => colorPieces(p, uploaded, true));
+  const limit = Math.min(CUT_LIMIT, Math.max(bagLimit(products, uploaded), colours.filter((x) => pinOf(x, uploaded) > 0).length + LIMIT));
+  const main = mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded));
+  return byPin([...main, ...colours], uploaded).slice(0, limit);
+};
 export const ACCESSORIES = [
   { key: 'Bags', label: 'Bags', pick: inPage('Women', 'Bags'), open: ['Women', 'Bags'] },
   { key: 'Watches', label: 'Watches', pick: isKind('Watches'), open: ['Watches'] },
@@ -133,7 +152,7 @@ export const collectionRailItems = (products, col, sub, uploaded) => {
   if (sub) return sectionItems(products, col, sub, uploaded);
   if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded); }
   if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded); }
-  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded));
+  if (col === 'Bags') return bagsRail(products, uploaded);
   return [];
 };
 // Admin: products of a rail that are not on it yet (in stock; removed ones too), to add one
@@ -188,7 +207,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const womenSections = useMemo(() => sectionsOf(products, 'Women', ['Bags']), [products]);
   const menShown = useMemo(() => (menSub ? sectionItems(products, 'Men', menSub, uploaded) : men), [menSub, products, uploaded, men]);
   const womenShown = useMemo(() => (womenSub ? sectionItems(products, 'Women', womenSub, uploaded) : women), [womenSub, products, uploaded, women]);
-  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? mix(products, [t.pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded)) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
+  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? bagsRail(products, uploaded) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
   const shoesMix = useMemo(() => mix(products, [isKind('Shoes')], 12), [products]);
   const shoes = shoesCut.length >= MIN_CUT ? shoesCut : shoesMix;
 
