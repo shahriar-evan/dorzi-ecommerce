@@ -112,11 +112,12 @@ export async function teamCaller(req) {
   return { error: `Only the team can use this (${r.status}${why ? ` ${why}` : ''}). You are signed in as ${email}, which is not a team account: sign out and sign in again with your Dorzi team / Owner Google account.`, status: 403 };
 }
 
-async function readSource(source) {
+// { src } or { src: null, blocked } (the photo's website refused our server: 403 / 429)
+async function readSourceInfo(source) {
   const s = String(source || '');
   const m = s.match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/);
-  if (m) return { mime: m[1] === 'image/jpg' ? 'image/jpeg' : m[1], data: m[2] };
-  if (!/^https:\/\/[^\s]+$/.test(s) || s.length > 2000) return null;
+  if (m) return { src: { mime: m[1] === 'image/jpg' ? 'image/jpeg' : m[1], data: m[2] } };
+  if (!/^https:\/\/[^\s]+$/.test(s) || s.length > 2000) return { src: null };
   // supplier photos often come through a Next.js image link (site.com/_next/image?url=…): try the real photo first
   const tries = [];
   try {
@@ -126,20 +127,35 @@ async function readSource(source) {
     else if (inner && inner.startsWith('/')) tries.push(`${u.origin}${inner}`);
   } catch (e) { /* not a URL */ }
   tries.push(s);
-  for (const url of tries) {
+  let blocked = false;
+  // a shop CDN that answers 429 (too many requests) often works a moment later: try that link once more
+  for (let k = 0; k < tries.length; k += 1) {
+    const url = tries[k];
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 15000);
     try {
       const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'image/png,image/jpeg,image/webp;q=0.9,*/*;q=0.5' } });
-      const type = String(r.headers.get('content-type') || '').split(';')[0].trim();
-      if (!r.ok || !/^image\/(png|jpeg|webp)$/.test(type)) { console.error('ai-photo source', url.slice(0, 160), r.status, type); continue; }
+      let type = String(r.headers.get('content-type') || '').split(';')[0].trim();
+      if (!r.ok) {
+        console.error('ai-photo source', url.slice(0, 160), r.status, type);
+        if (r.status === 429 && tries.indexOf(url) === k && tries.length < 6) { await new Promise((ok) => setTimeout(ok, 1500)); tries.splice(k + 1, 0, url); }
+        if (r.status === 403 || r.status === 429) blocked = true;
+        continue;
+      }
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length > 8 * 1024 * 1024) { console.error('ai-photo source too big', url.slice(0, 160), buf.length); continue; }
-      return { mime: type, data: buf.toString('base64') };
+      // some shops send a JPEG (.jfif) as text/plain or octet-stream: trust the file's first bytes, not the header
+      const sniff = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg'
+        : buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png'
+          : buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : '';
+      if (sniff) type = sniff;
+      if (!/^image\/(png|jpeg|webp)$/.test(type)) { console.error('ai-photo source type', url.slice(0, 160), type); continue; }
+      return { src: { mime: type, data: buf.toString('base64') } };
     } catch (e) { console.error('ai-photo source', url.slice(0, 160), e.message); } finally { clearTimeout(t); }
   }
-  return null;
+  return { src: null, blocked };
 }
+const readSource = async (source) => (await readSourceInfo(source)).src;
 
 async function usage(token, day, add = 0) {
   const path = `${FS}/documents/aiUsage/${day}`;
@@ -299,7 +315,9 @@ export default async function aiPhoto(req, res) {
   const kind = ['shoe', 'bag', 'saree'].includes(body.kind) ? body.kind : 'garment';
   const bg = BACKGROUNDS[body.bg] || BACKGROUNDS.green;
   const prompt = prompts(bg)[kind][view];
-  const src = await readSource(body.source);
+  const info = await readSourceInfo(body.source);
+  const src = info.src;
+  if (!src && info.blocked) return res.status(400).json({ error: 'The website of this photo does not let our server download it. Pick another photo.', code: 'bad-source' });
   if (!src) return res.status(400).json({ error: 'This photo could not be opened. Use a JPG / PNG / WebP photo or link.', code: 'bad-source' });
 
   const token = await accessToken();
