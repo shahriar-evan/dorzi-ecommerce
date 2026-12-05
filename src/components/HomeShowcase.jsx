@@ -90,6 +90,11 @@ const cutoutsFor = (products, rail, uploaded) => {
   return byPin(out, uploaded).slice(0, CUT_LIMIT);
 };
 
+// a bag with a background-free photo (Hanger Look → Photo) hangs by its strap straight from the rail's hook (no hanger)
+const withBagPhoto = (p, uploaded) => {
+  const up = uploaded && uploaded[String(p.id)];
+  return up && up.image && !up.off ? { ...p, cutout: up.image, cutoutHanger: true, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null } : p;
+};
 // Bags: 14 best sellers, or more (up to 25) when Admin placed more pieces
 const bagLimit = (products, uploaded) => Math.min(CUT_LIMIT, Math.max(LIMIT,
   products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p) && !isOff(p, uploaded) && pinOf(p, uploaded) > 0).length));
@@ -128,7 +133,7 @@ export const collectionRailItems = (products, col, sub, uploaded) => {
   if (sub) return sectionItems(products, col, sub, uploaded);
   if (col === 'Men') { const cut = cutoutsFor(products, 'men', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, MEN_GROUPS, LIMIT, uploaded); }
   if (col === 'Women') { const cut = cutoutsFor(products, 'women', uploaded); return cut.length >= MIN_CUT ? cut : mix(products, WOMEN_GROUPS, LIMIT, uploaded); }
-  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded);
+  if (col === 'Bags') return mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded));
   return [];
 };
 // Admin: products of a rail that are not on it yet (in stock; removed ones too), to add one
@@ -183,7 +188,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
   const womenSections = useMemo(() => sectionsOf(products, 'Women', ['Bags']), [products]);
   const menShown = useMemo(() => (menSub ? sectionItems(products, 'Men', menSub, uploaded) : men), [menSub, products, uploaded, men]);
   const womenShown = useMemo(() => (womenSub ? sectionItems(products, 'Women', womenSub, uploaded) : women), [womenSub, products, uploaded, women]);
-  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? mix(products, [t.pick], bagLimit(products, uploaded), uploaded) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
+  const accTabs = useMemo(() => ACCESSORIES.map((t) => ({ ...t, items: t.key === 'Bags' ? mix(products, [t.pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded)) : mix(products, [t.pick]) })).filter((t) => t.items.length >= MIN), [products, uploaded]);
   const shoesMix = useMemo(() => mix(products, [isKind('Shoes')], 12), [products]);
   const shoes = shoesCut.length >= MIN_CUT ? shoesCut : shoesMix;
 

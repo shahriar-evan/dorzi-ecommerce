@@ -4,7 +4,7 @@
 // the team member decides to use it or not (nothing is saved here).
 //
 // view 'look' (Shop the Look, OpenAI): see ./ailook.js.
-// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe',
+// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe' | 'bag',
 //         bg: 'green' | 'magenta' | 'blue' | 'white' (the flat background colour to ask for; the browser removes it) }
 // Answer: { image: 'data:image/png;base64,…', model } or { error, code } with code
 //   'no-key' (GEMINI_API_KEY missing), 'bad-key', 'no-credit' (quota / billing finished), 'daily-limit', 'no-image', 'bad-source'.
@@ -49,6 +49,15 @@ const prompts = (bg) => ({
     side: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
       + 'so only one sleeve and the side seam face the camera. '
       + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. ' + NO_RAIL + keep(bg),
+  },
+  // bags hang on the rail by their own strap / handle from a metal hook (the shop draws the hook)
+  bag: {
+    front: 'Show this exact same bag hanging straight down by its own strap or top handle, seen from the front. '
+      + 'The strap / handle goes up to one single point at the top centre of the picture (where a hook will hold it) and the bag body hangs below it, '
+      + 'its natural shape, not stuffed, not lying down. No hook, no hanger, no rail, no rope above the strap. ' + keep(bg),
+    side: 'Show this exact same bag hanging straight down by its own strap or top handle, seen from the side as a full side profile (narrow view). '
+      + 'The strap / handle goes up to one single point at the top centre of the picture (where a hook will hold it) and the bag body hangs below it. '
+      + 'No hook, no hanger, no rail, no rope above the strap. ' + keep(bg),
   },
   shoe: {
     clean: 'Keep this exact same shoe exactly as it is in the photo: same angle, same position, same size, same colours, laces, logos and sole. '
@@ -256,7 +265,7 @@ export default async function aiPhoto(req, res) {
 
   const body = body0;
   const view = ['front', 'side', 'clean'].includes(body.view) ? body.view : 'front';
-  const kind = body.kind === 'shoe' ? 'shoe' : 'garment';
+  const kind = ['shoe', 'bag'].includes(body.kind) ? body.kind : 'garment';
   const bg = BACKGROUNDS[body.bg] || BACKGROUNDS.green;
   const prompt = prompts(bg)[kind][view];
   const src = await readSource(body.source);

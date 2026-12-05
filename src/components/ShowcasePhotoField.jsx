@@ -44,7 +44,7 @@ const LINKS = {
 };
 const A = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#B8921F] underline">{children}</a>;
 
-// sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe'
+// sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe' | 'bag'
 // sourceNames = { photo url: colour name } (helps pick the AI background colour when a photo cannot be read)
 export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment' }) {
   const [saved, setSaved] = useState(null); // the Firestore entry of this product
@@ -205,7 +205,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     // the AI front / side of a garment already shows a wooden hanger
     change(as === 'side'
       ? { ...cur, side: cut, extra }
-      : { ...cur, image: cut, extra, hanger: kind === 'garment' && view !== 'clean' ? true : cur.hanger });
+      : { ...cur, image: cut, extra, hanger: kind !== 'shoe' && view !== 'clean' ? true : cur.hanger });
     dropAi(view);
   });
 
@@ -303,7 +303,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
           <p className="mt-1 text-[11px] text-gray-500 leading-relaxed">
             {kind === 'shoe'
               ? 'Pick one of this shoe\'s photos (the red one is picked): the AI keeps the shoe as it is and only removes the background. '
-              : 'Pick one of this product\'s photos (the red one is picked), then make the front and / or the side view (both stay here until you use them). '}
+              : kind === 'bag'
+                ? 'Pick one of this bag\'s photos (the red one is picked), then make it hanging by its strap, front and / or side view (the rail hangs it on a hook). '
+                : 'Pick one of this product\'s photos (the red one is picked), then make the front and / or the side view (both stay here until you use them). '}
             It takes about {WAIT} seconds and uses your AI credit.
             <b> Check that colours, logos and text match the real product</b> before you use it (AI sometimes invents letters).
           </p>
