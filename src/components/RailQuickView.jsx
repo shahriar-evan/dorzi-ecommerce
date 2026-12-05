@@ -7,6 +7,8 @@ import PriceTag from './PriceTag';
 
 // Full-screen "look closer" view for the home showcase (HangerRail / ShoeOrbit).
 // Add to cart uses the store's normal cart (drawer -> checkout -> payment).
+const isBagP = (p) => !!p && p.category === 'Bags';
+
 export default function RailQuickView({ items, index, setIndex, onClose, formatPrice, addToCart, openProduct }) {
   // opened product = a plain, bigger photo with no hanger / string (Evan, 5 Dec 2026); the rail itself still hangs
   const hanging = false;
@@ -36,7 +38,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   const photos = useMemo(() => {
     if (!p) return [];
     const ci = p.colorImages || {};
-    const list = [p.cutout, ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
+    const list = [p.cutout, ...(p.cutout && isBagP(p) ? [p.cutoutSide] : []), ...(p.cutout ? (p.cutoutExtra || []) : []), p.image, ...colors.map((c) => ci[c]), ...(Array.isArray(p.images) ? p.images : [])];
     return [...new Set(list.filter(Boolean))].slice(0, 12);
   }, [p && p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,15 +50,19 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   const wheel = useRef({ sum: 0, done: false, last: 0 });
 
   if (!p) return null;
-  const isCut = (u) => !!u && (u === p.cutout || (p.cutoutExtra || []).includes(u));
-  const sizes = Array.isArray(p.sizes) ? orderedSizes(p.sizes.filter(Boolean), p.gender) : [];
+  const isCut = (u) => !!u && (u === p.cutout || u === p.cutoutSide || (p.cutoutExtra || []).includes(u));
+  // bags: no size buttons (one size); Front / Back (side) / More views of the hanging photo instead
+  const bag = isBagP(p);
+  const allSizes = Array.isArray(p.sizes) ? orderedSizes(p.sizes.filter(Boolean), p.gender) : [];
+  const sizes = bag ? [] : allSizes;
+  const views = bag && p.cutout ? [['Front', p.cutout], ['Back', p.cutoutSide || (p.cutoutExtra || [])[0]], ...(p.cutoutSide && (p.cutoutExtra || [])[0] ? [['More', p.cutoutExtra[0]]] : [])].filter(([, u]) => u) : [];
   const inStock = (s) => (hasSizeStock(p) ? stockFor(p, s, color) > 0 : true);
   const needSize = sizes.length > 0 && !size;
   const needColor = colors.length > 1 && !color;
   const soldOut = totalStock(p) <= 0;
   const add = (goCheckout) => {
     onClose();
-    addToCart(p, color || undefined, size || undefined, 1, goCheckout);
+    addToCart(p, color || undefined, size || (bag && allSizes.length ? (allSizes.find((s) => !hasSizeStock(p) || stockFor(p, s, color) > 0) || allSizes[0]) : undefined), 1, goCheckout);
   };
   // tapping a colour's photo picks that colour (its photo then comes first); a general photo just shows
   const pickPhoto = (i) => {
@@ -135,6 +141,15 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
           <h2 className="mt-2 text-2xl sm:text-3xl font-bold leading-tight">{p.name}</h2>
           <div className="mt-2"><PriceTag productId={p.id} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} isDarkMode={false} /></div>
           <StockLabel count={stockCount} text={p.stockText} className="mt-3" />
+
+          {views.length > 1 && (
+            <div className="mt-6 flex gap-6">
+              {views.map(([label, u]) => (
+                <button key={label} type="button" onClick={() => setPhoto(photos.indexOf(u))}
+                  className={`pb-1 text-sm transition duration-300 ${photos[photo] === u ? 'border-b-2 border-black font-semibold text-black' : 'border-b-2 border-transparent text-gray-500 hover:text-black'}`}>{label}</button>
+              ))}
+            </div>
+          )}
 
           {colors.length > 1 && (
             <>

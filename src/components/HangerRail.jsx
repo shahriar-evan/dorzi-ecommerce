@@ -82,6 +82,7 @@ export default function HangerRail({
   label = 'NEW COLLECTION', title, products, formatPrice, onOpen, onShopAll,
   tagline = [], variant = 'curve', tone = 'grey', card = 'portrait',
   filters = null, filter = null, onFilter = null, tabs = null, activeTab, onTab, // filters: section picker next to the title [{ key, label }], key null = All
+  hook = 'wire', // 'wire' = curved wire hook + wooden hanger; 'straight' = straight metal hook, no hanger (bags: they hang by their strap)
   full = true, // home: the rail fills the screen height on a computer; a collection page uses its natural height
 }) {
   const scRef = useRef(null);
@@ -196,9 +197,9 @@ export default function HangerRail({
         <div className="relative">
           <Rod variant={variant} />
           <div ref={scRef} onScroll={update} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
-            className="dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none"
+            className={`dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none ${hook === 'straight' ? 'dorzi-center-row' : ''}`}
             style={{ paddingTop: ROD_Y - 8, paddingBottom: 84 }}>
-            {products.map((p, i) => (
+            {products.map((p0, i) => { const p = hook === 'straight' && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
               <div key={p.id} data-hang onTransitionEnd={update}
                 className={`relative shrink-0 transition-[width] duration-500 ease-in-out ${!p.cutout ? (card === 'square' ? 'w-[160px] sm:w-[210px] lg:w-[250px]' : 'w-[158px] sm:w-[200px] lg:w-[230px]')
                   : (p.cutoutSide && hover !== i && tapped !== i) ? 'w-[78px] sm:w-[98px] lg:w-[112px]' : 'w-[136px] sm:w-[172px] lg:w-[196px]'}`}
@@ -207,10 +208,18 @@ export default function HangerRail({
                   <button type="button" onPointerDown={(e) => { pointer.current = e.pointerType; }} onClick={() => tap(i)} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(-1)} onFocus={() => setHover(i)} onBlur={() => setHover(-1)}
                     aria-label={`${p.name}, ${shortPrice(formatPrice, p.price)}`}
                     className={`group relative block w-full origin-top transition-transform duration-300 ease-out ${hover === i ? 'z-10 scale-[1.1] translate-y-1' : ''}`}>
-                    {/* hook over the rod + wire */}
-                    <svg viewBox="0 0 20 40" className="mx-auto block h-[34px] w-[17px]" aria-hidden="true">
-                      <path d="M10 40 V14 C10 6 3 5 3 10" fill="none" stroke="#8e9197" strokeWidth="1.6" strokeLinecap="round" />
-                    </svg>
+                    {/* hook over the rod + wire (bags: a straight metal hook with a ring at the end) */}
+                    {hook === 'straight' ? (
+                      <svg viewBox="0 0 20 60" className="mx-auto block h-[52px] w-[17px]" aria-hidden="true">
+                        <rect x="8.6" y="0" width="2.8" height="50" rx="1.4" fill="url(#dorziSteel)" />
+                        <circle cx="10" cy="54" r="3.6" fill="none" stroke="#8e9197" strokeWidth="1.6" />
+                        <defs><linearGradient id="dorziSteel" x1="0" x2="1"><stop offset="0" stopColor="#8e9197" /><stop offset=".5" stopColor="#e4e5e7" /><stop offset="1" stopColor="#7d8086" /></linearGradient></defs>
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 20 40" className="mx-auto block h-[34px] w-[17px]" aria-hidden="true">
+                        <path d="M10 40 V14 C10 6 3 5 3 10" fill="none" stroke="#8e9197" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    )}
                     <PriceTagHang rotate={i % 2 ? 5 : -6} price={p.price} originalPrice={p.originalPrice} formatPrice={formatPrice} />
                     {p.cutout ? (() => {
                       // with a side photo the piece hangs side-on and turns to the front on hover / tap
@@ -221,13 +230,13 @@ export default function HangerRail({
                       return (
                         <>
                           {/* background-free photo: it hangs on its own hanger, or on ours */}
-                          {!p.cutoutHanger && (
+                          {!p.cutoutHanger && hook !== 'straight' && (
                             <Hanger className={`relative z-[2] -mt-[2px] mx-auto block transition-all duration-300 ${front ? 'w-[62%]' : 'w-[22%]'}`} />
                           )}
                           {/* the turn is a 3D spin: the side view swings away to the left while the front swings in from the
                               right (every side photo shows the front of the piece pointing right), one after the other.
                               At rest both pictures have a plain 2D transform, so the browser keeps no 3D layer (that flickered). */}
-                          <div className={`relative h-[185px] sm:h-[235px] lg:h-[270px] w-full ${p.cutoutHanger ? '-mt-[3px]' : '-mt-[12px]'}`}
+                          <div className={`relative ${hook === 'straight' ? 'h-[170px] sm:h-[210px] lg:h-[240px] -mt-[6px]' : `h-[185px] sm:h-[235px] lg:h-[270px] ${p.cutoutHanger ? '-mt-[3px]' : '-mt-[12px]'}`} w-full`}
                             style={p.cutoutSide ? { perspective: '900px' } : undefined}>
                             <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -bottom-[16px] h-[30px] w-[78%] -translate-x-1/2 transition-opacity duration-300"
                               style={{ background: 'radial-gradient(closest-side, rgba(0,0,0,.22), rgba(0,0,0,0))', opacity: lifted ? 1 : 0.6 }} />
@@ -247,10 +256,10 @@ export default function HangerRail({
                       );
                     })() : (
                       <>
-                        <Hanger className="relative z-[1] -mt-[2px] mx-auto block w-[78%]" />
+                        {hook !== 'straight' && <Hanger className="relative z-[1] -mt-[2px] mx-auto block w-[78%]" />}
                         {/* the photo card, held by two clips under the hanger */}
                         <div className="relative mx-auto -mt-[3px] w-[88%]">
-                          {['left-[14%]', 'right-[14%]'].map((c) => (
+                          {(hook === 'straight' ? ['left-1/2 -translate-x-1/2'] : ['left-[14%]', 'right-[14%]']).map((c) => (
                             <span key={c} className={`absolute ${c} -top-[5px] z-[2] h-[12px] w-[7px] rounded-[2px] bg-gradient-to-b from-[#d6d7da] to-[#8f9298] shadow-sm`} />
                           ))}
                           <div className={`${card === 'square' ? 'aspect-square' : 'aspect-[3/4]'} w-full overflow-hidden rounded-b-[8px] rounded-t-[2px] bg-white transition-shadow duration-300 ${hover === i ? 'shadow-[0_22px_30px_-10px_rgba(0,0,0,.35)]' : 'shadow-[0_10px_18px_-10px_rgba(0,0,0,.28)]'}`}>
@@ -263,7 +272,7 @@ export default function HangerRail({
                   </button>
                 </div>
               </div>
-            ))}
+            ); })}
           </div>
         </div>
       </div>

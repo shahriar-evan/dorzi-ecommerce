@@ -221,7 +221,8 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
       {acc && (
         <HangerRail label="FINISH THE LOOK" title="Accessories" products={acc.items} formatPrice={formatPrice} onOpen={open(acc.items)}
           onShopAll={() => openCollection(...acc.open)} tagline={['Bags, watches and wallets.', 'The last detail counts.']}
-          variant="curve" tone="blue" card="square" tabs={accTabs.length > 1 ? accTabs : null} activeTab={acc.key} onTab={setAccKey} />
+          variant={acc.key === 'Bags' ? 'straight' : 'curve'} hook={acc.key === 'Bags' ? 'straight' : 'wire'}
+          tone="blue" card="square" tabs={accTabs.length > 1 ? accTabs : null} activeTab={acc.key} onTab={setAccKey} />
       )}
 
       {view && (
