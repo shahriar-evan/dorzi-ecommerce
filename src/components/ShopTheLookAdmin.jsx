@@ -528,19 +528,6 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                               {usedIn[String(p.id)] && <span className="block text-[10px] text-[#B8921F] font-semibold">in {usedIn[String(p.id)].length} look{usedIn[String(p.id)].length > 1 ? 's' : ''}</span>}
                             </span>
                           </button>
-                          {productColors(p).length > 1 && (
-                            // 2+ colours: tap a colour to add the product in it (or switch the colour it has in this look)
-                            <div className="px-1.5 pb-1.5 flex flex-wrap gap-1">
-                              {productColors(p).map((c) => {
-                                const on = inLook && (form.items[idx].color || productColors(p)[0]) === c;
-                                return (
-                                  <button key={c} type="button" disabled={full || (inLook && !!form.image && lockedPic)} title={`Add in ${c}`}
-                                    onClick={() => (inLook ? setItemColor(p.id, c) : addItem(p, c))}
-                                    className={`px-1.5 py-0.5 rounded-full border text-[10px] font-semibold disabled:opacity-40 ${on ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'} ${stockForColor(p, c) <= 0 ? 'line-through opacity-60' : ''}`}>{c}</button>
-                                );
-                              })}
-                            </div>
-                          )}
                           {inLook && <span className="absolute top-1 left-1 w-6 h-6 rounded-full bg-[#D4AF37] text-black text-xs font-bold flex items-center justify-center">{idx + 1}</span>}
                           <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="absolute top-1 right-1 w-7 h-7 rounded-full bg-white/90 text-black shadow flex items-center justify-center" aria-label={`See ${p.name} photos`} title="See the photos big"><ZoomIn size={14} /></button>
                         </div>
