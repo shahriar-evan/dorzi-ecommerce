@@ -177,7 +177,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
-    setTouched(false);
+    setTouched(false); setStyleRef('');
     setMsg(null); setPinFor(0); setQ('');
   };
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
@@ -188,6 +188,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
   const [nameSeed, setNameSeed] = useState(0);
   const [lockedPic, setLockedPic] = useState(false);
+  const [styleRef, setStyleRef] = useState(''); // optional model photo whose pose / angle / styling the AI copies (not its face or clothes)
   const [touched, setTouched] = useState(false); // ✕ or a colour change in this edit: a new picture can be made
   // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
   const savedLook = form && form.id ? (looks || []).find((l) => l.id === form.id) : null;
@@ -226,7 +227,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1 });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -587,6 +588,18 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                     <Sparkles size={14} /> {busy === 'cut' ? `Removing… ${clock(secs)}` : 'Remove background with AI'}
                   </button>
                 )}
+              </div>
+              <div className={`rounded border p-2 flex items-center gap-2 text-xs ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+                {styleRef ? <img src={styleRef} alt="" className="w-12 h-16 object-cover rounded" /> : <span className="w-12 h-16 rounded bg-gray-500/15 flex items-center justify-center text-gray-400"><Upload size={14} /></span>}
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold">Style photo (optional)</p>
+                  <p className="text-[11px] text-gray-500">AI copies its pose, angle and styling, with these products and a new face.</p>
+                </div>
+                <label className="px-3 py-1.5 rounded border border-gray-400 font-semibold cursor-pointer shrink-0">
+                  {styleRef ? 'Change' : 'Upload'}
+                  <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={async (e) => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; try { setStyleRef(await toSendableJpeg(fl, 1024)); } catch (err) { setMsg({ type: 'err', text: 'This picture could not be opened.' }); } }} />
+                </label>
+                {styleRef && <button type="button" onClick={() => setStyleRef('')} className="p-1 text-red-500 shrink-0" aria-label="Remove style photo"><X size={14} /></button>}
               </div>
               {qualityPick}
               {timer}
