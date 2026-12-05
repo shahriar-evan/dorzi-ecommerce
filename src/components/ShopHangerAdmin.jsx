@@ -14,8 +14,8 @@ const TABS = [
   { key: 'Men', label: "Men's" },
   { key: 'Women', label: "Women's" },
   { key: 'Bags', label: 'Bags' },
-  { key: 'Shoes', label: 'Shoes' }, // the home Shoes wheel
 ];
+// only="Shoes" (Shop the Look → Shoes tab): the same page for the home Shoes wheel, without the rail tabs
 const CHECKER = { backgroundColor: '#f1f1f0' };
 // a piece on the rail: a product, or one colour of it with its own photo (pieceKey = showcase doc id)
 const keyOf = (p) => String(p.pieceKey || p.id);
@@ -31,8 +31,8 @@ const namesOf = (p) => Object.fromEntries([
   ...Object.entries(p.colorGallery || {}).flatMap(([c, list]) => (list || []).map((u) => [u, c])),
 ].filter(([u]) => typeof u === 'string' && u));
 
-export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, staff }) {
-  const [tab, setTab] = useState('Men');
+export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, staff, only = null }) {
+  const [tab, setTab] = useState(only || 'Men');
   const [uploaded, setUploaded] = useState(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(null);
@@ -158,8 +158,8 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex-1 min-w-[16rem]">
-            <h3 className="text-lg font-bold">Shop Hanger Look</h3>
-            <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail (+ Add piece brings it back). Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>
+            <h3 className="text-lg font-bold">{only ? 'Shoes wheel' : 'Shop Hanger Look'}</h3>
+            {only ? <p className="text-xs text-gray-500 mt-1">The shoes on the home page wheel, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ Photo changes the shoe photo (Remove background / Flip), × takes it off the wheel (+ Add piece brings it back). Out-of-stock shoes leave by themselves.</p> : <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail (+ Add piece brings it back). Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>}
           </div>
           {uploaded && (
             <div className="flex flex-col items-end gap-2">
@@ -187,13 +187,13 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {TABS.map((t) => (
+          {!only && TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
               className={`px-4 py-2 rounded text-xs font-bold uppercase border ${tab === t.key ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`}>
               {t.label}
             </button>
           ))}
-          {uploaded && <span className="text-xs text-gray-500 ml-1">{list.length} / {max} on the rail{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</span>}
+          {uploaded && <span className="text-xs text-gray-500 ml-1">{list.length} / {max} on the {only ? 'wheel' : 'rail'}{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</span>}
           {busy && <span className="text-xs text-gray-500">Saving…</span>}
         </div>
 
@@ -207,7 +207,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
             </div>
             {/* the rail to add to (same as the tabs above; the box stays open when you switch) */}
             <div className="flex flex-wrap gap-1.5">
-              {TABS.map((t) => (
+              {!only && TABS.map((t) => (
                 <button key={t.key} type="button" onClick={() => setTab(t.key)}
                   className={`px-4 py-1.5 rounded-lg border text-xs font-bold uppercase ${tab === t.key ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{t.label}</button>
               ))}

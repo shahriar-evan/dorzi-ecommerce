@@ -11,19 +11,19 @@ const db = getFirestore(getApp());
 // One read shared by every rail on the page (home, collection page, shoe wall); loadShowcase(true) reads again.
 let cached = null; // promise
 let loaded = null; // the data once it is in
+// an Admin shoe photo older than the remade built-in shoe picture: show the built-in one (keep pin / off).
+// The Admin photo box uses the same rule, so it shows (and Flip / Save start from) what the site shows.
+const REMADE = new Set([...(CUTOUTS.shoes || []), ...(CUTOUTS.shoeWall || [])].map((c) => String(c.id)));
+const stale = (id, v) => {
+  if (!(REMADE.has(id) && v.image && String(v.updatedAt || '') < SHOES_REMADE_AT)) return v;
+  const { image, side, extra, ...rest } = v; // eslint-disable-line no-unused-vars
+  return rest;
+};
 export function loadShowcase(fresh = false) {
   if (!cached || fresh) {
     cached = getDocs(collection(db, "showcase")).then((snap) => {
       const out = {};
-      const remade = new Set([...(CUTOUTS.shoes || []), ...(CUTOUTS.shoeWall || [])].map((c) => String(c.id)));
-      snap.forEach((d) => {
-        const v = d.data();
-        // an Admin shoe photo older than the remade built-in shoe picture: show the built-in one (keep pin / off)
-        if (remade.has(d.id) && v.image && String(v.updatedAt || '') < SHOES_REMADE_AT) {
-          const { image, side, extra, ...rest } = v; // eslint-disable-line no-unused-vars
-          out[d.id] = rest;
-        } else out[d.id] = v;
-      });
+      snap.forEach((d) => { out[d.id] = stale(d.id, d.data()); });
       loaded = out;
       return out;
     }).catch((e) => { cached = null; throw e; });
@@ -35,7 +35,7 @@ export const showcaseNow = () => loaded;
 
 export async function getShowcase(id) {
   const s = await getDoc(doc(db, "showcase", String(id)));
-  return s.exists() ? s.data() : null;
+  return s.exists() ? stale(String(id), s.data()) : null;
 }
 
 // change = { image, side, hanger, extra, pin } to set a photo, { pinOnly: true, pin } to (un)pin only (0 = unpin) (+ up to 3 more angles), { off: true } to hide the built-in one, { remove: true } to clear it all

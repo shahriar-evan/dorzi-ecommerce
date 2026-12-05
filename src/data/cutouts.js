@@ -6,7 +6,7 @@
 export const CUTOUT_VERSION = 13; // bump when the pictures change (browser cache)
 // The shoe cutouts were remade on 6 Dec 2026 (OpenAI, clean sole, stood level): an older Admin photo of one of these
 // shoes (showcase doc saved before this time) gives way to the new built-in picture. A photo saved later still wins.
-export const SHOES_REMADE_AT = '2026-12-06T00:00:00.000Z';
+export const SHOES_REMADE_AT = '2026-12-05T19:00:00.000Z'; // when the remade shoes went live (PR #283, UTC)
 export const cutoutSrc = (id) => `/cutouts/${id}.webp?v=${CUTOUT_VERSION}`;
 // side: true = there is also a side-on picture (public/cutouts/<id>-side.webp); the piece hangs side-on and turns to the front on hover / tap
 export const cutoutSideSrc = (id) => `/cutouts/${id}-side.webp?v=${CUTOUT_VERSION}`;
