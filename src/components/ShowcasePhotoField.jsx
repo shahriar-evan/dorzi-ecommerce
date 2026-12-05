@@ -242,12 +242,6 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   return (
     <div className={`rounded border border-dashed p-4 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>
       <p className="text-xs font-semibold text-gray-500">Home page photo (no background)</p>
-      <p className="mt-1 text-[11px] text-gray-500 leading-relaxed">
-        Shown on the home page hanging rail (Men, Women) or the shoe wheel; <b>More</b> photos (back, side) show in the quick view.
-        With a <b>Side photo</b> (the product hanging, seen from the side) the rail shows it from the side and turns it to the front on hover / tap.
-        Upload a PNG / WebP <b>without background</b>: on a Mac right-click the photo in Finder → Quick Actions → <b>Remove Background</b>.
-        A transparent PNG used as the main or a colour photo above is added here by itself. Best: only the product, front view, no model, no folded shirts.
-      </p>
       <div className="mt-3 flex flex-wrap items-start gap-4">
         <div className="text-center">
           <Thumb src={shown && shown.src} big onOpen={setZoom} drag={shown ? dragOf('front') : null} />
@@ -326,18 +320,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       )}
       {sources.length > 0 && (
         <div className={`mt-4 rounded border p-3 ${isDarkMode ? 'border-gray-700 bg-[#151515]' : 'border-amber-200 bg-amber-50/60'}`}>
-          <p className={`text-xs font-semibold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>{kind === 'shoe' ? '✨ Remove background with AI' : '✨ Make with AI'}</p>
-          <p className="mt-1 text-[11px] text-gray-500 leading-relaxed">
-            {kind === 'shoe'
-              ? 'Pick one of this shoe\'s photos (the red one is picked): the AI keeps the shoe as it is and only removes the background. '
-              : kind === 'bag'
-                ? 'Pick one of this bag\'s photos (the red one is picked), then make it hanging by its strap, front and / or side view (the rail hangs it on a hook). '
-                : kind === 'saree'
-                  ? 'Pick one of this saree\'s photos (the red one is picked), then make it folded over a hanger like a saree shop display, front and / or side view. '
-                  : 'Pick one of this product\'s photos (the red one is picked), then make the front and / or the side view (both stay here until you use them). '}
-            It takes about {WAIT} seconds and uses your AI credit.
-            <b> Check that colours, logos and text match the real product</b> before you use it (AI sometimes invents letters).
-          </p>
+          <p className={`text-xs font-semibold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>{kind === 'shoe' ? '✨ Remove background with AI' : '✨ Make with AI'} <span className="font-normal text-[11px] text-gray-500">· pick a photo · ~{WAIT}s · check colours / text before you use it</span></p>
           <div className="mt-2 flex flex-wrap gap-2">
             {sources.slice(0, 10).map((u, i) => (
               <button key={u.slice(0, 80) + i} type="button" disabled={!!aiBusy} onClick={() => setSrcPick(i)} onDoubleClick={() => setZoom(u)} title="Click to pick · double-click to see it big" aria-label={`Use photo ${i + 1}`}
