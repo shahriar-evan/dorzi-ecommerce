@@ -50,7 +50,7 @@ const LINKS = {
 };
 const A = ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#B8921F] underline">{children}</a>;
 
-// sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe' | 'bag'
+// sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe' | 'bag' | 'saree'
 // sourceNames = { photo url: colour name } (helps pick the AI background colour when a photo cannot be read)
 // color + onAiForColor (Hanger Look): an AI photo made from another colour's photo is saved as that colour's own piece
 export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment', color = null, onAiForColor = null }) {
@@ -332,7 +332,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
               ? 'Pick one of this shoe\'s photos (the red one is picked): the AI keeps the shoe as it is and only removes the background. '
               : kind === 'bag'
                 ? 'Pick one of this bag\'s photos (the red one is picked), then make it hanging by its strap, front and / or side view (the rail hangs it on a hook). '
-                : 'Pick one of this product\'s photos (the red one is picked), then make the front and / or the side view (both stay here until you use them). '}
+                : kind === 'saree'
+                  ? 'Pick one of this saree\'s photos (the red one is picked), then make it folded over a hanger like a saree shop display, front and / or side view. '
+                  : 'Pick one of this product\'s photos (the red one is picked), then make the front and / or the side view (both stay here until you use them). '}
             It takes about {WAIT} seconds and uses your AI credit.
             <b> Check that colours, logos and text match the real product</b> before you use it (AI sometimes invents letters).
           </p>
