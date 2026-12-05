@@ -177,7 +177,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
-    setTouched(false); setStyleRef(''); setSameFace(false);
+    setTouched(false); setStyleRef(''); setSameFace(true);
     setMsg(null); setPinFor(0); setQ('');
   };
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
@@ -188,7 +188,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   };
   const [nameSeed, setNameSeed] = useState(0);
   const [lockedPic, setLockedPic] = useState(false);
-  const [sameFace, setSameFace] = useState(false); // keep the style photo's face (only photos the shop may use)
+  const [sameFace, setSameFace] = useState(true);
+  const [refShape, setRefShape] = useState(''); // keep the style photo's face (only photos the shop may use)
   const [styleRef, setStyleRef] = useState(''); // optional model photo whose pose / angle / styling the AI copies (not its face or clothes)
   const [touched, setTouched] = useState(false); // ✕ or a colour change in this edit: a new picture can be made
   // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
@@ -228,7 +229,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -391,12 +392,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   return (
     <div className="space-y-5">
       {viewer && viewer.photos.length > 0 && <PhotoViewer name={viewer.name} photos={viewer.photos} onClose={() => setViewer(null)} />}
+      {!form && (
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-bold">Shop Character Look</h3>
-            <p className="text-xs text-gray-500 mt-1">Models wearing your products. Men&apos;s looks show on the home page after Men&apos;s Collection; Women&apos;s looks after Women&apos;s Collection (before Bags), the woman holds her bag out to the camera. Customers tap a model to see each piece with its price, stock and Add to cart. Pick 2-4 products, then ✨ Make with AI (OpenAI, about $0.05 a picture) or upload your own transparent PNG.</p>
-          </div>
           {!form && (
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={!!busy} onClick={autoMake} className="px-4 py-2 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Sparkles size={14} /> {busy === 'auto' ? 'Making…' : 'Auto make 4 looks'}</button>
@@ -439,6 +437,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
           </div>
         ))}
       </div>
+      )}
 
       {form && (
         <div className={card}>
@@ -502,7 +501,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                             const cols = p ? productColors(p) : [];
                             const colOf = (x) => x.color || cols[0] || '';
                             const same = looks.filter((l) => l.id !== form.id && l.items.some((x) => x.id === it.id && (cols.length < 2 || colOf(x) === colOf(it))));
-                            return same.length > 0 && <p className="text-[10px] text-[#B8921F] font-semibold">Already in: {same.map((l) => l.name || 'Look').join(', ')}</p>;
+                            return same.length > 0 && <p className="text-[10px] text-[#B8921F] font-semibold">Already in {same.length} look{same.length > 1 ? 's' : ''}</p>;
                           })()}
                         </div>
                         <div className="flex flex-col shrink-0">
@@ -597,7 +596,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 {styleRef ? <img src={styleRef} alt="" className="w-12 h-16 object-cover rounded" /> : <span className="w-12 h-16 rounded bg-gray-500/15 flex items-center justify-center text-gray-400"><Upload size={14} /></span>}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold">Style photo (optional)</p>
-                  <p className="text-[11px] text-gray-500">AI recreates this photo (pose, bag grip, crop) with these products{sameFace ? ' and the same face' : ' and a new face'}.</p>
+                  <p className="text-[11px] text-gray-500">AI keeps this photo as it is (person, pose, hands, crop) and changes only the products you picked{sameFace ? '' : ', with a new face'}.</p>
                   {styleRef && (
                     <label className="mt-1 flex items-start gap-1.5 text-[11px]">
                       <input type="checkbox" checked={sameFace} onChange={(e) => setSameFace(e.target.checked)} className="mt-0.5" />
@@ -607,7 +606,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </div>
                 <label className="px-3 py-1.5 rounded border border-gray-400 font-semibold cursor-pointer shrink-0">
                   {styleRef ? 'Change' : 'Upload'}
-                  <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={async (e) => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; try { setStyleRef(await toSendableJpeg(fl, 1024)); } catch (err) { setMsg({ type: 'err', text: 'This picture could not be opened.' }); } }} />
+                  <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={async (e) => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; try { const d = await toSendableJpeg(fl, 1536); const im = new Image(); im.src = d; await im.decode(); const r = im.naturalWidth / im.naturalHeight; setRefShape(r > 1.15 ? 'landscape' : r < 0.87 ? 'portrait' : 'square'); setStyleRef(d); } catch (err) { setMsg({ type: 'err', text: 'This picture could not be opened.' }); } }} />
                 </label>
                 {styleRef && <button type="button" onClick={() => setStyleRef('')} className="p-1 text-red-500 shrink-0" aria-label="Remove style photo"><X size={14} /></button>}
               </div>
