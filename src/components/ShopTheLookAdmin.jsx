@@ -6,7 +6,7 @@ import { lookNameIdeas } from '../data/lookNames';
 import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX } from '../looks';
 import { makeAiLook, aiCutoutLook } from '../aiPhoto';
 import { prepareLookImage, lookFramed, reframeLook, toSendableJpeg } from '../utils/showcaseImage';
-import { totalStock, rankBySales, productColors } from '../data/catalog';
+import { totalStock, rankBySales, productColors, imageFor, stockForColor } from '../data/catalog';
 
 // Admin → Shop the Look (Owner / Manager). A look = a full-body model picture (transparent) + the 1-6 store products
 // worn in it, each with a numbered pin on the picture. ✨ Make with AI (OpenAI) dresses a model in the picked products;
@@ -188,8 +188,11 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const [lockedPic, setLockedPic] = useState(false);
   const nameIdeas = useMemo(() => (form ? lookNameIdeas(form.items.map((it) => byId[it.id]).filter(Boolean), form.who, nameSeed,
     (looks || []).filter((l) => l.id !== form.id).map((l) => l.name)) : []), [form, byId, nameSeed, looks]);
-  const addItem = (p) => setForm((f) => (f.items.length >= LOOK_MAX_ITEMS || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p) ? f
-    : { ...f, items: [...f.items, { id: String(p.id), x: 50, y: 25 + f.items.length * 20 }] }));
+  // a product with 2+ colours: the picked colour (dot) is the one the model wears; the AI gets that colour's photo
+  const addItem = (p, color = '') => setForm((f) => (f.items.length >= LOOK_MAX_ITEMS || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p) ? f
+    : { ...f, items: [...f.items, { id: String(p.id), x: 50, y: 25 + f.items.length * 20, ...(color ? { color } : {}) }] }));
+  const setItemColor = (id, color) => setForm((f) => ({ ...f, items: f.items.map((it) => (it.id === String(id) ? { ...it, color } : it)) }));
+  const photoOf = (p, color) => (color ? imageFor(p, color) : '') || p.image || '';
   const removeItem = (i) => setForm((f) => ({ ...f, items: f.items.filter((_, k) => k !== i) }));
   // move a product up / down: its number (1-6) and pin number change with it, the pin stays where it was placed
   const moveItem = (i, d) => setForm((f) => {
@@ -214,7 +217,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl((byId[it.id] || {}).image || '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1 });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1 });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -460,7 +463,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                         <button type="button" onClick={() => setPinFor(i)} className={`w-6 h-6 rounded-full text-xs font-bold shrink-0 ${pinFor === i ? 'bg-[#D4AF37] text-black' : 'bg-gray-500/20'}`}>{i + 1}</button>
                         {p && (
                           <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="shrink-0" title="See the photos big" aria-label={`See ${p.name} photos`}>
-                            <Img src={p.image} w={48} alt="" className="w-9 h-9 object-cover rounded hover:ring-2 hover:ring-[#D4AF37]" />
+                            <Img src={photoOf(p, it.color)} w={48} alt="" className="w-9 h-9 object-cover rounded hover:ring-2 hover:ring-[#D4AF37]" />
                           </button>
                         )}
                         <div className="min-w-0 flex-1 text-xs">
@@ -468,6 +471,14 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                             <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="block max-w-full font-semibold truncate text-left hover:underline" title="See the photos big">{p.name}</button>
                           ) : <p className="font-semibold truncate">{`Product ${it.id} (deleted)`}</p>}
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
+                          {p && productColors(p).length > 1 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {productColors(p).map((c) => (
+                                <button key={c} type="button" onClick={() => setItemColor(p.id, c)} disabled={!!form.image && lockedPic}
+                                  className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold disabled:opacity-50 ${(it.color || productColors(p)[0]) === c ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'} ${stockForColor(p, c) <= 0 ? 'line-through opacity-60' : ''}`}>{c}</button>
+                              ))}
+                            </div>
+                          )}
                           {looks.some((l) => l.id !== form.id && l.items.some((x) => x.id === it.id)) && (
                             <p className="text-[10px] text-[#B8921F] font-semibold">Already in: {looks.filter((l) => l.id !== form.id && l.items.some((x) => x.id === it.id)).map((l) => l.name || 'Look').join(', ')}</p>
                           )}
@@ -517,6 +528,19 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                               {usedIn[String(p.id)] && <span className="block text-[10px] text-[#B8921F] font-semibold">in {usedIn[String(p.id)].length} look{usedIn[String(p.id)].length > 1 ? 's' : ''}</span>}
                             </span>
                           </button>
+                          {productColors(p).length > 1 && (
+                            // 2+ colours: tap a colour to add the product in it (or switch the colour it has in this look)
+                            <div className="px-1.5 pb-1.5 flex flex-wrap gap-1">
+                              {productColors(p).map((c) => {
+                                const on = inLook && (form.items[idx].color || productColors(p)[0]) === c;
+                                return (
+                                  <button key={c} type="button" disabled={full || (inLook && !!form.image && lockedPic)} title={`Add in ${c}`}
+                                    onClick={() => (inLook ? setItemColor(p.id, c) : addItem(p, c))}
+                                    className={`px-1.5 py-0.5 rounded-full border text-[10px] font-semibold disabled:opacity-40 ${on ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'} ${stockForColor(p, c) <= 0 ? 'line-through opacity-60' : ''}`}>{c}</button>
+                                );
+                              })}
+                            </div>
+                          )}
                           {inLook && <span className="absolute top-1 left-1 w-6 h-6 rounded-full bg-[#D4AF37] text-black text-xs font-bold flex items-center justify-center">{idx + 1}</span>}
                           <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="absolute top-1 right-1 w-7 h-7 rounded-full bg-white/90 text-black shadow flex items-center justify-center" aria-label={`See ${p.name} photos`} title="See the photos big"><ZoomIn size={14} /></button>
                         </div>

@@ -12,11 +12,12 @@ import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, produc
 // Prices come from the products the page already shows, so a shop link gets its own prices.
 let cache = null; // the looks, kept for the next visit to the home page
 
-function Piece({ who = 'men', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
+function Piece({ who = 'men', worn = '', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
   const sized = hasSizeStock(p);
   const sizes = sized ? orderedSizes(Object.keys(p.sizeStock), p.gender) : [];
   const colors = productColors(p);
-  const color = pick.color || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || '';
+  // the colour the model wears (set in Admin) first, while it is in stock
+  const color = pick.color || (worn && stockForColor(p, worn) > 0 ? worn : '') || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || '';
   const out = totalStock(p) <= 0;
   const left = (s) => stockFor(p, s, color);
   return (
@@ -125,6 +126,8 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   // a colour picked in the panel: show the model in it if that picture exists, else offer to make it
   const pickColor = async (lk, x, color) => {
     hold(); setTryMsg(null);
+    // back to the colour the model already wears: the look's own picture
+    if (x.color && color === x.color) { setSwap((s) => { const n = { ...s }; delete n[lk.id]; return n; }); setOffer(null); return; }
     const img = await getLookColor(lk.id, x.id, color);
     if (img) { setSwap((s) => ({ ...s, [lk.id]: { image: img, label: `${x.p.name} · ${color}` } })); setOffer(null); return; }
     setOffer({ lookId: lk.id, productId: x.id, color, name: x.p.name });
@@ -158,7 +161,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     if (totalStock(p) <= 0) return null;
     const pick = picks[x.id] || {};
     const colors = productColors(p);
-    const color = pick.color || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || undefined;
+    const color = pick.color || (x.color && stockForColor(p, x.color) > 0 ? x.color : '') || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || undefined;
     if (hasSizeStock(p) && !pick.size) return { need: p.name };
     return { p, color, size: hasSizeStock(p) ? pick.size : undefined };
   };
@@ -312,7 +315,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
           </div>
           <div className="mt-2 flex-1 max-lg:flex max-lg:items-start max-lg:overflow-x-auto max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-px-4 max-lg:-mx-4 max-lg:px-4 max-lg:[scrollbar-width:none]">
             {look.pieces.map((x) => (
-              <Piece key={x.id} who={who} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
+              <Piece key={x.id} who={who} worn={x.color || ''} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
                 active={hot === x.id} onHover={() => setHot(x.id)} formatPrice={formatPrice}
                 selected={!!chosen[x.id]} onSelect={() => setChosen((c) => ({ ...c, [x.id]: !c[x.id] }))} />
             ))}
