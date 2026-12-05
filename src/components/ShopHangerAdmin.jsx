@@ -1,43 +1,56 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Img from './Img';
-import { GripVertical, X, Plus, ArrowUp, ArrowDown } from 'lucide-react';
-import { collectionRailItems, railHiddenItems } from './HomeShowcase';
-import { loadShowcase, setRailPins, setRailOff } from '../showcaseStore';
+import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
+import ShowcasePhotoField from './ShowcasePhotoField';
+import { collectionRailItems, railHiddenItems, railCandidates, railUsesCutouts, RAIL_MAX } from './HomeShowcase';
+import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange } from '../showcaseStore';
 import { totalStock } from '../data/catalog';
 
-// Admin → Shop Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's Collection,
-// Bags). Drag to change the order (saved as showcase/{id}.pin 1..N), × removes a piece from the rail (showcase off),
-// Add back brings it again. Out-of-stock pieces leave the rail by themselves and come back when stock is in.
+// Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
+// Collection, Bags), as cards like the Character Look. Drag a card (or ‹ ›) to change its place (showcase/{id}.pin 1..N),
+// ✎ makes / changes the hanger photo (same tool as Edit Product → Home page photo, ✨ AI included), × takes it off the
+// rail (showcase off; Add back), + Add piece puts another product on the rail. Out-of-stock pieces leave by themselves.
 const TABS = [
   { key: 'Men', label: "Men's" },
   { key: 'Women', label: "Women's" },
   { key: 'Bags', label: 'Bags' },
 ];
+const CHECKER = { backgroundColor: '#f1f1f0' };
+const photosOf = (p) => [...new Set([p.image, ...Object.values(p.colorImages || {}), ...(p.extraImages || []),
+  ...Object.values(p.colorGallery || {}).flat()].filter((u) => typeof u === 'string' && u))];
+const namesOf = (p) => Object.fromEntries([
+  ...Object.entries(p.colorImages || {}).map(([c, u]) => [u, c]),
+  ...Object.entries(p.colorGallery || {}).flatMap(([c, list]) => (list || []).map((u) => [u, c])),
+].filter(([u]) => typeof u === 'string' && u));
 
 export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, staff }) {
   const [tab, setTab] = useState('Men');
   const [uploaded, setUploaded] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [drag, setDrag] = useState(null); // index being dragged
+  const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
-  const [order, setOrder] = useState(null); // ids while dragging / saving
+  const [order, setOrder] = useState(null);
+  const [edit, setEdit] = useState(null); // { product, value, adding }
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState('');
 
   const reload = () => loadShowcase(true).then(setUploaded).catch(() => setUploaded((x) => x || {}));
   useEffect(() => { reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPicking(false); setQ(''); }, [tab]);
 
   const items = useMemo(() => (uploaded ? collectionRailItems(products, tab, null, uploaded) : []), [products, tab, uploaded]);
   const hidden = useMemo(() => (uploaded ? railHiddenItems(products, tab, uploaded) : []), [products, tab, uploaded]);
+  const cutouts = useMemo(() => (uploaded ? railUsesCutouts(products, tab, uploaded) : false), [products, tab, uploaded]);
+  const candidates = useMemo(() => (uploaded && picking ? railCandidates(products, tab, uploaded, items) : []), [products, tab, uploaded, items, picking]);
   useEffect(() => { setOrder(null); }, [items]);
   const list = order ? order.map((id) => items.find((p) => String(p.id) === id)).filter(Boolean) : items;
-  const by = staff && (staff.email || staff.name) ? (staff.email || staff.name) : '';
+  const by = staff ? (staff.email || staff.name || '') : '';
+  const max = RAIL_MAX[tab];
 
   const saveOrder = async (ids) => {
     setOrder(ids);
     const pins = {};
-    ids.forEach((id, i) => {
-      const now = Number((uploaded[id] || {}).pin) || 0;
-      if (now !== i + 1) pins[id] = i + 1;
-    });
+    ids.forEach((id, i) => { if ((Number((uploaded[id] || {}).pin) || 0) !== i + 1) pins[id] = i + 1; });
     if (!Object.keys(pins).length) return;
     setBusy(true);
     try { await setRailPins(pins, by); await reload(); } catch (e) { alert(e.message); setOrder(null); }
@@ -55,74 +68,162 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     try { await setRailOff(p.id, off, by); await reload(); } catch (e) { alert(e.message); }
     setBusy(false);
   };
+  // a new piece: Bags just take their place at the end; Men / Women need a hanger photo first
+  const add = async (p) => {
+    if (list.length >= max) { alert(`This rail is full (${max} pieces). Take one off first (×).`); return; }
+    if (tab === 'Bags' || !cutouts || (uploaded[String(p.id)] || {}).image) {
+      setBusy(true);
+      try { await setRailPins({ [p.id]: list.length + 1 }, by); await reload(); setPicking(false); } catch (e) { alert(e.message); }
+      setBusy(false);
+      return;
+    }
+    setPicking(false);
+    setEdit({ product: p, value: null, adding: true });
+  };
+  const savePhoto = async () => {
+    const { product, value, adding } = edit;
+    if (!value) { setEdit(null); return; }
+    setBusy(true);
+    try {
+      const pin = Number(value.pin) || Number((uploaded[String(product.id)] || {}).pin) || (adding ? list.length + 1 : 0);
+      await applyShowcaseChange(product.id, value.image ? { ...value, pin } : value, by);
+      await reload();
+      setEdit(null);
+    } catch (e) { alert(e.message); }
+    setBusy(false);
+  };
 
   const card = `rounded-lg border p-5 sm:p-6 space-y-4 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`;
-  const row = isDarkMode ? 'bg-[#1d1d1d] border-gray-800' : 'bg-white border-gray-200';
-  const pic = (p) => p.cutout || p.image;
+  const tile = isDarkMode ? 'bg-[#1d1d1d] border-gray-800' : 'bg-white border-gray-200';
+  const iconBtn = `h-9 w-9 shrink-0 rounded border flex items-center justify-center disabled:opacity-30 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`;
+  const price = (p) => (formatPrice ? formatPrice(p.price) : `৳${p.price}`);
+  const shown = q.trim() ? candidates.filter((p) => String(p.name || '').toLowerCase().includes(q.trim().toLowerCase())) : candidates;
 
   return (
     <div className="space-y-5">
       <div className={card}>
-        <div>
-          <h3 className="text-lg font-bold">Shop Hanger Look</h3>
-          <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a piece (or use the arrows) to change its place, × takes it off the rail. Out-of-stock pieces leave the rail by themselves and come back when stock is in. To change a piece&apos;s hanger photo: Edit Product → Home page photo.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex-1 min-w-[16rem]">
+            <h3 className="text-lg font-bold">Shop Hanger Look</h3>
+            <p className="text-xs text-gray-500 mt-1">The pieces hanging on the home page rails, in the order customers see them. Drag a card (or ‹ ›) to change its place, ✎ makes or changes its hanger photo (✨ AI or upload), × takes it off the rail. Out-of-stock pieces leave the rail by themselves and come back when stock is in.</p>
+          </div>
+          {uploaded && (
+            <button type="button" disabled={busy} onClick={() => setPicking((x) => !x)}
+              className="px-4 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Plus size={14} /> Add piece</button>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
               className={`px-4 py-2 rounded text-xs font-bold uppercase border ${tab === t.key ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`}>
               {t.label}
             </button>
           ))}
-          {busy && <span className="self-center text-xs text-gray-500">Saving…</span>}
+          {uploaded && <span className="text-xs text-gray-500 ml-1">{list.length} / {max} on the rail{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</span>}
+          {busy && <span className="text-xs text-gray-500">Saving…</span>}
         </div>
+
+        {picking && (
+          <div className={`rounded-lg border p-3 space-y-3 ${tile}`}>
+            <div className="flex items-center gap-2">
+              <Search size={14} className="text-gray-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a product to add…"
+                className={`flex-1 bg-transparent text-sm outline-none ${isDarkMode ? 'text-white' : 'text-gray-900'}`} />
+              <button type="button" onClick={() => setPicking(false)} className="text-gray-500"><X size={16} /></button>
+            </div>
+            {tab !== 'Bags' && cutouts && <p className="text-[11px] text-gray-500">A piece without a hanger photo opens the photo maker first; it goes on the rail after you save the photo.</p>}
+            <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2 max-h-80 overflow-y-auto">
+              {shown.slice(0, 70).map((p) => (
+                <button key={p.id} type="button" disabled={busy} onClick={() => add(p)} title={p.name}
+                  className={`text-left rounded border overflow-hidden hover:border-[#D4AF37] ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+                  <div className="aspect-[3/4]" style={CHECKER}>{p.image && <Img src={p.image} w={200} alt="" className="h-full w-full object-cover" />}</div>
+                  <p className="text-[11px] p-1 truncate">{p.name}</p>
+                </button>
+              ))}
+              {shown.length === 0 && <p className="col-span-full text-xs text-gray-500">No other in-stock product for this rail.</p>}
+            </div>
+          </div>
+        )}
 
         {!uploaded ? <p className="text-sm text-gray-500">Loading…</p> : (
           <>
-            <p className="text-xs text-gray-500">{list.length} on the rail{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</p>
-            <ol className="space-y-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               {list.map((p, i) => (
-                <li key={p.id} draggable={!busy}
+                <div key={p.id} draggable={!busy}
                   onDragStart={(e) => { setDrag(i); e.dataTransfer.effectAllowed = 'move'; }}
                   onDragOver={(e) => { e.preventDefault(); if (over !== i) setOver(i); }}
                   onDragLeave={() => setOver((o) => (o === i ? null : o))}
                   onDrop={(e) => { e.preventDefault(); if (drag != null) move(drag, i); setDrag(null); setOver(null); }}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
-                  className={`flex items-center gap-3 rounded border p-2 ${row} ${drag === i ? 'opacity-40' : ''} ${over === i && drag !== i ? 'ring-2 ring-[#D4AF37]' : ''}`}>
-                  <GripVertical size={18} className="text-gray-400 cursor-grab shrink-0" />
-                  <span className="w-6 text-center text-xs font-bold text-gray-500 shrink-0">{i + 1}</span>
-                  <div className={`h-16 w-14 shrink-0 rounded overflow-hidden ${isDarkMode ? 'bg-[#2a2a2a]' : 'bg-gray-100'}`}>
-                    {pic(p) && <Img src={pic(p)} w={120} alt="" draggable={false} className="h-full w-full object-contain" />}
+                  className={`rounded-lg border p-2.5 space-y-2 cursor-grab ${tile} ${drag === i ? 'opacity-40' : ''} ${over === i && drag !== i ? 'ring-2 ring-[#D4AF37]' : ''}`}>
+                  <div className="relative aspect-[3/4] rounded overflow-hidden flex items-center justify-center" style={CHECKER}>
+                    {(p.cutout || p.image) && <Img src={p.cutout || p.image} w={400} alt={p.name} draggable={false} className={`h-full w-full ${p.cutout ? 'object-contain p-2' : 'object-cover'}`} />}
+                    <span className="absolute left-2 top-2 h-7 min-w-7 px-1.5 rounded-full bg-black/75 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                    <GripVertical size={18} className="absolute right-2 top-2 text-gray-500" />
+                    {tab !== 'Bags' && cutouts && !p.cutout && <span className="absolute bottom-2 left-2 right-2 text-center text-[10px] font-bold bg-amber-400 text-black rounded px-1 py-0.5">No hanger photo</span>}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate">{p.name}</p>
-                    <p className="text-xs text-gray-500">{p.category} · {formatPrice ? formatPrice(p.price) : `৳${p.price}`} · stock {totalStock(p)}{p.cutout ? '' : ' · no hanger photo'}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate" title={p.name}>{p.name}</p>
+                    <p className="text-xs text-gray-500 truncate">{p.category} · {price(p)} · stock {totalStock(p)}</p>
                   </div>
-                  <button type="button" title="Up" disabled={busy || i === 0} onClick={() => move(i, i - 1)} className="p-1.5 rounded text-gray-500 disabled:opacity-30"><ArrowUp size={16} /></button>
-                  <button type="button" title="Down" disabled={busy || i === list.length - 1} onClick={() => move(i, i + 1)} className="p-1.5 rounded text-gray-500 disabled:opacity-30"><ArrowDown size={16} /></button>
-                  <button type="button" title="Remove from the rail" disabled={busy} onClick={() => toggleOff(p, true)} className="p-1.5 rounded text-red-500 hover:bg-red-500/10 disabled:opacity-30"><X size={16} /></button>
-                </li>
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" title="Move left" disabled={busy || i === 0} onClick={() => move(i, i - 1)} className={iconBtn}><ChevronLeft size={16} /></button>
+                    <button type="button" title="Move right" disabled={busy || i === list.length - 1} onClick={() => move(i, i + 1)} className={iconBtn}><ChevronRight size={16} /></button>
+                    {tab !== 'Bags' && (
+                      <button type="button" title="Hanger photo" disabled={busy} onClick={() => setEdit({ product: p, value: null })}
+                        className={`flex-1 h-9 rounded border text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-30 ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}><Pencil size={13} /> Photo</button>
+                    )}
+                    <button type="button" title="Take off the rail" disabled={busy} onClick={() => toggleOff(p, true)}
+                      className={`${iconBtn} ${tab === 'Bags' ? 'ml-auto' : ''} border-red-300 text-red-500 hover:bg-red-500/10`}><X size={16} /></button>
+                  </div>
+                </div>
               ))}
-            </ol>
+            </div>
             {list.length === 0 && <p className="text-sm text-gray-500">Nothing on this rail yet.</p>}
 
             {hidden.length > 0 && (
               <div className="pt-2 space-y-2">
-                <p className="text-xs font-bold uppercase text-gray-500">Removed from the rail ({hidden.length})</p>
-                {hidden.map((p) => (
-                  <div key={p.id} className={`flex items-center gap-3 rounded border p-2 opacity-80 ${row}`}>
-                    <div className={`h-12 w-10 shrink-0 rounded overflow-hidden ${isDarkMode ? 'bg-[#2a2a2a]' : 'bg-gray-100'}`}>
-                      {((uploaded[String(p.id)] || {}).image || p.image) && <Img src={(uploaded[String(p.id)] || {}).image || p.image} w={100} alt="" className="h-full w-full object-contain" />}
-                    </div>
-                    <p className="text-sm truncate flex-1 min-w-0">{p.name}</p>
-                    <button type="button" disabled={busy} onClick={() => toggleOff(p, false)} className="px-3 py-1.5 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold flex items-center gap-1 disabled:opacity-50"><Plus size={14} /> Add back</button>
-                  </div>
-                ))}
+                <p className="text-xs font-bold uppercase text-gray-500">Taken off the rail ({hidden.length})</p>
+                <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2">
+                  {hidden.map((p) => {
+                    const src = (uploaded[String(p.id)] || {}).image || p.image;
+                    return (
+                      <div key={p.id} className={`rounded border overflow-hidden ${tile}`}>
+                        <div className="aspect-[3/4] opacity-70" style={CHECKER}>{src && <Img src={src} w={200} alt="" className="h-full w-full object-contain" />}</div>
+                        <p className="text-[11px] px-1 pt-1 truncate">{p.name}</p>
+                        <button type="button" disabled={busy} onClick={() => toggleOff(p, false)}
+                          className="w-full py-1.5 text-[11px] font-bold text-[#9A7A1A] dark:text-[#D4AF37] flex items-center justify-center gap-1 disabled:opacity-50"><Plus size={12} /> Add back</button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>
         )}
       </div>
+
+      {edit && (
+        <div className="fixed inset-0 z-[150] bg-black/60 flex items-start justify-center overflow-y-auto p-4" onClick={() => !busy && setEdit(null)}>
+          <div onClick={(e) => e.stopPropagation()} className={`w-full max-w-3xl my-8 rounded-lg p-5 space-y-4 ${isDarkMode ? 'bg-[#161616] text-white' : 'bg-white text-gray-900'}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="font-bold">{edit.adding ? 'Add to the rail: hanger photo' : 'Hanger photo'}</h4>
+                <p className="text-xs text-gray-500 truncate">{edit.product.name}</p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => setEdit(null)} className="text-gray-500"><X size={18} /></button>
+            </div>
+            <ShowcasePhotoField productId={String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
+              kind="garment" sources={photosOf(edit.product)} sourceNames={namesOf(edit.product)}
+              onChange={(v) => setEdit((x) => ({ ...x, value: v }))} />
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setEdit(null)} className={`px-4 py-2 rounded border text-xs font-bold ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>Cancel</button>
+              <button type="button" disabled={busy || !edit.value || (edit.adding && !edit.value.image)} onClick={savePhoto}
+                className="px-5 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

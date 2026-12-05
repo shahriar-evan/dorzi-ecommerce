@@ -42,6 +42,9 @@ const mix = (products, groups, limit = LIMIT, uploaded = null) => {
   const lists = groups.map((g) => rankBySales(products.filter((p) => totalStock(p) > 0 && g(p) && !isOff(p, uploaded))));
   const out = [];
   const seen = new Set();
+  // pieces placed in Admin (Shop the Look → Hanger Look) are always on the rail, in their place
+  if (uploaded) lists.flat().filter((p) => pinOf(p, uploaded) > 0).sort((x, y) => pinOf(x, uploaded) - pinOf(y, uploaded))
+    .forEach((p) => { if (!seen.has(p.id) && out.length < limit) { seen.add(p.id); out.push(p); } });
   for (let r = 0; out.length < limit && lists.some((l) => l.length > r); r += 1) {
     for (const l of lists) {
       const p = l[r];
@@ -126,6 +129,14 @@ export const collectionRailItems = (products, col, sub, uploaded) => {
   return [];
 };
 // Admin → Shop Hanger Look: the in-stock products of a rail that were removed from it (off), for "Add back"
+// Admin: products of a rail that are not on it yet (in stock, not removed), to add one
+export const railCandidates = (products, col, uploaded, onRail) => {
+  const ids = new Set(onRail.map((p) => String(p.id)));
+  return rankBySales(products.filter((p) => totalStock(p) > 0 && !ids.has(String(p.id)) && !isOff(p, uploaded)
+    && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === (col === 'Men' ? 'men' : 'women'))));
+};
+export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: LIMIT };
+export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, col === 'Men' ? 'men' : 'women', uploaded).length >= MIN_CUT;
 export const railHiddenItems = (products, col, uploaded) => products.filter((p) => totalStock(p) > 0 && isOff(p, uploaded)
   && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === (col === 'Men' ? 'men' : 'women')));
 
