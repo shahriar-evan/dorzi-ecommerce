@@ -273,17 +273,15 @@ export default function CheckoutView({
 
             <label className="flex items-start gap-2 text-xs cursor-pointer">
               <input type="checkbox" checked={checkoutForm.agree} onChange={(e) => set('agree', e.target.checked)} className="mt-0.5 accent-[#D4AF37]" />
-              <span>I agree to the <strong>Terms &amp; Conditions</strong>, <strong>Privacy Policy</strong> and <strong>Return &amp; Refund Policy</strong></span>
+              <span>I agree to the{' '}
+                <button type="button" onClick={() => setCurrentView('terms')} className="font-bold underline hover:text-[#D4AF37]">Terms &amp; Conditions</button>,{' '}
+                <button type="button" onClick={() => setCurrentView('privacy')} className="font-bold underline hover:text-[#D4AF37]">Privacy Policy</button> and{' '}
+                <button type="button" onClick={() => setCurrentView('refund')} className="font-bold underline hover:text-[#D4AF37]">Return &amp; Refund Policy</button>
+              </span>
             </label>
 
             {checkoutError && <p className="text-xs p-3 rounded border border-red-500/40 text-red-500 bg-red-500/10">{checkoutError}</p>}
 
-            <p className="text-[11px] text-gray-500 text-center">
-              By placing your order you agree to our{' '}
-              <button type="button" onClick={() => setCurrentView('terms')} className="underline hover:text-[#D4AF37]">Terms</button>,{' '}
-              <button type="button" onClick={() => setCurrentView('privacy')} className="underline hover:text-[#D4AF37]">Privacy Policy</button> and{' '}
-              <button type="button" onClick={() => setCurrentView('refund')} className="underline hover:text-[#D4AF37]">Return &amp; Refund Policy</button>.
-            </p>
             {showPayBtn ? (
               <div className="hidden lg:flex flex-col gap-3">
                 <button type="submit" name="payvia" value="bkash" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#E2136E] text-white font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
