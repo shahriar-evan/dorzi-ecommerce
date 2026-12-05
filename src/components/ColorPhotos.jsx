@@ -5,13 +5,15 @@ import MorePhotos from './MorePhotos';
 
 // One photo per color: the customer sees the photo of the color he picks.
 // colors = ['Red','Blue'], value = { Red: url }, onChange(newValue)
-export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}, onGalleryChange, isDarkMode, onTransparent }) {
+// onMakeFirst(color): move that color to the front, so its photo becomes the main photo the shop shows first
+export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}, onGalleryChange, isDarkMode, onTransparent, onMakeFirst }) {
   if (!colors.length) return null;
   const set = (color, url) => {
     const next = { ...value };
     if (url) next[color] = url; else delete next[color];
     onChange(next);
   };
+  const mainColor = colors.find((c) => value[c]);
   return (
     <div className={`rounded border p-3 space-y-3 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
       <div>
@@ -20,11 +22,21 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
       </div>
       {colors.map((c) => (
         <div key={c} className="space-y-2">
-          <Row color={c} url={value[c] || ''} set={set} isDarkMode={isDarkMode} onTransparent={onTransparent} />
+          <Row color={c} url={value[c] || ''} set={set} isDarkMode={isDarkMode} onTransparent={onTransparent}
+            main={c === mainColor} onMakeFirst={onMakeFirst && value[c] && c !== mainColor ? () => onMakeFirst(c) : null} />
           {onGalleryChange && (
             <div className="pl-[68px]">
               <MorePhotos compact max={5} title={`More ${c} photos`} value={gallery[c] || []} isDarkMode={isDarkMode} onTransparent={onTransparent}
-                onChange={(list) => { const next = { ...gallery }; if (list.length) next[c] = list; else delete next[c]; onGalleryChange(next); }} />
+                onChange={(list) => { const next = { ...gallery }; if (list.length) next[c] = list; else delete next[c]; onGalleryChange(next); }}
+                onMakeMain={(i) => {
+                  // ★ Main: this extra photo becomes the color's photo, the old color photo moves into its place
+                  const list = [...(gallery[c] || [])];
+                  const pick = list[i];
+                  if (!pick) return;
+                  if (value[c]) list[i] = value[c]; else list.splice(i, 1);
+                  onChange({ ...value, [c]: pick });
+                  onGalleryChange({ ...gallery, [c]: list });
+                }} />
             </div>
           )}
         </div>
@@ -33,7 +45,7 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
   );
 }
 
-function Row({ color, url, set, isDarkMode, onTransparent }) {
+function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeFirst = null }) {
   const file = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -50,7 +62,10 @@ function Row({ color, url, set, isDarkMode, onTransparent }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       {url ? <img src={url} alt={color} className="w-14 h-14 object-cover rounded border border-gray-300" /> : <div className="w-14 h-14 rounded border border-dashed border-gray-400 flex items-center justify-center text-[10px] text-gray-500">No photo</div>}
-      <span className="text-xs font-semibold w-24">{color}</span>
+      <span className="text-xs font-semibold w-24">{color}
+        {main && <span className="mt-1 block w-fit rounded bg-[#D4AF37] px-1.5 py-0.5 text-[10px] font-bold text-black">★ Shown first</span>}
+        {onMakeFirst && <button type="button" onClick={onMakeFirst} className="mt-1 block text-[11px] font-semibold text-[#B8962E] underline hover:text-[#D4AF37]">★ Show first</button>}
+      </span>
       <input type="text" value={uploaded ? '' : url} onChange={(e) => set(color, e.target.value.trim())} placeholder={uploaded ? 'Photo uploaded' : 'Image link (optional)'}
         className={`flex-1 min-w-[140px] border p-2 text-xs rounded focus:outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-gray-50 border-gray-300 text-black'}`} />
       <input ref={file} type="file" accept="image/*" onChange={pick} className="hidden" />

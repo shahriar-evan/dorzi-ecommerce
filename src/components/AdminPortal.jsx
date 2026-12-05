@@ -292,6 +292,16 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
       return { ...prev, colors: colors.join(', '), colorStock, colorImages, colorLinks, colorGallery, colorCosts, colorAltLinks };
     });
   };
+  // ★ Show first: this color goes to the front of the colors (list, stock rows, photos), so its photo is the main photo
+  const makeColorFirst = (c) => setNewProductForm(prev => {
+    const same = (x) => String(x).trim().toLowerCase() === c.toLowerCase();
+    const colorOf = (k) => k.split('|').slice(1).join('|');
+    const list = (prev.colors || '').split(',').map(x => x.trim()).filter(Boolean);
+    const colors = [...list.filter(same), ...list.filter(x => !same(x))];
+    if (!colors.some(same)) colors.unshift(c);
+    const front = (obj, test) => { const e = Object.entries(obj || {}); return Object.fromEntries([...e.filter(([k]) => test(k)), ...e.filter(([k]) => !test(k))]); };
+    return { ...prev, colors: colors.join(', '), colorStock: front(prev.colorStock, (k) => same(colorOf(k))), colorImages: front(prev.colorImages, same) };
+  });
   const stockNow = sizesUsed ? sizesTotal : (parseInt(newProductForm && newProductForm.stock, 10) || 0);
   const autoStockText = stockNow > 0 && stockNow <= 10 ? `Only ${stockNow} left!` : stockNow > 0 ? `In Stock · ${stockNow} available` : 'In Stock';
   // supplier shop names used before (for the suggestion list in the form)
@@ -934,7 +944,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                         isDarkMode={isDarkMode}
                       />
                       <div className="mt-3">
-                        <ColorPhotos colors={photoColors} onTransparent={isCloud ? autoShowcase : undefined} value={newProductForm.colorImages || {}} onChange={(colorImages) => setNewProductForm({...newProductForm, colorImages})} gallery={newProductForm.colorGallery || {}} onGalleryChange={(colorGallery) => setNewProductForm(prev => ({...prev, colorGallery}))} isDarkMode={isDarkMode} />
+                        <ColorPhotos colors={photoColors} onTransparent={isCloud ? autoShowcase : undefined} value={newProductForm.colorImages || {}} onChange={(colorImages) => setNewProductForm({...newProductForm, colorImages})} gallery={newProductForm.colorGallery || {}} onGalleryChange={(colorGallery) => setNewProductForm(prev => ({...prev, colorGallery}))} onMakeFirst={makeColorFirst} isDarkMode={isDarkMode} />
                       </div>
                     </div>
                     {hasColorPhotos ? (
