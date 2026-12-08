@@ -18,6 +18,7 @@ export default function PlanSettings({ isDarkMode, staff, formatPrice }) {
   const setTier = (t, k, v) => setDraft((d) => ({ ...d, [t]: { ...d[t], [k]: v } }));
   // per-plan feature switch: an explicit ON / OFF for that plan (normalizePlans keeps only true / false)
   const setFeat = (t, k, v) => setDraft((d) => { const tf = d.tierFeatures || {}; return { ...d, tierFeatures: { ...tf, [t]: { ...(tf[t] || {}), [k]: v } } }; });
+  const setPayout = (k, v) => setDraft((d) => ({ ...d, payout: { ...(d.payout || {}), [k]: v } }));
   const setBasic = (k, v) => setDraft((d) => ({ ...d, basic: { ...(d.basic || {}), [k]: v } }));
   const preview = normalizePlans(draft);
   const basicDraft = draft.basic || preview.basic;
@@ -103,6 +104,15 @@ export default function PlanSettings({ isDarkMode, staff, formatPrice }) {
         {tierBox('premium', 'Premium')}
       </div>
       <p className="text-[11px] text-gray-500">Pro and Premium: all products and all categories.</p>
+      <div className={box}>
+        <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Seller payout</p>
+        <div className="grid grid-cols-3 gap-3">
+          {num(draft.payout?.min ?? preview.payout.min, (v) => setPayout('min', v), 'Minimum payout (৳)', 'Less waits for the next cycle')}
+          {num(draft.payout?.weeklyDays ?? preview.payout.weeklyDays, (v) => setPayout('weeklyDays', v), 'Weekly: sent within (working days)', 'Counted every Monday')}
+          {num(draft.payout?.monthlyDays ?? preview.payout.monthlyDays, (v) => setPayout('monthlyDays', v), 'Monthly: sent within (working days)', 'Counted on the 1st')}
+        </div>
+        <p className="text-[11px] text-gray-500">The seller writes an amount (at least {formatPrice(preview.payout.min)}, up to what is due), picks one of their payout accounts and confirms, once a cycle. Requests show in Sellers → Payout requests.</p>
+      </div>
       {/* how many shops one seller account may have (the Free products count across all of them) */}
       <div className={box}>
         <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Shops per seller account</p>

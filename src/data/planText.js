@@ -68,7 +68,7 @@ export const PLAN_TEXT = {
     faq: [
       ['What is the Basic plan?', 'Basic is free during the launch offer, and sellers who join now keep it free. You open your own shop link with 50 Dorzi products (from 5 categories), sell them and earn the markup.'],
       ['How do I earn money?', 'You set your own price above the Dorzi price (within the allowed limit). When the order is delivered, the extra part (the markup) is yours. Dorzi collects the payment and delivers the order.'],
-      ['When do I get paid?', 'The markup of delivered orders is added to your balance. Payout is monthly on Basic and Pro, weekly on Premium. If an order is returned, that order earns no markup.'],
+      ['When do I get paid?', 'The markup of delivered orders is added to your balance. Payout is monthly on Basic and Pro (counted on the 1st), weekly on Premium (counted every Monday). Write the amount, pick your payout account (bKash or bank) and confirm: the money is sent within 3 working days on weekly, 5 on monthly. Minimum ৳1000; less is added to the next cycle. If an order is returned, that order earns no markup.'],
       ['How do I pay for Pro or Premium?', 'After your application is approved, you pay with bKash or Nagad (UddoktaPay). The plan starts right after the payment.'],
       ['Is there an automatic monthly charge?', 'No. There is no auto-charge. To renew, pay again before your plan ends; we remind you by email and with a banner.'],
       ['What happens when my plan expires?', 'Your shop goes back to the Basic plan: only the 50 best-selling products show. The others are hidden, not deleted. Renew and they all show again.'],
@@ -109,7 +109,7 @@ export const PLAN_TEXT = {
     faq: [
       ['Basic প্ল্যান কী?', 'লঞ্চ অফারে Basic ফ্রি, আর এখন যারা যোগ দেবেন তাদের জন্য Basic ফ্রি-ই থাকবে। আপনি ৫টি ক্যাটাগরি থেকে ৫০টি Dorzi পণ্য নিয়ে নিজের শপ লিংক খুলে বিক্রি করতে পারবেন এবং মার্কআপ আয় করবেন।'],
       ['আমি কীভাবে আয় করব?', 'Dorzi-র দামের ওপরে আপনি নিজের দাম নির্ধারণ করবেন (অনুমোদিত সীমার মধ্যে)। অর্ডার ডেলিভারড হলে বাড়তি অংশ (মার্কআপ) আপনার। পেমেন্ট নেওয়া ও ডেলিভারি Dorzi করে।'],
-      ['কখন টাকা পাব?', 'ডেলিভারড অর্ডারের মার্কআপ আপনার ব্যালেন্সে যোগ হয়। Basic ও প্রো-তে মাসিক, প্রিমিয়ামে সাপ্তাহিক পেআউট। অর্ডার রিটার্ন হলে সেই অর্ডারের মার্কআপ পাওয়া যায় না।'],
+      ['কখন টাকা পাব?', 'ডেলিভারড অর্ডারের মার্কআপ আপনার ব্যালেন্সে যোগ হয়। Basic ও প্রো-তে মাসিক (মাসের ১ তারিখে হিসাব), প্রিমিয়ামে সাপ্তাহিক (প্রতি সোমবার হিসাব) পেআউট। কত টাকা নিতে চান লিখে, পেআউট অ্যাকাউন্ট (বিকাশ বা ব্যাংক) বেছে Confirm করলে সাপ্তাহিকে ৩ আর মাসিকে ৫ কার্যদিবসের মধ্যে টাকা চলে যাবে। সর্বনিম্ন ৳১০০০; এর কম হলে পরের সাইকেলে যোগ হবে। অর্ডার রিটার্ন হলে সেই অর্ডারে মার্কআপ নেই।'],
       ['প্রো বা প্রিমিয়ামের জন্য কীভাবে পেমেন্ট করব?', 'আবেদন অনুমোদনের পর বিকাশ বা নগদ (UddoktaPay) দিয়ে পেমেন্ট করতে হবে। পেমেন্ট করার সাথে সাথে প্ল্যান চালু হয়।'],
       ['অটোমেটিক মাসিক চার্জ আছে কি?', 'না। কোনো অটো-চার্জ নেই। প্ল্যান শেষ হওয়ার আগে আবার পেমেন্ট করে নবায়ন করতে হবে; আমরা ইমেইল ও ব্যানারে রিমাইন্ডার দেখাব।'],
       ['প্ল্যান শেষ হয়ে গেলে কী হয়?', 'আপনার শপ Basic প্ল্যানে ফিরে যায়: শুধু সবচেয়ে বেশি বিক্রীত ৫০টি পণ্য দেখায়। বাকি পণ্য লুকানো থাকে, মুছে যায় না। নবায়ন করলে সব আবার দেখা যায়।'],

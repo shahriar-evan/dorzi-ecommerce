@@ -7,6 +7,7 @@ import { getApp } from 'firebase/app';
 import { watchSellers, watchSellerPayouts, watchSubscriptions, reviveSellerShop, removeSeller, watchSellerRules, saveSellerRules, sellerStatus, approveSeller, rejectSeller, rejectSellerShop, sellerShopList } from '../sellers';
 import { formatDateTime } from '../utils/dates';
 import { watchPayouts, addPayout } from '../payouts';
+import { watchAllPayoutRequests, decidePayoutRequest, accountDetails } from '../payoutRequests';
 import { toMillis, effectiveTier, normalizePlans, orderMarkup } from '../data/priceCheck';
 import { watchPlans } from '../storeSettings';
 import { effectiveFeatures } from '../data/shopBrand';
@@ -35,6 +36,7 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   const [bkash, setBkash] = useState({});
   const [subs, setSubs] = useState({});
   const [payouts, setPayouts] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [rules, setRules] = useState(null);
   const [words, setWords] = useState('');
   const [msg, setMsg] = useState(null);
@@ -47,6 +49,7 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   const [plans, setPlans] = useState(() => normalizePlans(null));
   useEffect(() => watchPlans(setPlans), []);
   useEffect(() => watchPayouts(true, loggedInUserEmail, setPayouts, () => {}), [loggedInUserEmail]);
+  useEffect(() => watchAllPayoutRequests(setRequests, () => setRequests([])), []);
   useEffect(() => watchSellerRules((r) => { setRules(r); setWords((w) => w || r.blockedWords.join(', ')); }), []);
 
   // the plan an applicant picked (saved in the note); Pro / Premium applicants come first (priority approval)
@@ -99,6 +102,22 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
     const note = await askInput('Note (optional, e.g. bKash TrxID):', { placeholder: 'e.g. TrxID 8N7...' });
     act(r.uid, () => addPayout(r.email, r.name || r.shop?.name || '', Number(a), note || '', { email: loggedInUserEmail }), 'Payment saved.');
   };
+  // a seller's payout request: send the money yourself, then Mark paid (saves the payout + tells the seller it was sent)
+  const payRequest = async (q) => {
+    const note = await askInput(`Sent ${formatPrice(q.amount)} to ${q.name || q.email}?\n${accountDetails(bkash[q.uid], q.account) || q.accountLabel}\nNote (optional, e.g. bKash TrxID):`, { placeholder: 'e.g. TrxID 8N7...' });
+    if (note === null || note === undefined) return;
+    act(q.id, async () => {
+      await addPayout(q.email, q.name || '', Number(q.amount), `Payout request · ${q.accountLabel}${note ? ` · ${note}` : ''}`, { email: loggedInUserEmail });
+      await decidePayoutRequest(q.id, 'paid', note || '', { email: loggedInUserEmail });
+    }, 'Payout saved. The seller sees it as Sent.');
+  };
+  const rejectRequest = async (q) => {
+    const note = await askInput(`Not sending ${formatPrice(q.amount)} to ${q.name || q.email}? Write the reason (the seller sees it):`, { placeholder: 'e.g. bKash number is wrong, please save it again' });
+    if (note === null || note === undefined) return;
+    act(q.id, () => decidePayoutRequest(q.id, 'rejected', note, { email: loggedInUserEmail }), 'Request marked as not sent.');
+  };
+  const openRequests = requests.filter((q) => q.status === 'pending').sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const workDaysSince = (iso) => { let n = 0; const d = new Date(iso); const now = new Date(); if (Number.isNaN(d.getTime())) return 0; d.setDate(d.getDate() + 1); while (d <= now) { if (d.getDay() !== 5) n += 1; d.setDate(d.getDate() + 1); } return n; };
   const remove = async (r) => {
     if (!(await askConfirm(`Remove the seller ${r.email} and all their shops now? Their orders stay. The account could open a new shop later.`, { danger: true, confirmText: 'Remove' }))) return;
     act(r.uid, () => removeSeller(r), 'Seller removed.');
@@ -120,6 +139,37 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   }
   return (
     <div className="space-y-5">
+      {openRequests.length > 0 && (
+        <div className={card}>
+          <div>
+            <h3 className="text-lg font-bold">Payout requests <span className="ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs align-middle">{openRequests.length}</span></h3>
+            <p className="text-xs text-gray-500 mt-1">Sellers asked for these. Send the money to the account shown, then press Mark paid. Weekly: within {plans.payout.weeklyDays} working days, Monthly: within {plans.payout.monthlyDays} working days.</p>
+          </div>
+          <div className="divide-y divide-gray-500/15">
+            {openRequests.map((q) => {
+              const row = rows.find((r) => r.uid === q.uid);
+              const weekly = String(q.cycle || '').startsWith('W');
+              const limit = weekly ? plans.payout.weeklyDays : plans.payout.monthlyDays;
+              const waited = workDaysSince(q.at);
+              const over = row && Number(q.amount) > row.due;
+              return (
+                <div key={q.id} className="py-3 flex flex-wrap items-start justify-between gap-3 text-sm">
+                  <div className="space-y-0.5 min-w-0">
+                    <p><strong>{q.name || q.email}</strong> <span className="text-xs text-gray-500">{q.email}</span> <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#D4AF37]/20 text-[#B8860B]">{weekly ? 'Weekly' : 'Monthly'}</span></p>
+                    <p className="text-xs">{accountDetails(bkash[q.uid], q.account) || <span className="text-red-500">{q.accountLabel}: no saved details, ask the seller to save the payout account again</span>}</p>
+                    <p className="text-xs text-gray-500">Asked {formatDateTime(q.at)} · {waited} of {limit} working days{waited >= limit ? <strong className="text-red-500"> · late</strong> : ''}{row ? <> · due now <strong>{formatPrice(row.due)}</strong></> : ''}{over ? <strong className="text-red-500"> · more than due</strong> : ''}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <strong className="text-lg text-[#D4AF37]">{formatPrice(q.amount)}</strong>
+                    <button type="button" disabled={busy === q.id} onClick={() => payRequest(q)} className={`${btn} bg-green-600 text-white disabled:opacity-50`}>Mark paid</button>
+                    <button type="button" disabled={busy === q.id} onClick={() => rejectRequest(q)} className={`${btn} border border-red-500 text-red-500 disabled:opacity-50`}>Reject</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
