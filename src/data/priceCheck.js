@@ -31,7 +31,7 @@ export const shopPriceClamp = (base, wanted) => {
 // (settings/plans). The server always takes the price from that document, never from the browser.
 // ---------------------------------------------------------------------------
 export const DEFAULT_PLANS = {
-  enabled: true, freeLimit: 10, freeCategoryLimit: 3, periodDays: 30, reminderDays: 3,
+  enabled: true, freeLimit: 50, freeCategoryLimit: 5, periodDays: 30, reminderDays: 3,
   // how many shops one seller account may have, by its plan (also checked in firestore.rules: shopLimitFor)
   shopLimits: { free: 1, pro: 2, premium: 3 },
   // days = how long one payment of that plan lasts (Pro 30 = a month, Premium 180 = 6 months); Basic uses periodDays

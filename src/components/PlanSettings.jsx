@@ -125,7 +125,8 @@ export default function PlanSettings({ isDarkMode, staff, formatPrice }) {
         </div>
         <div className="divide-y divide-gray-500/10 text-xs">
           {FEATURES.filter((f) => f.key !== 'allProducts').map((f) => (
-            <div key={f.key} className="grid grid-cols-[1fr_repeat(3,4.5rem)] sm:grid-cols-[1fr_repeat(3,6rem)] gap-2 px-3 py-1.5 items-center">
+            <React.Fragment key={f.key}>
+            <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] sm:grid-cols-[1fr_repeat(3,6rem)] gap-2 px-3 py-1.5 items-center">
               <span className="font-semibold">{f.label}</span>
               {['free', 'pro', 'premium'].map((t) => {
                 if (featureLockedFree(f.key, t)) return <span key={t} className="text-center text-gray-500" title="Never on the Basic plan">🔒</span>;
@@ -136,6 +137,17 @@ export default function PlanSettings({ isDarkMode, staff, formatPrice }) {
                 );
               })}
             </div>
+            {f.key === 'weeklyPayout' && (
+              /* not a switch: a plan without Weekly payout is paid monthly (seller dashboard "Payout: Monthly") */
+              <div className="grid grid-cols-[1fr_repeat(3,4.5rem)] sm:grid-cols-[1fr_repeat(3,6rem)] gap-2 px-3 py-1.5 items-center" title="Automatic: ON wherever Weekly payout is OFF">
+                <span className="font-semibold">Monthly payout <span className="font-normal text-gray-500">(auto)</span></span>
+                {['free', 'pro', 'premium'].map((t) => {
+                  const on = !featureDefault('weeklyPayout', t, preview.tierFeatures);
+                  return <span key={t} className={`mx-auto w-14 py-1 rounded-full text-[10px] font-bold border text-center opacity-80 ${on ? 'bg-green-600 border-green-600 text-white' : isDarkMode ? 'border-gray-700 text-gray-400' : 'border-gray-300 text-gray-500'}`}>{on ? 'ON' : 'OFF'}</span>;
+                })}
+              </div>
+            )}
+            </React.Fragment>
           ))}
         </div>
         </div>

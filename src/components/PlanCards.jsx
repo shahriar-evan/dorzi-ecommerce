@@ -32,7 +32,7 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
     return { left, date, urgent: days <= 3 };
   };
   const tiers = [
-    { key: 'free', name: T.free, icon: Zap, blurb: T.blurbFree, features: [shopsLine('free'), ...T.featFree.map((f) => fill(f, plans.freeLimit, lang))] },
+    { key: 'free', name: T.free, icon: Zap, blurb: T.blurbFree, features: [shopsLine('free'), ...T.featFree.map((f) => fill(f, plans.freeLimit, lang, plans.freeCategoryLimit))] },
     { key: 'pro', name: T.pro, icon: Rocket, blurb: T.blurbPro, badge: T.mostPopular, features: [shopsLine('pro'), ...T.featPro] },
     // "Coming soon" items are shown only in the Compare Plans table (keeps the cards short)
     { key: 'premium', name: T.premium, icon: Gem, blurb: T.blurbPremium, badge: T.bestValue, features: [shopsLine('premium'), ...T.featPremium] },
@@ -54,6 +54,9 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
   const line = isDarkMode ? 'border-gray-800' : 'border-gray-200';
   // hover (or keyboard focus) on a card: it comes forward, the other two step back. All three are the same size otherwise.
   const [hot, setHot] = useState('');
+  // Premium's long list: shown up to "Create Website Name", the rest behind a "+ N more features" button
+  const PREMIUM_SHOWN = 1 + T.featPremium.findIndex((f) => /Create Website Name|ওয়েবসাইটের নাম তৈরি/.test(f)) + 1;
+  const [allPremium, setAllPremium] = useState(false);
 
   return (
     <div className={`space-y-6 ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
@@ -84,7 +87,7 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
               <p className={`text-sm mt-1 text-center ${muted}`}>{t.blurb}</p>
 
               {/* price block: the same height on all three cards from md up, so the feature lists line up */}
-              <div className="mt-5 min-h-[5.5rem] md:min-h-[8.5rem] text-center">
+              <div className="mt-4 md:min-h-[6.5rem] text-center">
                 {cfg && cfg.discount > 0 && (
                   <p className="flex items-center justify-center gap-2">
                     <span className={`text-base line-through ${muted}`}>{formatPrice(cfg.price)}</span>
@@ -110,8 +113,8 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
                 })()}
               </div>
 
-              <ul className={`mt-6 pt-6 border-t space-y-3.5 text-sm sm:text-[15px] ${line}`}>
-                {t.features.map((f) => (
+              <ul className={`mt-4 pt-5 border-t space-y-3.5 text-sm sm:text-[15px] ${line}`}>
+                {(premium && !allPremium && PREMIUM_SHOWN > 1 ? t.features.slice(0, PREMIUM_SHOWN) : t.features).map((f) => (
                   <li key={f} className="flex items-start gap-2.5">
                     <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-[#E9CB6B] to-[#B8921F] text-black shadow-sm"><Check size={13} strokeWidth={3} /></span>
                     <span>{f}</span>
@@ -124,6 +127,12 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
                   </li>
                 ))}
               </ul>
+              {premium && PREMIUM_SHOWN > 1 && t.features.length > PREMIUM_SHOWN && (
+                <button type="button" onClick={() => setAllPremium((v) => !v)} aria-expanded={allPremium}
+                  className={`mt-4 self-start text-sm font-bold ${isDarkMode ? 'text-[#E9CB6B]' : 'text-[#9A7A16]'} hover:underline`}>
+                  {allPremium ? T.lessFeat : fill(T.moreFeat, t.features.length - PREMIUM_SHOWN, lang)}
+                </button>
+              )}
 
               <div className="mt-auto pt-7">
               <button type="button" disabled={b.disabled || !!busy} onClick={() => onChoose && onChoose(t.key)}
