@@ -1,4 +1,5 @@
 import { auth } from '../firebase';
+import { watchAllPayoutRequests } from '../payoutRequests';
 import { productIdsForLink } from '../data/supplierLink';
 import { callStock, outColours, backColours, colourLabel } from '../stockSync';
 import React from 'react';
@@ -235,6 +236,9 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
     setPendingShops(list.filter((x) => isPendingShop(x) && x.kind !== 'seller').length);
     setPendingSellers(list.filter((x) => isPendingShop(x) && x.kind === 'seller').length);
   }, () => {}) : undefined), [isOwner]);
+  // sellers' payout requests waiting to be paid (also on the Sellers badge)
+  const [payoutAsks, setPayoutAsks] = React.useState(0);
+  React.useEffect(() => (isOwner ? watchAllPayoutRequests((l) => setPayoutAsks(l.filter((q) => q.status === 'pending').length), () => {}) : undefined), [isOwner]);
   const canManageTeam = adminRole === 'owner' || adminRole === 'manager';
   // Supplier name, price, link and profit are private to the Owner and Managers. Admins never see them.
   const canSeeSupplier = adminRole === 'owner' || adminRole === 'manager';
@@ -507,7 +511,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                   // the Owner's own shop on its own page (Team Shops shows it first too, then everyone's shops)
                   ...(isOwner ? [{ key: 'own-shop', label: 'My Shop', icon: ShoppingBasket }] : []),
                   { key: 'my-shop', label: isOwner ? 'Team Shops' : adminRole === 'manager' || adminCanCreateShop ? 'My Shop' : 'Shops', icon: Store, count: isOwner ? pendingShops : 0 },
-                  ...(isOwner ? [{ key: 'sellers', label: 'Sellers', icon: UserCheck, count: pendingSellers }] : []),
+                  ...(isOwner ? [{ key: 'sellers', label: 'Sellers', icon: UserCheck, count: pendingSellers + payoutAsks }] : []),
                   // the Owner has every shop under Team Shops; a Manager keeps Plan Members
                   ...(canManageTeam && !isOwner ? [{ key: 'plan-members', label: 'Plan Members', icon: Gem }] : []),
                   ...(canManageTeam ? [{ key: 'admins', label: isOwner ? 'Manage Admins' : 'Add Admin', icon: ShieldCheck }] : []),

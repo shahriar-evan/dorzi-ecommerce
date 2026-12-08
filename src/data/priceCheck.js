@@ -42,6 +42,9 @@ export const DEFAULT_PLANS = {
   // Basic free (basicFree on shops/sellers, set when the store opens). Back to 100% off = nobody pays.
   basic: { price: 499, discount: 100, label: 'Launch offer', endsAt: '' },
   supportWhatsapp: '',
+  // seller payout: the smallest amount a seller can ask for (less waits for the next cycle) and how many working days
+  // after the seller confirms the request the money is sent (weekly = Premium, monthly = Basic / Pro)
+  payout: { min: 1000, weeklyDays: 3, monthlyDays: 5 },
 };
 export const PLAN_TIERS = ['pro', 'premium'];
 // shown names; the internal id of the first plan stays 'free' everywhere (rules, subscriptions, shops)
@@ -96,6 +99,11 @@ export const normalizePlans = (p) => {
     premium,
     basic: basicCfg(x.basic),
     supportWhatsapp: /^\+?[0-9]{8,15}$/.test(wa) ? wa : '',
+    payout: {
+      min: num(x.payout && x.payout.min, DEFAULT_PLANS.payout.min, 1, 1000000),
+      weeklyDays: num(x.payout && x.payout.weeklyDays, DEFAULT_PLANS.payout.weeklyDays, 1, 30),
+      monthlyDays: num(x.payout && x.payout.monthlyDays, DEFAULT_PLANS.payout.monthlyDays, 1, 30),
+    },
     // older code reads these: they are the Pro numbers
     originalPrice: pro.price,
     discountPercent: pro.discount,

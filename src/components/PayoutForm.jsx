@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Smartphone, Landmark, Plus, Trash2, ShieldCheck } from 'lucide-react';
 import { BKASH_RE, cleanBank, bankProblem, cleanName, saveSellerPayout } from '../sellers';
+import { savePayoutAccounts } from '../payoutRequests';
 
 // Seller dashboard -> Earnings & Payout: where Dorzi sends the seller's markup. Up to 2 bKash numbers and up to 2 bank
 // accounts. Write only: the seller cannot read it back (only the Owner sees it in Sellers), so the form starts empty and
@@ -50,6 +51,11 @@ export default function PayoutForm({ uid, isDarkMode, disabled = false }) {
     setSaving(true);
     try {
       await saveSellerPayout(uid, { bkash: b1 || '', bkashName: n1 || '', bkash2: b2 || '', bkash2Name: n2 || '', banks: list });
+      // the masked list the seller picks from in a payout request (the real details stay Owner only)
+      await savePayoutAccounts(uid, [
+        ...given.map(([n, name], i) => ({ key: `bkash${i + 1}`, label: `bKash ••••${n.slice(-3)} (${name})` })),
+        ...list.map((b, i) => ({ key: `bank${i + 1}`, label: `${b.bank} ••••${b.account.slice(-4)}` })),
+      ]).catch(() => {});
       setSaved({ bkash: given.map(([n, name]) => `••••${n.slice(-3)} (${name})`), banks: list.map((b) => `${b.bank} ••••${b.account.slice(-4)}`) });
       setBkash(['', '']); setBkashName(['', '']); setBanks([]);
       setMsg({ type: 'ok', text: 'Saved. Only Dorzi can see it. / সেভ হয়েছে। শুধু Dorzi দেখতে পারবে।' });

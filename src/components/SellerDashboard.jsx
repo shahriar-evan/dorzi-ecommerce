@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import MyShop from './MyShop';
 import PayoutForm from './PayoutForm';
+import PayoutRequest from './PayoutRequest';
 import PromoCodesEditor from './PromoCodesEditor';
 import { auth } from '../firebase';
 import { requestSellerShop, sellerShopList, updateSellerCategories, watchMySeller, loadSellerEarnings, applyAsSeller, sellerStatus, normalizeWhatsapp, watchSellerRules, sellerNameBlocked } from '../sellers';
@@ -623,6 +624,8 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
         </div>
         <div className={card}>
           <h3 className="text-lg font-bold">Payout</h3>
+          <PayoutRequest uid={uid} email={email} name={(seller && seller.name) || customerUser.displayName || ''} due={earned - paid} weekly={!!feat.weeklyPayout} cfg={plans.payout} formatPrice={formatPrice} isDarkMode={isDarkMode} readOnly={ro} />
+          <h4 className="text-sm font-bold pt-2">Payout accounts <span className="font-normal text-gray-400">· পেআউট অ্যাকাউন্ট</span></h4>
           {ro ? <p className="text-xs text-gray-500">Payout details are in the Sellers tab (Owner only).</p> : <PayoutForm uid={uid} isDarkMode={isDarkMode} />}
           <h4 className="text-sm font-bold pt-2">Payout history <span className="font-normal text-gray-400">· পেমেন্টের ইতিহাস</span></h4>
           {payouts.length > 0 ? (

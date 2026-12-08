@@ -665,6 +665,40 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // A seller's payout request (src/payoutRequests.js): amount + which of their payout accounts, once a cycle
+    // (id = <uid>_<cycle>, cycle 'W<monday>' weekly or 'M<yyyy-mm>' monthly). The seller creates and reads their own and may
+    // cancel one that is not paid; the amount is at least settings/plans.payout.min. The Owner reads all and marks paid / rejected.
+    match /payoutRequests/{id} {
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && exists(sellerPath(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'amount', 'account', 'accountLabel', 'cycle', 'status', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.cycle is string && request.resource.data.cycle.matches('^(W[0-9]{4}-[0-9]{2}-[0-9]{2}|M[0-9]{4}-[0-9]{2})$')
+        && id == request.auth.uid + '_' + request.resource.data.cycle
+        && request.resource.data.amount is int && request.resource.data.amount < 100000000
+        && request.resource.data.amount >= (exists(plansPath()) ? get(plansPath()).data.get('payout', {}).get('min', 1000) : 1000)
+        && request.resource.data.account in ['bkash1', 'bkash2', 'bank1', 'bank2']
+        && request.resource.data.accountLabel is string && request.resource.data.accountLabel.size() <= 120
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy'])
+        && request.resource.data.status in ['paid', 'rejected']
+        && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 200;
+      allow delete: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status != 'paid');
+    }
+    // The seller's own payout accounts, masked (bKash ••••789, Bank ••••1234), to pick from in a request. Self + Owner.
+    match /payoutAccounts/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid && exists(sellerPath(uid))
+        && request.resource.data.keys().hasOnly(['list', 'updatedAt'])
+        && request.resource.data.list is list && request.resource.data.list.size() <= 4
+        && request.resource.data.updatedAt is string && request.resource.data.updatedAt.size() <= 40;
+      allow delete: if isOwner();
+    }
+
     // Which supplier shop an order was already placed at (document id = order number). PRIVATE: Owner and Managers only.
     match /orderSupply/{orderId} {
       allow read: if isOwner() || isManager();
@@ -728,7 +762,12 @@ service cloud.firestore {
         && (request.resource.data.banners.size() < 3 || dashSlideOk(request.resource.data.banners[2]));
       // Shop plans (Free limit, paid price, period, reminder days). Only the Owner. Must match normalizePlans() in src/data/priceCheck.js
       allow create, update: if docId == 'plans' && isOwner()
-        && request.resource.data.keys().hasOnly(['enabled', 'originalPrice', 'discountPercent', 'freeLimit', 'freeCategoryLimit', 'tierFeatures', 'shopLimits', 'periodDays', 'reminderDays', 'pro', 'premium', 'basic', 'supportWhatsapp', 'updatedAt', 'updatedByName'])
+        && request.resource.data.keys().hasOnly(['enabled', 'originalPrice', 'discountPercent', 'freeLimit', 'freeCategoryLimit', 'tierFeatures', 'shopLimits', 'periodDays', 'reminderDays', 'pro', 'premium', 'basic', 'supportWhatsapp', 'payout', 'updatedAt', 'updatedByName'])
+        // seller payout: minimum amount + working days to send (weekly / monthly)
+        && (!('payout' in request.resource.data) || (request.resource.data.payout is map && request.resource.data.payout.keys().hasOnly(['min', 'weeklyDays', 'monthlyDays'])
+            && request.resource.data.payout.min is int && request.resource.data.payout.min >= 1 && request.resource.data.payout.min <= 1000000
+            && request.resource.data.payout.weeklyDays is int && request.resource.data.payout.weeklyDays >= 1 && request.resource.data.payout.weeklyDays <= 30
+            && request.resource.data.payout.monthlyDays is int && request.resource.data.payout.monthlyDays >= 1 && request.resource.data.payout.monthlyDays <= 30))
         // shops per seller account by plan (1 to 5 each)
         && request.resource.data.get('shopLimits', {}) is map && request.resource.data.get('shopLimits', {}).keys().hasOnly(['free', 'pro', 'premium'])
         && request.resource.data.get('shopLimits', {}).get('free', 1) is int && request.resource.data.get('shopLimits', {}).get('free', 1) >= 1 && request.resource.data.get('shopLimits', {}).get('free', 1) <= 5
