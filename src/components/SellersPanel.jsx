@@ -13,6 +13,7 @@ import { watchPlans } from '../storeSettings';
 import { effectiveFeatures } from '../data/shopBrand';
 import SellerDashboard from './SellerDashboard';
 import ChangePlanBox from './ChangePlanBox';
+import MarkPaidDialog from './MarkPaidDialog';
 
 // a shop's markup on one order = (price the customer paid - store price) x pieces
 const markupOf = (o) => orderMarkup(o); // minus the shop's own promo code
@@ -42,7 +43,8 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   const [words, setWords] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState('');
-  const [planFor, setPlanFor] = useState(''); // seller uid whose Change plan box is open
+  const [planFor, setPlanFor] = useState('');
+  const [payRow, setPayRow] = useState(null); // Mark as paid dialog // seller uid whose Change plan box is open
 
   useEffect(() => watchSellers(setSellers, (e) => setMsg({ type: 'err', text: e.code === 'permission-denied' ? 'Publish the latest Firestore rules first.' : e.message })), []);
   useEffect(() => watchAllShops((list) => setShops(Object.fromEntries(list.map((s) => [s.slug, s]))), () => {}), []);
@@ -98,11 +100,11 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   const btn = 'px-3 py-1.5 rounded text-[11px] font-bold';
   const act = async (key, fn, ok) => { setBusy(key); setMsg(null); try { await fn(); if (ok) setMsg({ type: 'ok', text: ok }); } catch (e) { setMsg({ type: 'err', text: e.message }); } setBusy(''); };
 
-  const pay = async (r) => {
-    const a = await askInput(`Paid ${r.name || r.email}? Amount in taka (due: ${formatPrice(Math.max(0, r.due))})${r.payTo.length ? `\n${r.payTo.join('\n')}` : ''}`, { placeholder: 'e.g. 500', initial: r.due > 0 ? String(Math.round(r.due)) : '' });
-    if (a === null || a === undefined || !(Number(a) > 0)) return;
-    const note = await askInput('Note (optional, e.g. bKash TrxID):', { placeholder: 'e.g. TrxID 8N7...' });
-    act(r.uid, () => addPayout(r.email, r.name || r.shop?.name || '', Number(a), note || '', { email: loggedInUserEmail }), 'Payment saved.');
+  const pay = (r) => setPayRow(r);
+  const savePay = async (amount, note) => {
+    const r = payRow;
+    await addPayout(r.email, r.name || r.shop?.name || '', Number(amount), note || '', { email: loggedInUserEmail });
+    setMsg({ type: 'ok', text: `Payment of ${formatPrice(amount)} saved.` });
   };
   // Reset balance: one adjustment so Due / Overpaid becomes 0. Money still due: a strong warning first.
   const resetBalance = async (r) => {
@@ -150,6 +152,7 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   }
   return (
     <div className="space-y-5">
+      {payRow && <MarkPaidDialog row={rows.find((x) => x.uid === payRow.uid) || payRow} formatPrice={formatPrice} isDarkMode={isDarkMode} onSave={savePay} onClose={() => setPayRow(null)} />}
       {openRequests.length > 0 && (
         <div className={card}>
           <div>
