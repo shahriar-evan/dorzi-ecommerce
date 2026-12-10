@@ -194,6 +194,19 @@ export async function migrateProducts(list, fallbackById = {}) {
 // a Manager sees what changed (before -> after) and presses Accept (applied to the product) or Reject.
 const EDIT_SKIP = new Set(["id", "status", "addedBy", "addedByName", "addedByRole", "sold", "approvedBy", "approvedByName", "approvedAt",
   "deleteRequested", "deleteRequestedBy", "deleteRequestedByName", "deleteRequestedAt", "updatedAt"]);
+// Same value? Object key order does not matter, and {} / [] / '' count as empty like a missing field.
+const sameValue = (a, b) => JSON.stringify(normValue(a)) === JSON.stringify(normValue(b));
+function normValue(v) {
+  if (v === undefined || v === null || v === "") return null;
+  if (Array.isArray(v)) return v.length ? v.map(normValue) : null;
+  if (typeof v === "object") {
+    const keys = Object.keys(v).sort();
+    return keys.length ? Object.fromEntries(keys.map((k) => [k, normValue(v[k])])) : null;
+  }
+  return v;
+}
+// Fields the form can remove by leaving them out; any other field the form does not send is kept as it is.
+const FORM_OPTIONAL = new Set(["sizeStock", "colorStock", "colorImages", "colorGallery", "alsoShowIn"]);
 export function productChanges(before, after) {
   const out = {};
   const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
@@ -201,7 +214,8 @@ export function productChanges(before, after) {
     if (EDIT_SKIP.has(k)) continue;
     const a = before ? before[k] : undefined;
     const b = after ? after[k] : undefined;
-    if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) out[k] = b === undefined ? null : b;
+    if (b === undefined && !FORM_OPTIONAL.has(k)) continue;
+    if (!sameValue(a, b)) out[k] = b === undefined ? null : b;
   }
   return out;
 }
