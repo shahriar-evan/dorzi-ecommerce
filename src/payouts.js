@@ -22,6 +22,19 @@ export async function addPayout(email, name, amount, note, staff) {
   });
 }
 
+// "Reset balance" (Owner, Sellers): one adjustment so Paid = Earned (negative when overpaid, positive when still due)
+export async function addPayoutAdjust(email, name, amount, note, staff) {
+  await addDoc(collection(db, "payouts"), {
+    email: String(email || "").toLowerCase(),
+    name: String(name || "").slice(0, 100),
+    amount: Math.round(Number(amount) * 100) / 100,
+    note: String(note || "Balance reset").slice(0, 200),
+    at: new Date().toISOString(),
+    by: staff.email || "",
+    adjust: true,
+  });
+}
+
 export async function deletePayout(id) {
   await deleteDoc(doc(db, "payouts", id));
 }

@@ -6,12 +6,13 @@ import { doc, updateDoc, getFirestore } from 'firebase/firestore';
 import { getApp } from 'firebase/app';
 import { watchSellers, watchSellerPayouts, watchSubscriptions, reviveSellerShop, removeSeller, watchSellerRules, saveSellerRules, sellerStatus, approveSeller, rejectSeller, rejectSellerShop, sellerShopList } from '../sellers';
 import { formatDateTime } from '../utils/dates';
-import { watchPayouts, addPayout } from '../payouts';
+import { watchPayouts, addPayout, addPayoutAdjust } from '../payouts';
 import { watchAllPayoutRequests, decidePayoutRequest, accountDetails } from '../payoutRequests';
 import { toMillis, effectiveTier, normalizePlans, orderMarkup } from '../data/priceCheck';
 import { watchPlans } from '../storeSettings';
 import { effectiveFeatures } from '../data/shopBrand';
 import SellerDashboard from './SellerDashboard';
+import ChangePlanBox from './ChangePlanBox';
 
 // a shop's markup on one order = (price the customer paid - store price) x pieces
 const markupOf = (o) => orderMarkup(o); // minus the shop's own promo code
@@ -41,6 +42,7 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
   const [words, setWords] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState('');
+  const [planFor, setPlanFor] = useState(''); // seller uid whose Change plan box is open
 
   useEffect(() => watchSellers(setSellers, (e) => setMsg({ type: 'err', text: e.code === 'permission-denied' ? 'Publish the latest Firestore rules first.' : e.message })), []);
   useEffect(() => watchAllShops((list) => setShops(Object.fromEntries(list.map((s) => [s.slug, s]))), () => {}), []);
@@ -101,6 +103,15 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
     if (a === null || a === undefined || !(Number(a) > 0)) return;
     const note = await askInput('Note (optional, e.g. bKash TrxID):', { placeholder: 'e.g. TrxID 8N7...' });
     act(r.uid, () => addPayout(r.email, r.name || r.shop?.name || '', Number(a), note || '', { email: loggedInUserEmail }), 'Payment saved.');
+  };
+  // Reset balance: one adjustment so Due / Overpaid becomes 0. Money still due: a strong warning first.
+  const resetBalance = async (r) => {
+    const who = r.name || r.email;
+    if (r.due > 0.009) {
+      const ok = await askConfirm(`⚠️ ${who} still has ${formatPrice(r.due)} to receive (not paid yet).\n\nReset marks this money as settled WITHOUT paying it, and the seller will lose it. Only do this if you paid them another way.\n\nবিক্রেতার ${formatPrice(r.due)} এখনও পাওনা আছে। Reset করলে এই টাকা আর পাওনা দেখাবে না।`, { danger: true, confirmText: 'Yes, reset anyway' });
+      if (!ok) return;
+    } else if (!(await askConfirm(`Reset ${who}'s balance? Overpaid ${formatPrice(-r.due)} becomes 0 (Paid will equal Earned ${formatPrice(r.earned)}). The payout history stays.`, { confirmText: 'Reset' }))) return;
+    act(r.uid, () => addPayoutAdjust(r.email, r.name || r.shop?.name || '', r.due, `Balance reset (${r.due > 0 ? 'due' : 'overpaid'} ${formatPrice(Math.abs(r.due))})`, { email: loggedInUserEmail }), 'Balance reset to 0.');
   };
   // a seller's payout request: send the money yourself, then Mark paid (saves the payout + tells the seller it was sent)
   const payRequest = async (q) => {
@@ -288,11 +299,14 @@ export default function SellersPanel({ orders = [], products = [], isDarkMode, f
                       <a href={`${window.location.origin}/${(r.shop && r.shop.handle) || r.slug}`} target="_blank" rel="noopener noreferrer" className={`${btn} border border-gray-400`}>Open link</a>
                       <button type="button" onClick={() => { setViewing({ uid: r.uid, email: r.email || '', name: r.name || '' }); try { window.scrollTo({ top: 0 }); } catch (e) { /* old browser */ } }} className={`${btn} border border-[#D4AF37] text-[#B8921F]`}>View dashboard</button>
                       <button type="button" disabled={busy === r.uid} onClick={() => pay(r)} className={`${btn} bg-green-600 text-white disabled:opacity-50`}>Mark as paid</button>
+                      <button type="button" onClick={() => setPlanFor(planFor === r.uid ? '' : r.uid)} className={`${btn} border border-[#D4AF37] bg-[#D4AF37]/10 text-[#B8921F]`}>{planFor === r.uid ? 'Close plan' : 'Change plan'}</button>
+                      {Math.abs(r.due) >= 0.01 && <button type="button" disabled={busy === r.uid} onClick={() => resetBalance(r)} title={r.due > 0 ? 'Money is still due: you get a warning first' : 'Make Overpaid 0'} className={`${btn} border ${r.due > 0 ? 'border-red-500 text-red-500' : 'border-gray-400 text-gray-600'} disabled:opacity-50`}>Reset</button>}
                       {/* no Page off any more (an inactive or rule-breaking shop is removed); an old killed shop can still be opened */}
                       {r.shop && r.shop.killed && <button type="button" disabled={busy === r.uid} onClick={() => act(r.uid, () => reviveSellerShop(r.slug), 'Page on: the shop is live again.')} className={`${btn} border border-green-600 text-green-600 disabled:opacity-50`}>Page on</button>}
                       <button type="button" disabled={busy === r.uid} onClick={() => remove(r)} className={`${btn} border border-red-500 text-red-500 disabled:opacity-50`}>Remove</button>
                     </div>
                   </div>
+                  {planFor === r.uid && <ChangePlanBox uid={r.uid} name={r.name || r.email} currentTier={r.tier} plans={plans} formatPrice={formatPrice} isDarkMode={isDarkMode} />}
                   {/* every shop of this seller: warn first (with a note), then remove if needed */}
                   <div className={`rounded border divide-y divide-gray-500/15 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
                     {sellerShopList(r).map((slug) => shops[slug]).filter(Boolean).map((x) => {

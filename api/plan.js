@@ -6,6 +6,7 @@
 //   GET  /api/plan?action=reminders   daily reminder emails (Vercel Cron, needs CRON_SECRET)
 //   POST /api/plan?action=seller-earnings  a public seller's markup per order (no customer details)
 //   POST /api/plan?action=comp        the Owner gives or ends a plan by hand (Plan Members)
+//   POST /api/plan?action=set-plan    the Owner / a Manager sets Basic / Pro / Premium by hand with the amount received
 //   POST /api/plan?action=warn        the Owner warns a seller about a shop (note saved on the shop + emailed)
 //   POST /api/plan?action=billing     my own plan payments (Subscription > Billing history)
 //   GET  /api/plan?action=sitemap     /sitemap.xml for Google (home, products, live shop links)
@@ -23,6 +24,7 @@ import sync from './_plan/sync.js';
 import reminders from './_plan/reminders.js';
 import sellerEarnings from './_plan/seller.js';
 import comp from './_plan/comp.js';
+import setPlan from './_plan/setplan.js';
 import warn from './_plan/warn.js';
 import billing from './_plan/billing.js';
 import sitemap from './_plan/sitemap.js';
@@ -38,7 +40,7 @@ import lead from './_plan/lead.js';
 // 300 s: a Premium (high quality) Shop the Look picture can take 1-3 minutes (Vercel fluid compute allows up to 300 s)
 export const config = { maxDuration: 300 };
 
-const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, warn, billing, sitemap, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead };
+const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead };
 
 export default async function handler(req, res) {
   const action = String((req.query && req.query.action) || '');

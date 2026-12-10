@@ -8,6 +8,7 @@ import { watchOrders } from '../orders';
 import { watchPayouts } from '../payouts';
 import { effectiveTier, toMillis, TIER_LABEL, normalizePlans, orderMarkup } from '../data/priceCheck';
 import { watchPlans } from '../storeSettings';
+import ChangePlanBox from './ChangePlanBox';
 import { FEATURES, featureDefault, featureLockedFree } from '../data/shopBrand';
 
 // Plan Members (Owner and Managers): every shop with its plan, and per feature Default / ON / OFF.
@@ -15,7 +16,7 @@ import { FEATURES, featureDefault, featureLockedFree } from '../data/shopBrand';
 // decide logos and switch shops on or off, but not on their own shop (the rules check all of this too).
 // title / hideUid: the Owner's Team Shops page uses this list for every shop, without the Owner's own shop (that one is
 // on Admin -> My Shop). kind filter: all shops / team shops / seller shops.
-export default function PlanMembers({ isOwner, isDarkMode, title = 'Plan Members', hideUid = '' }) {
+export default function PlanMembers({ isOwner, isDarkMode, title = 'Plan Members', hideUid = '', formatPrice = (n) => `৳ ${Number(n || 0).toFixed(2)}` }) {
   const [shops, setShops] = useState([]);
   const [owners, setOwners] = useState({});
   const [sellers, setSellers] = useState([]);
@@ -264,6 +265,11 @@ export default function PlanMembers({ isOwner, isDarkMode, title = 'Plan Members
           {/* shop on / off (a Manager cannot switch on a killed or waiting shop) */}
           {!cur.killed && cur.status !== 'pending' && cur.tier !== 'owner' && (
             <button type="button" disabled={ownShop || busy} onClick={() => act(() => setShopOn(cur.slug, cur.active === false), cur.active === false ? 'Shop is ON.' : 'Shop is OFF.')} className={`px-4 py-2 rounded text-xs font-bold ${cur.active === false ? 'bg-green-600 text-white' : 'border border-gray-400'} disabled:opacity-50`}>{cur.active === false ? 'Switch shop ON' : 'Switch shop OFF'}</button>
+          )}
+
+          {/* Owner / Manager: change the plan by hand (paid on WhatsApp), with the amount received */}
+          {cur.tier !== 'owner' && cur.ownerUid && !ownShop && cur.ownerUid !== me && (
+            <ChangePlanBox key={cur.slug} uid={cur.ownerUid} name={cur.member || cur.name} currentTier={cur.tier === 'premium' || cur.tier === 'pro' ? cur.tier : 'free'} plans={plans} formatPrice={formatPrice} isDarkMode={isDarkMode} />
           )}
 
           {/* Owner only */}
