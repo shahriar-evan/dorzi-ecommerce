@@ -1,4 +1,5 @@
 import { auth } from '../firebase';
+import ProductEditRequests, { CommissionForAll } from './ProductEditRequests';
 import { watchAllPayoutRequests } from '../payoutRequests';
 import { productIdsForLink } from '../data/supplierLink';
 import { callStock, outColours, backColours, colourLabel } from '../stockSync';
@@ -70,7 +71,7 @@ function SiteThemePage({ isDarkMode, staff }) {
     current={cur} allowAll previewPath="/" onSave={(t, m) => saveSiteTheme(t, m, staff)} isDarkMode={isDarkMode} />;
 }
 
-export default function AdminPortal({ adminCanCreateShop = false, adminTab, deleteProduct, editingProductId, formatPrice, handleAdminLogout, handleEmailSignIn, handleGenderChange, handleGoogleSignIn, handleSaveProduct, isAdminLoggedIn, adminName, adminRole, canDeleteProduct, canEditProduct, canAddProduct = true, shopOwners = {}, productCommissions = {}, canApproveProduct, handleApproveProduct, pendingCount, isDarkMode, loggedInUserEmail, newProductForm, orders, productCosts = {}, products, storeSettings, isCloud, migrating, handleMigrateProducts, setAdminTab, setEditingProductId, setNewProductForm, startEditProduct, clearProductForm, handleDeleteRequest, openLookId = '', onLookOpened = () => {} }) {
+export default function AdminPortal({ adminEditAll = false, adminCanCreateShop = false, adminTab, deleteProduct, editingProductId, formatPrice, handleAdminLogout, handleEmailSignIn, handleGenderChange, handleGoogleSignIn, handleSaveProduct, isAdminLoggedIn, adminName, adminRole, canDeleteProduct, canEditProduct, canAddProduct = true, shopOwners = {}, productCommissions = {}, canApproveProduct, handleApproveProduct, pendingCount, isDarkMode, loggedInUserEmail, newProductForm, orders, productCosts = {}, products, storeSettings, isCloud, migrating, handleMigrateProducts, setAdminTab, setEditingProductId, setNewProductForm, startEditProduct, clearProductForm, handleDeleteRequest, openLookId = '', onLookOpened = () => {} }) {
   // a transparent PNG / WebP uploaded as the main or a colour photo also becomes the home page photo (or a 'more' angle)
   const autoShowcase = (url) => setNewProductForm((f) => ({ ...f, showcaseEdit: addAutoShowcase(f.showcaseEdit, url) }));
   const [productSearch, setProductSearch] = React.useState('');
@@ -241,7 +242,9 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
   React.useEffect(() => (isOwner ? watchAllPayoutRequests((l) => setPayoutAsks(l.filter((q) => q.status === 'pending').length), () => {}) : undefined), [isOwner]);
   const canManageTeam = adminRole === 'owner' || adminRole === 'manager';
   // Supplier name, price, link and profit are private to the Owner and Managers. Admins never see them.
-  const canSeeSupplier = adminRole === 'owner' || adminRole === 'manager';
+  const canSeeSupplier = adminRole === 'owner' || adminRole === 'manager' || (adminRole === 'admin' && adminEditAll);
+  // an Admin with Edit ON sees the supplier details of an existing product but cannot change them
+  const supplierReadOnly = adminRole === 'admin' && !!editingProductId;
   const formColors = ((newProductForm && newProductForm.colors) || '').split(',').map(s => s.trim()).filter(Boolean);
   const perColorOn = !!(newProductForm && newProductForm.trackColors);
   const formSizeNames = Object.keys((newProductForm && newProductForm.sizeStock) || {});
@@ -328,10 +331,11 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
   const addExtraSup = () => setNewProductForm(prev => ((prev.extraSuppliers || []).length >= 5 ? prev : { ...prev, extraSuppliers: [...(prev.extraSuppliers || []), { name: '', cost: '', link: '' }] }));
   const removeExtraSup = (i) => setNewProductForm(prev => ({ ...prev, extraSuppliers: (prev.extraSuppliers || []).filter((_, k) => k !== i) }));
   const supplierPanel = (
-    <div className="rounded-lg border border-[#D4AF37]/50 bg-[#D4AF37]/5 p-4 space-y-3">
+    <fieldset disabled={supplierReadOnly} className="rounded-lg border border-[#D4AF37]/50 bg-[#D4AF37]/5 p-4 space-y-3 min-w-0">
+      {supplierReadOnly && <p className="text-[11px] font-semibold text-[#9A7A1A] dark:text-[#D4AF37]">Read only: the Owner or a Manager changes the supplier details.</p>}
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Supplier details (dropshipping) · private</p>
-        <p className="text-[11px] text-gray-500 mt-0.5">Only the Owner and Managers can see this later. Customers and Admins never see it. Leave it empty for products you keep in your own stock.</p>
+        <p className="text-[11px] text-gray-500 mt-0.5">Only the Owner, Managers and Admins with "Edit all products" ON can see this (Admins read only). Customers never see it. Leave it empty for products you keep in your own stock.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
         <div>
@@ -465,7 +469,7 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
           + More supplier
         </button>
       )}
-    </div>
+    </fieldset>
   );
   const roleLabel = adminRole ? adminRole.charAt(0).toUpperCase() + adminRole.slice(1) : '';
 
@@ -540,6 +544,8 @@ export default function AdminPortal({ adminCanCreateShop = false, adminTab, dele
                 </div>
               )}
 
+              {(adminTab === 'products' || adminTab === 'my-products') && <ProductEditRequests products={products} isBoss={adminRole === 'owner' || adminRole === 'manager'} email={loggedInUserEmail} formatPrice={formatPrice} isDarkMode={isDarkMode} />}
+              {adminTab === 'products' && adminRole === 'owner' && <CommissionForAll products={products} productCosts={productCosts} productCommissions={productCommissions} isDarkMode={isDarkMode} />}
               {adminTab === 'products' && adminRole === 'owner' && products.some((p) => p.deleteRequested) && (
                 <div className="mb-4 p-4 rounded-lg border border-red-500/40 bg-red-500/10 text-xs text-red-600 dark:text-red-400 font-semibold">
                   {products.filter((p) => p.deleteRequested).length} delete request(s) waiting for your decision. Use Delete or Keep on the highlighted rows below.

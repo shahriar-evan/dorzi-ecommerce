@@ -143,10 +143,13 @@ service cloud.firestore {
       // Editing a product's details: only the Owner, or the person who added it. Everybody else can only do the
       // automatic changes: stock numbers when an order is confirmed / cancelled, a delete request, or approving (only with the Owner's permission).
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      // An Admin's change to a live (approved) product goes to productEdits and waits for the Owner / a Manager;
+      // a Manager applies it (Accept). The Admin edits their own still-pending products directly.
+      function notLive() { return resource.data.get('status', 'approved') != 'approved'; }
       function canEditThis() {
-        return isOwner()
-          || resource.data.get('addedBy', '').lower() == myEmail()
-          || (hasActiveEntry() && get(myDocPath()).data.get('editAll', false) == true)
+        return isOwner() || isManager()
+          || (notLive() && resource.data.get('addedBy', '').lower() == myEmail())
+          || (notLive() && hasActiveEntry() && get(myDocPath()).data.get('editAll', false) == true)
           || changed().hasOnly(['stock', 'sizeStock', 'colorStock', 'sold', 'updatedAt'])
           || changed().hasOnly(['deleteRequested', 'deleteRequestedBy', 'deleteRequestedByName', 'deleteRequestedAt'])
           || (canApproveNow() && changed().hasOnly(['status', 'approvedBy', 'approvedByName', 'approvedAt']));
@@ -219,7 +222,8 @@ service cloud.firestore {
           && d.get('updatedAt', '') is string && d.get('updatedAt', '').size() <= 40
           && d.get('updatedBy', '') is string && d.get('updatedBy', '').size() <= 200;
       }
-      allow read: if isOwner() || isManager();
+      // an Admin whose "Edit all products" is ON reads them too (to set prices), but never changes an existing one
+      allow read: if isOwner() || isManager() || (hasActiveEntry() && get(myDocPath()).data.get('editAll', false) == true);
       // (create only runs when there is no productCosts entry yet; changing an existing one is "update" below)
       // An Admin only for a product they added themselves, so nobody can plant a supplier link on someone else's product
       allow create: if productCostOk()
@@ -234,6 +238,24 @@ service cloud.firestore {
     // Team commission per product (percent of the profit). Team members can read it. Only the Owner can create it or change
     // the percent; a Manager can only refresh the profit numbers (when the price or supplier price changes) and keep the percent.
     // "profit" is the profit per piece, kept here so an Admin can see what they earn without ever seeing the supplier price.
+    // An Admin's change to a live product, waiting for the Owner / a Manager (src/productsStore.js requestProductEdit).
+    // One per product (id = product id): { pid, changes: {field: new value}, by, byName, at }. The Admin may change a product
+    // they added or any product with "Edit all products" ON. Owner / Manager read all, Accept (apply + delete) or Reject (delete).
+    match /productEdits/{pid} {
+      allow read: if isOwner() || isManager() || (isStaff() && resource.data.by == myEmail());
+      allow create, update: if isStaff() && hasActiveEntry()
+        && request.resource.data.keys().hasOnly(['pid', 'changes', 'by', 'byName', 'at'])
+        && request.resource.data.pid == pid
+        && request.resource.data.by == myEmail()
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 100
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40
+        && request.resource.data.changes is map && request.resource.data.changes.size() > 0 && request.resource.data.changes.size() <= 60
+        && !request.resource.data.changes.keys().hasAny(['status', 'addedBy', 'addedByName', 'addedByRole', 'sold', 'approvedBy', 'approvedByName', 'approvedAt', 'deleteRequested'])
+        && exists(/databases/$(database)/documents/products/$(pid))
+        && (get(/databases/$(database)/documents/products/$(pid)).data.get('addedBy', '').lower() == myEmail()
+            || get(myDocPath()).data.get('editAll', false) == true);
+      allow delete: if isOwner() || isManager() || (isStaff() && resource.data.by == myEmail());
+    }
     match /productCommission/{pid} {
       function commissionShapeOk() {
         let d = request.resource.data;

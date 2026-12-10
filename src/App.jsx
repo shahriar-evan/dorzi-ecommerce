@@ -15,7 +15,7 @@ import { placeOrder, watchOrders, cancelMyOrder } from './orders';
 import { watchProfile, saveProfile, watchMyOrders, saveCartSummary } from './customerData';
 import { ensureSubscribed } from './subscribers';
 import PushPrompt from './components/PushPrompt';
-import { watchProducts, loadCatalog, cachedProducts, watchProductCosts, watchProductCommissions, setProductCommission, saveProductCost, removeProductCost, saveProduct, removeProduct, requestProductDelete, rejectProductDelete, approveProduct, migrateProducts } from './productsStore';
+import { watchProducts, loadCatalog, cachedProducts, watchProductCosts, watchProductCommissions, productChanges, requestProductEdit, setProductCommission, saveProductCost, removeProductCost, saveProduct, removeProduct, requestProductDelete, rejectProductDelete, approveProduct, migrateProducts } from './productsStore';
 import { warmPhotos } from './components/Img';
 import { watchStoreSettings, cachedStoreSettings, watchPlans, watchPromos } from './storeSettings';
 import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, couponActive, couponAmountFor, cleanCouponCode, storeCouponActive, storeCouponAmount, lookOffFor } from './data/priceCheck';
@@ -609,11 +609,11 @@ export default function App() {
 
   // Private supplier details (cost, shop name) are loaded only for team members; customers never get them
   useEffect(() => {
-    // Supplier details are private to the Owner and Managers (Admins never get them)
-    if (!isAdminLoggedIn || (adminRole !== 'owner' && adminRole !== 'manager')) { setProductCosts({}); return; }
+    // Supplier details: the Owner, Managers, and an Admin whose "Edit all products" is ON (to set prices; read only)
+    if (!isAdminLoggedIn || (adminRole !== 'owner' && adminRole !== 'manager' && !adminEditAll)) { setProductCosts({}); return; }
     const unsubscribe = watchProductCosts(setProductCosts, (err) => console.error('Could not load supplier details:', err));
     return () => unsubscribe();
-  }, [isAdminLoggedIn, adminRole]);
+  }, [isAdminLoggedIn, adminRole, adminEditAll]);
 
   useEffect(() => {
     if (!isAdminLoggedIn) { setShopOwners({}); return undefined; }
@@ -1333,6 +1333,25 @@ export default function App() {
       } : {})
     };
 
+    // An Admin's change to a live product waits for the Owner / a Manager (Accept shows what changed)
+    if (isCloud && existingProduct && adminRole === 'admin' && (existingProduct.status || 'approved') === 'approved') {
+      const changes = productChanges(existingProduct, productData);
+      let sent = false;
+      if (Object.keys(changes).length) {
+        if (JSON.stringify(changes).length > 950000) { alert('This change is too big to send for approval (too many new photos at once). Change fewer photos at a time.'); return; }
+        try { await requestProductEdit(productData.id, changes, { email: loggedInUserEmail, name: adminName }); sent = true; }
+        catch (err) { console.error(err); alert('Could not send the change: ' + (err.code === 'permission-denied' ? 'you do not have permission (check the Firestore rules).' : err.message)); return; }
+      }
+      if (newProductForm.showcaseEdit) {
+        try { await applyShowcaseChange(productData.id, newProductForm.showcaseEdit, loggedInUserEmail); }
+        catch (err) { console.error(err); alert('The home page photo could NOT be saved: ' + err.message); }
+      }
+      setEditingProductId(null);
+      setNewProductForm(freshProductForm());
+      alert(sent ? 'Change sent. The Owner or a Manager will see what you changed and accept it; until then customers see the product as before.' : 'Nothing was changed.');
+      return;
+    }
+
     try {
       if (isCloud) {
         await saveProduct(productData);
@@ -1353,7 +1372,9 @@ export default function App() {
     }
     // Save (or clear) the private supplier details in their own admin-only collection
     try {
-      if (hasSupplier) await saveProductCost(productData.id, { supplierName, supplierCost, supplierLink: supplierLinkUsed, colorLinks, colorCosts, colorAltLinks, extraSuppliers }, { email: loggedInUserEmail });
+      // an Admin only reads the supplier details of an existing product (the Owner / a Manager change them)
+      if (existingProduct && adminRole === 'admin') { /* read only */ }
+      else if (hasSupplier) await saveProductCost(productData.id, { supplierName, supplierCost, supplierLink: supplierLinkUsed, colorLinks, colorCosts, colorAltLinks, extraSuppliers }, { email: loggedInUserEmail });
       else if (editingProductId && productCosts[String(editingProductId)]) await removeProductCost(productData.id);
     } catch (err) {
       console.error(err);
@@ -1721,7 +1742,7 @@ export default function App() {
       {currentView === 'order-success' && <OrderSuccess payNotice={payNotice} order={orderCompleteData} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
 
       {/* ADMIN PORTAL VIEW (GOOGLE SIGN-IN, WHITELISTED EMAILS ONLY) */}
-      {currentView === 'admin' && <AdminPortal adminCanCreateShop={adminCanCreateShop} adminTab={adminTab} deleteProduct={deleteProduct} editingProductId={editingProductId} formatPrice={formatPrice} handleAdminLogout={handleAdminLogout} handleEmailSignIn={handleEmailSignIn} handleGenderChange={handleGenderChange} handleGoogleSignIn={handleGoogleSignIn} handleSaveProduct={handleSaveProduct} isAdminLoggedIn={isAdminLoggedIn} isDarkMode={isDarkMode} adminRole={adminRole} adminName={adminName} canDeleteProduct={canDeleteProduct} canEditProduct={canEditProduct} canAddProduct={canAddProduct} shopOwners={shopOwners} productCommissions={productCommissions} canApproveProduct={canApproveProduct} handleApproveProduct={handleApproveProduct} pendingCount={pendingCount} loggedInUserEmail={loggedInUserEmail} newProductForm={newProductForm} orders={orders} productCosts={productCosts} products={products} storeSettings={storeSettings} isCloud={isCloud} migrating={migrating} handleMigrateProducts={handleMigrateProducts} setAdminTab={setAdminTab} setEditingProductId={setEditingProductId} setNewProductForm={setNewProductForm} startEditProduct={startEditProduct} handleDeleteRequest={handleDeleteRequest} clearProductForm={() => { setEditingProductId(null); setNewProductForm(freshProductForm()); }} openLookId={openLookId} onLookOpened={() => setOpenLookId('')} />}
+      {currentView === 'admin' && <AdminPortal adminEditAll={adminEditAll} adminCanCreateShop={adminCanCreateShop} adminTab={adminTab} deleteProduct={deleteProduct} editingProductId={editingProductId} formatPrice={formatPrice} handleAdminLogout={handleAdminLogout} handleEmailSignIn={handleEmailSignIn} handleGenderChange={handleGenderChange} handleGoogleSignIn={handleGoogleSignIn} handleSaveProduct={handleSaveProduct} isAdminLoggedIn={isAdminLoggedIn} isDarkMode={isDarkMode} adminRole={adminRole} adminName={adminName} canDeleteProduct={canDeleteProduct} canEditProduct={canEditProduct} canAddProduct={canAddProduct} shopOwners={shopOwners} productCommissions={productCommissions} canApproveProduct={canApproveProduct} handleApproveProduct={handleApproveProduct} pendingCount={pendingCount} loggedInUserEmail={loggedInUserEmail} newProductForm={newProductForm} orders={orders} productCosts={productCosts} products={products} storeSettings={storeSettings} isCloud={isCloud} migrating={migrating} handleMigrateProducts={handleMigrateProducts} setAdminTab={setAdminTab} setEditingProductId={setEditingProductId} setNewProductForm={setNewProductForm} startEditProduct={startEditProduct} handleDeleteRequest={handleDeleteRequest} clearProductForm={() => { setEditingProductId(null); setNewProductForm(freshProductForm()); }} openLookId={openLookId} onLookOpened={() => setOpenLookId('')} />}
       </Suspense>
 
       {/* FOOTER */}

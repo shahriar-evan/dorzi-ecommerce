@@ -1,5 +1,5 @@
 import { getApp } from "firebase/app";
-import { getFirestore, doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField } from "firebase/firestore";
+import { getFirestore, doc, collection, query, where, onSnapshot, setDoc, updateDoc, deleteDoc, deleteField, writeBatch } from "firebase/firestore";
 import "./firebase"; // makes sure the default Firebase app exists
 import { imageFileToDataURL } from "./utils/imageUpload";
 import { MAX_COMMISSION } from "./adminAuth";
@@ -186,4 +186,63 @@ export async function migrateProducts(list, fallbackById = {}) {
     await saveProduct({ ...p, status: "approved", image, images: [image] });
   }
   return { count: list.length, missingPhotos };
+}
+
+// ---- Admin product edits that wait for the Owner / a Manager ----
+// An Admin's change to a live (approved) product is not saved on the product. It is saved here
+// (productEdits/{productId} = { pid, changes: {field: new value, null = removed}, by, byName, at }) and the Owner or
+// a Manager sees what changed (before -> after) and presses Accept (applied to the product) or Reject.
+const EDIT_SKIP = new Set(["id", "status", "addedBy", "addedByName", "addedByRole", "sold", "approvedBy", "approvedByName", "approvedAt",
+  "deleteRequested", "deleteRequestedBy", "deleteRequestedByName", "deleteRequestedAt", "updatedAt"]);
+export function productChanges(before, after) {
+  const out = {};
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  for (const k of keys) {
+    if (EDIT_SKIP.has(k)) continue;
+    const a = before ? before[k] : undefined;
+    const b = after ? after[k] : undefined;
+    if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) out[k] = b === undefined ? null : b;
+  }
+  return out;
+}
+export const requestProductEdit = (pid, changes, staff) => setDoc(doc(db, "productEdits", String(pid)), {
+  pid: String(pid), changes, by: String(staff.email || "").toLowerCase(), byName: String(staff.name || staff.email || "").slice(0, 100), at: new Date().toISOString(),
+});
+export function watchProductEdits(isBoss, email, onData, onError) {
+  const q = isBoss ? collection(db, "productEdits") : query(collection(db, "productEdits"), where("by", "==", String(email || "").toLowerCase()));
+  return onSnapshot(q, (snap) => onData(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => onError && onError(err));
+}
+export async function acceptProductEdit(edit) {
+  const patch = {};
+  Object.entries(edit.changes || {}).forEach(([k, v]) => { if (!EDIT_SKIP.has(k)) patch[k] = v === null ? deleteField() : v; });
+  patch.updatedAt = new Date().toISOString();
+  await updateDoc(doc(db, "products", String(edit.pid)), patch);
+  await deleteDoc(doc(db, "productEdits", String(edit.pid)));
+}
+export const rejectProductEdit = (pid) => deleteDoc(doc(db, "productEdits", String(pid)));
+
+// Owner: one commission % for every product (keeps or works out the profit per piece so Admins still see what they earn)
+export async function setCommissionForAll(products, pct, costs = {}, commissions = {}) {
+  const n = Math.min(MAX_COMMISSION, Math.max(1, Math.round(Number(pct) || 0)));
+  let done = 0;
+  for (let i = 0; i < products.length; i += 400) {
+    const batch = writeBatch(db);
+    products.slice(i, i + 400).forEach((p) => {
+      const id = String(p.id);
+      const old = commissions[id] || {};
+      const c = costs[id];
+      const profit = c && typeof c.supplierCost === "number" ? Number(p.price) - c.supplierCost : old.profit;
+      const colorProfit = c && c.colorCosts && Object.keys(c.colorCosts).length
+        ? Object.fromEntries(Object.entries(c.colorCosts).map(([k, v]) => [k, Number(p.price) - Number(v)])) : old.colorProfit;
+      batch.set(doc(db, "productCommission", id), clean({
+        pct: n,
+        ...(typeof profit === "number" && isFinite(profit) ? { profit } : {}),
+        ...(colorProfit && Object.keys(colorProfit).length ? { colorProfit } : {}),
+        updatedAt: new Date().toISOString(),
+      }));
+      done += 1;
+    });
+    await batch.commit();
+  }
+  return done;
 }
