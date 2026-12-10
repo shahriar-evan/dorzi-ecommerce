@@ -11,11 +11,11 @@ import { getAdminStatus } from '../adminAuth';
 import { isOwnerEmail } from '../adminEmails';
 import { SHOP_COLLECTIONS, productInCollection } from '../data/shopConfig';
 import { watchPlans } from '../storeSettings';
-import { normalizePlans, effectiveTier, TIER_LABEL, shopLimitFor, toMillis, basicCharging, basicDue, basicPrice } from '../data/priceCheck';
+import { normalizePlans, effectiveTier, TIER_LABEL, planPrice, planDays, shopLimitFor, toMillis, basicCharging, basicDue, basicPrice } from '../data/priceCheck';
 import SellerStats from './SellerStats';
 import SellPricing from './SellPricing';
 import { watchMySubscription } from '../storeSettings';
-import { watchShop, watchMyShops, cleanHandle, HANDLE_RE, handleTaken, prettyHandle, shopLinkKey } from '../shops';
+import { saveShopItems, watchShop, watchMyShops, cleanHandle, HANDLE_RE, handleTaken, prettyHandle, shopLinkKey } from '../shops';
 import { GOLD_BTN, OUTLINE_BTN } from './ui';
 import { isReservedLink } from '../data/reservedLinks';
 import { effectiveFeatures, httpsLinkOk, FEATURES, shopDisplayName } from '../data/shopBrand';
@@ -38,7 +38,7 @@ const NO_SOCIALS = { facebook: '', instagram: '', tiktok: '' };
 // markup cap). Earnings come from the server without any customer details; payouts are what the Owner already paid.
 // viewAs = { uid, email, name, onExit }: the Owner looking at this seller's dashboard (Sellers > View dashboard). READ-ONLY:
 // nothing can be saved (every control is disabled) and the Owner's own login reads the data; no seller login is used.
-export default function SellerDashboard({ customerUser: signedIn, viewAs = null, isStaff, products, formatPrice, isDarkMode, onSignIn, initialPlan = '' }) {
+export default function SellerDashboard({ customerUser: signedIn, viewAs = null, isStaff, products, formatPrice, isDarkMode, onSignIn, initialPlan = '', focus = null }) {
   const ro = !!viewAs;
   const customerUser = useMemo(() => (ro ? { uid: viewAs.uid, email: viewAs.email || '', displayName: viewAs.name || '' } : signedIn), [ro, viewAs && viewAs.uid, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
   const [seller, setSeller] = useState(undefined); // undefined = loading, null = no shop yet
@@ -65,6 +65,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
   const [mySub, setMySub] = useState(null);
   // live products only (public product data: name / category; nothing about suppliers, costs or commission)
   const liveProducts = products.filter((p) => (p.status || 'approved') === 'approved');
+  const RANK = { free: 0, pro: 1, premium: 2 };
   const catList = SHOP_COLLECTIONS.filter((c) => liveProducts.some((p) => productInCollection(p, c.name)));
   // how many live products each category / sub-category has right now, e.g. "Men's (48)", "Shirt (24)"
   const catCount = (label) => { const c = SHOP_COLLECTIONS.find((x) => x.label === label); return c ? liveProducts.filter((p) => productInCollection(p, c.name)).length : 0; };
@@ -111,7 +112,9 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     else if (customerUser && !seller) setForm((f) => (f.name ? f : { ...f, name: customerUser.displayName || '' }));
   }, [seller, status]); // eslint-disable-line react-hooks/exhaustive-deps
   // dashboard page (menu on the left) and the Billing History rows (from the server: subscriptionPayments is server-only)
-  const [section, setSection] = useState('dashboard');
+  const [section, setSection] = useState(focus && focus.id ? 'products' : 'dashboard');
+  // "Edit price" on a product page: open Products at that product
+  useEffect(() => { if (focus && focus.id) setSection('products'); }, [focus && focus.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const [themeSlug, setThemeSlug] = useState(''); // Themes page: which shop (sellers with more than one)
   const [billing, setBilling] = useState(null); // null = loading, { payments } or { error }
   useEffect(() => {
@@ -173,7 +176,23 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     setApplying(true);
     try { if (await handleTaken(handle)) { setApplying(false); return setFormMsg(`dorzi.store/${handle} is already taken. Try another link name.`); } }
     catch (e) { /* checked again by the rules */ }
-    try { await applyAsSeller({ uid, email, handle, basicFree: !basicCharging(plans), details: { ...f, categories: cats, subCategories: subs.filter((x) => cats.includes(x.split(' › ')[0])), productNote: plan === 'pro' || plan === 'premium' ? `Chose the ${TIER_LABEL[plan]} plan` : '' } }); }
+    try {
+      const pickedSubs = subs.filter((x) => cats.includes(x.split(' › ')[0]));
+      const slug = await applyAsSeller({ uid, email, handle, basicFree: !basicCharging(plans), details: { ...f, categories: cats, subCategories: pickedSubs, productNote: plan === 'pro' || plan === 'premium' ? `Chose the ${TIER_LABEL[plan]} plan` : '' } });
+      // the chosen categories (and sub-categories) are put in the new shop right away, best sellers first, up to the
+      // plan's limit, at Dorzi's price; the seller changes prices / ticks later in Products
+      try {
+        const paidNow = RANK[effectiveTier(mySub)] >= 1;
+        const cap = !plans.enabled || paidNow ? 300 : plans.freeLimit;
+        const want = liveProducts.filter((p) => cats.some((l) => {
+          const col = (SHOP_COLLECTIONS.find((c) => c.label === l) || {}).name;
+          if (!col || !productInCollection(p, col)) return false;
+          const mine = pickedSubs.filter((x) => x.split(' › ')[0] === l).map((x) => x.split(' › ')[1]);
+          return !mine.length || mine.some((n) => (flatSubCategories(col).length ? matchesCollectionPage(p, col, n) : String(p.category || '').trim() === n));
+        })).sort((a, b) => (Number(b.sold) || 0) - (Number(a.sold) || 0)).slice(0, cap);
+        if (slug && want.length) await saveShopItems(slug, null, Object.fromEntries(want.map((p) => [String(p.id), Number(p.price)])));
+      } catch (e) { /* the seller can still tick products in Products */ }
+    }
     catch (e) { setFormMsg(e.code === 'permission-denied' ? 'Could not send the application. The link name may be taken or not allowed, you may already have a shop, or new sellers are paused.' : e.message); }
     setApplying(false);
   };
@@ -262,6 +281,42 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     return <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={setPlan} />;
   }
 
+  // Pro / Premium chosen before the shop opens: pay first, then the shop form (a running plan of that level or higher counts)
+  const needPay = !ro && !seller && (plan === 'pro' || plan === 'premium') && plans.enabled && RANK[effectiveTier(mySub)] < RANK[plan];
+  const payFirst = async () => {
+    setFormMsg(''); setApplying(true);
+    try {
+      try { localStorage.setItem('dorzi_sell_plan', plan); } catch (e) { /* ignore */ }
+      const t = await auth.currentUser.getIdToken();
+      const init = (phone) => fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: plan, ...(phone ? { phone } : {}) }) }).then((r) => r.json().catch(() => ({})));
+      let j = await init();
+      if (j.needPhone) {
+        const phone = window.prompt('Your bKash number (বিকাশ নম্বর), e.g. 01XXXXXXXXX');
+        if (!phone) { setApplying(false); return; }
+        j = await init(phone.trim());
+      }
+      if (j.url) { window.location.href = j.url; return; }
+      setFormMsg(j.error || 'The payment page could not be opened. Please try again.');
+    } catch (e) { setFormMsg('The payment page could not be opened. Please try again.'); }
+    setApplying(false);
+  };
+  if (needPay) {
+    return (
+      <div className={card}>
+        <h3 className="text-lg font-bold">Sell on Dorzi · {TIER_LABEL[plan]}</h3>
+        <p className="text-sm">Pay for the <strong className="text-[#D4AF37]">{TIER_LABEL[plan]}</strong> plan first. When the payment is confirmed, the shop form opens and your shop starts on {TIER_LABEL[plan]}.</p>
+        <p className="text-xs text-gray-500">প্রথমে {TIER_LABEL[plan]} প্ল্যানের পেমেন্ট করুন। পেমেন্ট কনফার্ম হলে দোকানের ফর্ম খুলবে।</p>
+        <p className="text-2xl font-bold text-[#D4AF37]">{formatPrice(planPrice(plans, plan))} <span className="text-xs font-normal text-gray-500">for {planDays(plans, plan)} days</span></p>
+        {formMsg && <p className="text-xs text-red-500">{formMsg}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled={applying} onClick={payFirst} className={`${GOLD_BTN} disabled:opacity-50`}>{applying ? 'Opening payment…' : `Pay ${formatPrice(planPrice(plans, plan))}`}</button>
+          <button type="button" onClick={() => setPlan('free')} className={OUTLINE_BTN}>Start on Basic instead</button>
+          <button type="button" onClick={() => setPlan('')} className="text-xs underline text-gray-500">Change plan</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!seller || status === 'rejected') {
     const field = (k, label, props = {}) => (
       <label className="block text-xs font-semibold text-gray-500">{label}
@@ -280,7 +335,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
             <button type="button" onClick={() => setPlan('')} className="underline text-gray-500">Change plan</button>
           </div>
         )}
-        {(plan === 'pro' || plan === 'premium') && !seller && <p className="text-xs p-3 rounded border border-[#D4AF37]/50 text-[#D4AF37] bg-[#D4AF37]/10 font-semibold">{TIER_LABEL[plan]} plan: your shop opens on the Basic plan; pay right after from the plan card in My Shop to switch on {TIER_LABEL[plan]}.</p>}
+        {(plan === 'pro' || plan === 'premium') && !seller && <p className="text-xs p-3 rounded border border-[#D4AF37]/50 text-[#D4AF37] bg-[#D4AF37]/10 font-semibold">{TIER_LABEL[plan]} plan paid ✓ Your shop opens on {TIER_LABEL[plan]}.</p>}
         <p className="text-xs text-gray-500">Open your own shop link with Dorzi products, set your price (within the limit) and earn the markup on delivered orders. Dorzi takes the payment and delivers every order. Your shop goes live right away (Pro: 2 shops, Premium: 3, each live at once). Shops not visited for 30 days are removed. We never ask for NID, passport or bank details.</p>
         <div className="grid sm:grid-cols-2 gap-3">
           {/* shop link name (any plan) + the shop name shown on the website (Premium) */}
@@ -754,7 +809,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
       )}
       {/* read-only: a disabled fieldset switches off every button and field inside it (the menu on the left still works) */}
       {ro ? <fieldset disabled className="min-w-0 m-0 p-0 border-0 space-y-5">{before}</fieldset> : before}
-      <MyShop onUpgrade={goPlans} view={shopView} readOnly={ro} asUid={ro ? viewAs.uid : ''} sellerMode showPlan={approved} adminRole="seller" isOwner={false} products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} adminName={customerUser.displayName || email} loggedInUserEmail={email} />
+      <MyShop focusId={focus && focus.id ? String(focus.id) : ''} onUpgrade={goPlans} view={shopView} readOnly={ro} asUid={ro ? viewAs.uid : ''} sellerMode showPlan={approved} adminRole="seller" isOwner={false} products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} adminName={customerUser.displayName || email} loggedInUserEmail={email} />
     </SellerDashLayout>
   );
 }

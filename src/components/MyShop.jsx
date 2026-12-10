@@ -50,7 +50,7 @@ function ShopSwitch({ on, busy, onToggle, isDarkMode, label }) {
 // view (seller dashboard): 'all' (default), 'products', 'manage', 'theme', 'plan' or 'none' (stays mounted so unsaved ticks survive)
 // readOnly + asUid: the Owner viewing a seller's dashboard (every control disabled, the seller's shops read by uid)
 // part (Owner only): 'own' = just my own shop (Admin -> My Shop); 'all' = my shop first, then the Team Shops list
-export default function MyShop({ part = 'all', view = 'all', readOnly = false, asUid = '', sellerMode = false, showPlan = true, canCreateShop = false, adminRole, products, isOwner, isDarkMode, formatPrice, adminName, loggedInUserEmail, onDirtyChange, onUpgrade = null }) {
+export default function MyShop({ part = 'all', view = 'all', readOnly = false, asUid = '', sellerMode = false, showPlan = true, canCreateShop = false, adminRole, products, isOwner, isDarkMode, formatPrice, adminName, loggedInUserEmail, onDirtyChange, onUpgrade = null, focusId = '' }) {
   const [shop, setShop] = useState(undefined); // undefined = loading, null = none yet
   const [draft, setDraft] = useState({}); // productId -> price text (only the products that are in the shop)
   const [name, setName] = useState('');
@@ -125,6 +125,17 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
       setDraft(draftFrom(shop)); setName(shopDisplayName(shop) || shop.name || ''); setHandleDraft(shop.handle || ''); setExtras(shopExtrasOf(shop)); setLoadedFor(shop.slug);
     }
   }, [shop, loadedFor]);
+
+  // the saved products changed somewhere else (e.g. the new shop was filled from the application's categories) while
+  // nothing here was touched: show the new ones
+  const itemsJson = JSON.stringify((shop && shop.items) || {});
+  const [lastItems, setLastItems] = useState(itemsJson);
+  useEffect(() => {
+    if (itemsJson === lastItems) return;
+    const untouched = JSON.stringify(draft) === JSON.stringify(draftFrom({ items: JSON.parse(lastItems) }));
+    if (untouched && shop && loadedFor === shop.slug) setDraft(draftFrom(shop));
+    setLastItems(itemsJson);
+  }, [itemsJson]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // unsaved = the ticks, prices or extras differ from what is saved in Firestore (the name has its own Save button)
   const savedItems = (shop && shop.items) || {};
@@ -497,6 +508,15 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
 
   const count = Object.keys(draft).length;
   const open = cats.find((c) => c.name === openCat) || null;
+  // "Edit price" on the product page: open that product's category and scroll to its price box
+  const [focused, setFocused] = useState('');
+  useEffect(() => {
+    if (!focusId || focused === focusId || !cats.length) return;
+    const c = cats.find((x) => x.items.some((p) => String(p.id) === String(focusId)));
+    if (!c) return;
+    setOpenCat(c.name); setOpenSub('*'); setFocused(focusId);
+    setTimeout(() => { const el = document.getElementById(`myshop-p-${focusId}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = el.querySelector('input[type=number]'); if (i) i.focus(); } }, 350);
+  }, [focusId, cats, focused]); // eslint-disable-line react-hooks/exhaustive-deps
   // a thin gold line on top of each section and a gold section title (same look as the plan cards)
   const goldLine = <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#B8921F] via-[#E9CB6B] to-[#B8921F]" />;
   const section = `${card} relative overflow-hidden`;
@@ -694,7 +714,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
                     const val = Number(draft[p.id]);
                     const locked = isLocked(p.id);
                     return (
-                      <div key={p.id} className={`py-3 flex flex-wrap sm:flex-nowrap items-center gap-3 ${locked ? 'opacity-70' : ''}`}>
+                      <div key={p.id} id={`myshop-p-${p.id}`} className={`py-3 flex flex-wrap sm:flex-nowrap items-center gap-3 ${locked ? 'opacity-70' : ''} ${String(focusId) === String(p.id) ? 'bg-[#D4AF37]/10 rounded-lg px-2' : ''}`}>
                         <input type="checkbox" checked={on} onChange={() => toggle(p)} className="accent-[#D4AF37] w-5 h-5 shrink-0" aria-label={`Sell ${p.name}`} />
                         {p.image && <Img src={p.image} w={60} loading="lazy" alt="" className="w-12 h-12 object-cover rounded-lg border shrink-0" />}
                         <div className="min-w-0 flex-1">

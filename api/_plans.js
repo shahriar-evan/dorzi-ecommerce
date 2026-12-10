@@ -31,7 +31,9 @@ export async function readPlans(token) {
 // Who is calling: their Firebase login token must be accepted by Firestore (reading their own team / seller entry
 // proves it), and they must be an active Manager or Admin, or a public seller (the Owner has no plan).
 // Returns { uid, email, name, seller?, slug? } or { error, status }.
-export async function planCaller(req) {
+// opts.newSeller: a signed-in person with no shop yet may pay Pro / Premium BEFORE opening their shop (the plan is
+// saved on subscriptions/{uid} and copied to the shop once it opens)
+export async function planCaller(req, opts = {}) {
   const auth = req.headers.authorization || '';
   const idToken = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   let claims = {};
@@ -43,6 +45,7 @@ export async function planCaller(req) {
   if (r.status === 404) {
     // not on the team: a public seller has their own sellers/{uid} entry (readable only with their own login)
     const sr = await fetch(`${FS}/documents/sellers/${encodeURIComponent(uid)}`, { headers: { Authorization: `Bearer ${idToken}` } });
+    if (sr.status === 404 && opts.newSeller) return { uid, email, name: String(claims.name || ''), seller: false, newSeller: true };
     if (!sr.ok) return { error: 'Open your shop first (Sell on Dorzi).', status: 403 };
     const sd = fields(await sr.json());
     // a seller's shop waits for the Owner first (no status = from before approvals = approved)
