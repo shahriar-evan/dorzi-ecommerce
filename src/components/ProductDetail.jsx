@@ -155,7 +155,7 @@ function ZoomViewer({ photos, index, onIndex, onClose }) {
   );
 }
 
-export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, onDelete = null, supplier = null, showProfit = false, canModerate = false, mediaKit = null }) {
+export default function ProductDetail({ product, products, addToCart, calculateDiscountPercent, formatPrice, isDarkMode, setCurrentView, setSelectedProduct = () => {}, storeSettings = {}, cartSubtotal = 0, cartUnits = 0, savedIds = [], toggleSaved = () => {}, teamShop = '', onEdit = null, sellerBox = null, onDelete = null, supplier = null, showProfit = false, canModerate = false, mediaKit = null }) {
   const [rv, setRv] = useState(null); // { count, avg } from the reviews below
   // Always use the latest version of the product (admin may have changed stock)
   const live = (products || []).find((p) => p.id === product.id) || product;
@@ -315,6 +315,17 @@ export default function ProductDetail({ product, products, addToCart, calculateD
               )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-serif font-bold mt-1">{live.name}</h1>
+            {/* the shop's own seller on their shop link: their price, Dorzi's price, their profit + Edit price (opens their panel) */}
+            {sellerBox && (
+              <div className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs ${isDarkMode ? 'border-[#D4AF37]/40 bg-[#D4AF37]/5' : 'border-[#D4AF37]/50 bg-[#D4AF37]/10'}`}>
+                <div className="flex flex-wrap gap-x-5 gap-y-1">
+                  <span>Your price <strong className="block text-sm">{formatPrice(sellerBox.price)}</strong></span>
+                  <span>Dorzi price <strong className="block text-sm">{formatPrice(sellerBox.base)}</strong></span>
+                  <span>Your profit <strong className="block text-sm text-green-600">{formatPrice(Math.max(0, sellerBox.price - sellerBox.base))}</strong></span>
+                </div>
+                <button type="button" onClick={sellerBox.onEdit} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#D4AF37] text-black text-[11px] font-bold uppercase tracking-wider hover:opacity-90"><span aria-hidden="true">✎</span> Edit price</button>
+              </div>
+            )}
             {rv && rv.count > 0 && (
               <a href="#reviews" onClick={(e) => { e.preventDefault(); const el = document.getElementById('reviews'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }} className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500 hover:underline">
                 <Stars value={rv.avg} size={14} /> <span className="font-semibold">{rv.avg.toFixed(1)}</span> ({rv.count} review{rv.count === 1 ? '' : 's'})

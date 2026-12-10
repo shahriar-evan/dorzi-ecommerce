@@ -200,8 +200,9 @@ export default function App() {
         return { ...p, price, basePrice: p.price, originalPrice: p.originalPrice > price ? p.originalPrice : 0 };
       })
     : shopProducts;
-  // does the shop have any product in this collection (menu entries with nothing in them are hidden in a shop)
-  const navHas = (name) => !shopCtx || storefrontProducts.some((p) => productInCollection(p, name));
+  // menu entries: a shop link always shows the 5 main ones like Dorzi (Men's, Women's, Shoes, Wallets, Watches);
+  // WINTER only when the shop sells winter products
+  const navHas = (name) => !shopCtx || name !== 'Winter' || storefrontProducts.some((p) => productInCollection(p, name));
   // the product as this visitor buys it (shop price in a shop, store price otherwise); null = not sold in this shop
   const retail = (p) => {
     const live = products.find((x) => x.id === p.id) || p;
@@ -279,6 +280,15 @@ export default function App() {
       const st = new URLSearchParams(window.location.search).get('plan');
       if (!st) return;
       window.history.replaceState(window.history.state, '', window.location.pathname);
+      // paid before opening the shop (Sell on Dorzi): back to the shop form with that plan
+      let pre = '';
+      try { pre = localStorage.getItem('dorzi_sell_plan') || ''; localStorage.removeItem('dorzi_sell_plan'); } catch (e) { /* ignore */ }
+      if (pre === 'pro' || pre === 'premium') {
+        setSellPlan(pre); setAccountTab('sell'); setCurrentView('account');
+        const t = { ok: 'Payment received. Now fill in your shop details below. / পেমেন্ট হয়েছে। এখন দোকানের তথ্য দিন।', check: 'We could not confirm the payment yet. If money was taken, wait a few minutes and open Sell on Dorzi again.', cancel: 'The payment was cancelled. Nothing was charged.', fail: 'The payment did not go through. Please try again.' }[st];
+        if (t) setTimeout(() => alert(t), 300);
+        return;
+      }
       const text = {
         ok: 'Payment received. Your shop plan is extended: all your shop products show again. (Admin Portal -> My Shop)',
         check: 'We could not confirm the payment yet. If money was taken, your plan is extended within a few minutes.',
@@ -1055,6 +1065,7 @@ export default function App() {
   // "Start selling" / "Start your own business": first the public pricing page (no login needed). Choosing Free / Pro /
   // Premium asks for Google sign-in, then opens Sell on Dorzi with that plan (application form; Pro / Premium pay after approval).
   const [sellPlan, setSellPlan] = useState('');
+  const [sellFocus, setSellFocus] = useState(null); // "Edit price" on a product page: { id, at }
   const [pricingBusy, setPricingBusy] = useState('');
   const startSelling = () => { setCurrentView('pricing'); window.scrollTo(0, 0); };
   // a team member (Owner / Manager / Admin) with their own team shop: "My Shop" opens Admin Panel -> My Shop / Team Shops
@@ -1070,7 +1081,8 @@ export default function App() {
     setSellPlan(''); goAccount('sell'); window.scrollTo(0, 0);
   };
   const sellAction = hasMyShop ? openMyShop : startSelling;
-  const sellLabel = hasMyShop ? 'My Shop' : 'Start your own business';
+  // a seller (reseller) sees "Admin panel" (their shop dashboard); a team member with a team shop keeps "My Shop"
+  const sellLabel = hasSellerShop ? 'Admin panel' : hasMyShop ? 'My Shop' : 'Start your own business';
   const choosePlan = async (tier) => {
     if (!auth.currentUser) {
       setPricingBusy(tier);
@@ -1716,6 +1728,10 @@ export default function App() {
           if (!isAdminLoggedIn || !own || !canEditProduct(own)) return null;
           return () => { startEditProduct(own); setCurrentView('admin'); window.scrollTo(0, 0); };
         })()}
+        sellerBox={shopCtx && customerUser && shopCtx.ownerUid === customerUser.uid && Number(selectedProduct.basePrice) > 0 ? {
+          price: Number(selectedProduct.price), base: Number(selectedProduct.basePrice),
+          onEdit: () => { setSellPlan(''); setSellFocus({ id: String(selectedProduct.id), at: Date.now() }); goAccount('sell'); window.scrollTo(0, 0); },
+        } : null}
         showProfit={isAdminLoggedIn && adminRole === 'owner'}
         onDelete={(() => {
           // Owner only: delete a bad product (poor quality / photos) straight from its page (same confirm as Admin → Delete)
@@ -1731,7 +1747,7 @@ export default function App() {
           <p className="mt-8 text-center text-xs text-gray-500">{customerUser ? `Signed in as ${customerUser.email}.` : 'Choose a plan, then sign in with Google to apply.'}</p>
         </div>
       )}
-      {currentView === 'account' && <AccountView sellPlan={sellPlan} products={products} isStaff={isAdminLoggedIn} customerUser={customerUser} displayName={displayName} photoURL={photoURL} activeTab={accountTab} setActiveTab={setAccountTab} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} onSaveProfile={handleSaveProfile} onCancelOrder={handleCancelMyOrder} myOrders={myOrders} savedProducts={savedProducts} toggleSaved={toggleSaved} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} setSelectedProduct={setSelectedProduct} />}
+      {currentView === 'account' && <AccountView sellFocus={sellFocus} sellPlan={sellPlan} products={products} isStaff={isAdminLoggedIn} customerUser={customerUser} displayName={displayName} photoURL={photoURL} activeTab={accountTab} setActiveTab={setAccountTab} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} onSaveProfile={handleSaveProfile} onCancelOrder={handleCancelMyOrder} myOrders={myOrders} savedProducts={savedProducts} toggleSaved={toggleSaved} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} setSelectedProduct={setSelectedProduct} />}
 
       {/* CHECKOUT (guest checkout, no login needed) */}
       {currentView === 'checkout' && <CheckoutView lookOff={lookOff.amount} storeSettings={storeSettings} cart={cart} checkoutForm={checkoutForm} setCheckoutForm={setCheckoutForm} checkoutError={checkoutError} deliveryCharge={deliveryCharge} grandTotal={grandTotal} formatPrice={formatPrice} handleCheckoutSubmit={handleCheckoutSubmit} isDarkMode={isDarkMode} placingOrder={placingOrder} removeFromCart={removeFromCart} updateCartQty={updateCartQty} setCurrentView={setCurrentView} subtotal={subtotal} discount={discount} discountLabel={discountLabel} reward={reward} customerUser={customerUser} authReady={authReady} onSignIn={handleCustomerSignIn} couponsOn={couponsOn} couponCode={couponCode} couponAmount={couponAmount} couponPercent={appliedCoupon ? appliedCoupon.percent : 0} couponMsg={couponMsg} onApplyCoupon={applyCoupon} />}
@@ -1767,9 +1783,9 @@ export default function App() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div>
               <p className="text-lg sm:text-xl font-bold text-white">Start your own business with <span className="text-[#D4AF37]">Dorzi · দর্জি</span></p>
-              <p className="text-sm text-gray-400 mt-1">Free 10 products, no investment. We deliver, you earn the markup.</p>
+              <p className="text-sm text-gray-400 mt-1">Free 50 products, no investment. We deliver, you earn the markup.</p>
             </div>
-            <button type="button" onClick={sellAction} className="shrink-0 w-full sm:w-auto bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold px-8 py-3 rounded text-xs uppercase tracking-widest shadow hover:opacity-90 transition">{hasMyShop ? 'My Shop' : 'Start selling'}</button>
+            <button type="button" onClick={sellAction} className="shrink-0 w-full sm:w-auto bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold px-8 py-3 rounded text-xs uppercase tracking-widest shadow hover:opacity-90 transition">{hasMyShop ? sellLabel : 'Start selling'}</button>
           </div>
         </section>
       )}

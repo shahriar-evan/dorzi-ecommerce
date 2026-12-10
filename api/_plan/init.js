@@ -20,13 +20,14 @@ export default async function handler(req, res) {
   const shadhin = process.env.VITE_PAY_PROVIDER === 'shadhinpay' && shadhinConfigured();
   if (!shadhin && !uddoktaConfigured()) return res.status(503).json({ error: 'Online payment is not set up yet.' });
   try {
-    const me = await planCaller(req);
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const tier = body.tier === 'premium' ? 'premium' : body.tier === 'basic' ? 'basic' : 'pro';
+    // Pro / Premium can be paid before the shop opens (Sell on Dorzi: pay first, then the shop form)
+    const me = await planCaller(req, { newSeller: tier !== 'basic' });
     if (me.error) return res.status(me.status).json({ error: me.error });
     const token = await accessToken();
     const plans = await readPlans(token);
     if (!plans.enabled) return res.status(409).json({ error: 'Shop plans are switched off right now.' });
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const tier = body.tier === 'premium' ? 'premium' : body.tier === 'basic' ? 'basic' : 'pro';
     // no downgrade: while Premium runs, only Premium can be renewed
     const cur = await currentPlan(token, me.uid);
     if (cur.tier === 'premium' && tier === 'pro') return res.status(409).json({ error: 'You are on Premium. Renew Premium instead.' });
