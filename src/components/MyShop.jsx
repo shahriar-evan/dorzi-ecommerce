@@ -7,7 +7,8 @@ import { WHATSAPP_NUMBER } from '../data/shopConfig';
 import { maxMarkupFor, shopPriceClamp, SHOP_COLLECTIONS, productInCollection } from '../data/shopConfig';
 import { flatSubCategories, subLabel } from '../data/catalog';
 import { watchPlans, watchMySubscription } from '../storeSettings';
-import { normalizePlans, toMillis, SHOP_MAX_ITEMS, effectiveTier, TIER_LABEL, basicCharging, basicDue, basicPrice, visibleShopIds } from '../data/priceCheck';
+import { normalizePlans, toMillis, SHOP_MAX_ITEMS, effectiveTier, TIER_LABEL, basicCharging, basicDue, basicPrice, planPrice, visibleShopIds } from '../data/priceCheck';
+import BkashNumberBox from './BkashNumberBox';
 import PlanCards from './PlanCards';
 import ShopExtrasEditor from './ShopExtrasEditor';
 import { GOLD_BTN, OUTLINE_BTN, GHOST_BTN } from './ui';
@@ -205,24 +206,35 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
     setSynced(shop.slug);
     auth.currentUser.getIdToken().then((t) => fetch('/api/plan?action=sync', { method: 'POST', headers: { Authorization: `Bearer ${t}` } })).catch(() => {});
   }, [readOnly, isOwner, synced, shop, paidUntil]);
-  const buyPlan = async (want) => {
+  // ShadhinPay needs a bKash number: sellers with a Bangladeshi WhatsApp number are not asked; others get the
+  // bKash number box (askBkash = the plan being paid)
+  const [askBkash, setAskBkash] = useState('');
+  const [bkashErr, setBkashErr] = useState('');
+  const buyPlan = async (want, phone = '') => {
     const buy = want === 'premium' ? 'premium' : want === 'basic' ? 'basic' : 'pro';
-    setMsg(null); setPaying(buy);
+    setMsg(null); setBkashErr(''); setPaying(buy);
     try {
       const t = await auth.currentUser.getIdToken();
-      const init = (phone) => fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: buy, ...(phone ? { phone } : {}) }) }).then((r) => r.json().catch(() => ({})));
-      let j = await init();
-      // ShadhinPay needs a bKash number (sellers with a Bangladeshi WhatsApp number are not asked)
-      if (j.needPhone) {
-        const phone = window.prompt('Your bKash number (বিকাশ নম্বর), e.g. 01XXXXXXXXX');
-        if (!phone) { setPaying(''); return; }
-        j = await init(phone.trim());
-      }
+      const r = await fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: buy, ...(phone ? { phone } : {}) }) });
+      const j = await r.json().catch(() => ({}));
       if (j.url) { window.location.href = j.url; return; }
-      setMsg({ type: 'err', text: j.error || 'The payment page could not be opened. Please try again.' });
-    } catch (err) { setMsg({ type: 'err', text: 'The payment page could not be opened. Please try again.' }); }
+      if (j.needPhone && !phone) { setAskBkash(buy); setPaying(''); return; }
+      const text = j.error || 'The payment page could not be opened. Please try again.';
+      if (phone) setBkashErr(text); else setMsg({ type: 'err', text });
+    } catch (err) { const text = 'The payment page could not be opened. Please try again.'; if (phone) setBkashErr(text); else setMsg({ type: 'err', text }); }
     setPaying('');
   };
+  const bkashModal = askBkash ? (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="bKash number" onClick={() => !paying && setAskBkash('')}>
+      <div className="w-full max-w-lg relative" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={() => setAskBkash('')} disabled={!!paying} aria-label="Close"
+          className="absolute -top-3 -right-3 z-10 h-9 w-9 rounded-full bg-black text-[#D4AF37] border border-[#D4AF37] text-lg font-bold shadow">×</button>
+        <BkashNumberBox autoFocus doneText="পেমেন্ট হয়ে গেলে আপনার প্ল্যান সাথে সাথে চালু হবে।" isDarkMode={isDarkMode} busy={!!paying} error={bkashErr}
+          price={formatPrice(askBkash === 'basic' ? basicPrice(plans) : planPrice(plans, askBkash))}
+          onPay={(n) => buyPlan(askBkash, n)} />
+      </div>
+    </div>
+  ) : null;
 
   const live = useMemo(() => products.filter((p) => (p.status || 'approved') === 'approved'), [products]);
   const link = shop ? shopUrl(shopLinkKey(shop)) : '';
@@ -771,6 +783,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
             </div>
             <p className="text-xs text-gray-500">{paid ? `All products · paid until ${fmtDate(paidUntil)}` : basicNeed && !basicLate && basicUntil ? `Basic paid until ${fmtDate(basicUntil)} · ${count} / ${plans.freeLimit} products` : `${count} / ${plans.freeLimit} products · ${catsOf(Object.keys(draft)).size} / ${plans.freeCategoryLimit} categories`}</p>
           </div>
+          {bkashModal}
           <PlanCards plans={plans} formatPrice={formatPrice} isDarkMode={isDarkMode} mode="upgrade" currentTier={tier} busy={paying === 'basic' ? 'free' : paying} basicPay={basicNeed ? (basicUntil ? 'Renew Basic' : 'Pay Basic') : ''} onChoose={(t) => (t === 'free' ? basicNeed && buyPlan('basic') : buyPlan(t))} />
           {tier !== 'free' && <p className="text-[11px] text-gray-500 text-center">Each payment adds its plan's time to your current end date (Pro {normalizePlans(plans).pro.days} days, Premium {normalizePlans(plans).premium.days} days).</p>}
           {/* under every Pay / Renew button of this page (plan cards and the renew notices above) */}

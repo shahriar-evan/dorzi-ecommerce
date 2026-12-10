@@ -15,6 +15,7 @@ import { normalizePlans, effectiveTier, TIER_LABEL, planPrice, planDays, shopLim
 import SellerStats from './SellerStats';
 import SellPricing from './SellPricing';
 import { watchMySubscription } from '../storeSettings';
+import BkashNumberBox from './BkashNumberBox';
 import { saveShopItems, watchShop, watchMyShops, cleanHandle, HANDLE_RE, handleTaken, prettyHandle, shopLinkKey } from '../shops';
 import { GOLD_BTN, OUTLINE_BTN } from './ui';
 import { isReservedLink } from '../data/reservedLinks';
@@ -49,8 +50,6 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
   const [form, setForm] = useState({ handle: '', name: '', whatsapp: '', district: '', area: '', address: '', socialLinks: NO_SOCIALS, productNote: '', agreed: false });
   const [formMsg, setFormMsg] = useState('');
   const [applying, setApplying] = useState(false);
-  // bKash number for paying Pro / Premium before the shop opens (ShadhinPay needs it; remembered on this device)
-  const [bkash, setBkash] = useState(() => { try { return localStorage.getItem('dorzi_bkash') || ''; } catch (e) { return ''; } });
   const [rules, setRules] = useState(null);
   useEffect(() => watchSellerRules(setRules), []);
   // first the plan page (Free / Paid), then the form. The plan is only a choice here: a Paid seller pays after approval.
@@ -285,13 +284,10 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
 
   // Pro / Premium chosen before the shop opens: pay first, then the shop form (a running plan of that level or higher counts)
   const needPay = !ro && !seller && (plan === 'pro' || plan === 'premium') && plans.enabled && RANK[effectiveTier(mySub)] < RANK[plan];
-  const bkashOk = /^01[3-9]\d{8}$/.test(bkash);
-  const payFirst = async () => {
-    setFormMsg('');
-    if (!bkashOk) { setFormMsg('Please enter your 11-digit bKash number (01XXXXXXXXX). / সঠিক ১১ সংখ্যার বিকাশ নম্বর দিন।'); return; }
-    setApplying(true);
+  const payFirst = async (bkash) => {
+    setFormMsg(''); setApplying(true);
     try {
-      try { localStorage.setItem('dorzi_sell_plan', plan); localStorage.setItem('dorzi_bkash', bkash); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('dorzi_sell_plan', plan); } catch (e) { /* ignore */ }
       const t = await auth.currentUser.getIdToken();
       const r = await fetch('/api/plan?action=init', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: plan, phone: bkash }) });
       const j = await r.json().catch(() => ({}));
@@ -309,37 +305,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
         <p className="text-xs text-gray-500">প্রথমে {TIER_LABEL[plan]} প্ল্যানের পেমেন্ট করুন। পেমেন্ট কনফার্ম হলে দোকানের ফর্ম খুলবে।</p>
         <p className="text-2xl font-bold text-[#D4AF37]">{price} <span className="text-xs font-normal text-gray-500">for {planDays(plans, plan)} days</span></p>
 
-        {/* the bKash number ShadhinPay needs before it opens the bKash page */}
-        <div className={`rounded-2xl border-2 p-5 sm:p-6 space-y-4 shadow-[0_8px_30px_rgba(212,175,55,0.15)] ${isDarkMode ? 'border-[#D4AF37]/60 bg-gradient-to-br from-[#1c1708] to-[#121212]' : 'border-[#D4AF37] bg-gradient-to-br from-[#fffaf0] to-white'}`}>
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E2136E] text-white text-lg font-extrabold" aria-hidden="true">৳</span>
-            <div>
-              <p className="text-lg sm:text-xl font-bold">এখানে আপনার বিকাশ নম্বরটি দিন, এরপর পেমেন্ট করুন</p>
-              <p className="text-sm text-gray-500 mt-0.5">Enter your bKash number here, then press Pay.</p>
-            </div>
-          </div>
-          <label className="block">
-            <span className="sr-only">bKash number</span>
-            <div className={`flex items-stretch rounded-xl border-2 overflow-hidden transition focus-within:border-[#D4AF37] focus-within:ring-4 focus-within:ring-[#D4AF37]/20 ${bkash && !bkashOk ? 'border-red-400' : isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>
-              <span className={`flex items-center px-4 text-base font-bold ${isDarkMode ? 'bg-[#1a1a1a] text-gray-300' : 'bg-gray-100 text-gray-600'}`}>🇧🇩 +88</span>
-              <input type="tel" inputMode="numeric" autoComplete="tel" maxLength={11} placeholder="01XXXXXXXXX" value={bkash}
-                onChange={(e) => { setBkash(e.target.value.replace(/\D/g, '').slice(0, 11)); setFormMsg(''); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') payFirst(); }}
-                className={`flex-1 min-w-0 px-4 py-4 text-2xl font-bold tracking-[0.15em] outline-none ${isDarkMode ? 'bg-[#0f0f0f] text-white placeholder-gray-600' : 'bg-white text-black placeholder-gray-300'}`} />
-            </div>
-          </label>
-          <ul className="text-xs text-gray-500 space-y-1">
-            <li>১. যে বিকাশ নম্বর থেকে টাকা দেবেন সেটি লিখুন (১১ সংখ্যা)।</li>
-            <li>২. Pay চাপলে বিকাশের পেজ খুলবে: সেখানে OTP আর PIN দিন।</li>
-            <li>৩. পেমেন্ট হয়ে গেলে দোকানের ফর্ম খুলবে।</li>
-          </ul>
-          {formMsg && <p className="text-sm text-red-500 font-semibold" role="alert">{formMsg}</p>}
-          <button type="button" disabled={applying || !bkashOk} onClick={payFirst}
-            className="w-full py-4 rounded-xl bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black text-base font-extrabold uppercase tracking-widest shadow-lg hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed">
-            {applying ? 'Opening bKash… / বিকাশ খুলছে…' : `Pay ${price} with bKash`}
-          </button>
-          <p className="text-[11px] text-center text-gray-500">🔒 Secure payment by ShadhinPay · bKash</p>
-        </div>
+        <BkashNumberBox isDarkMode={isDarkMode} price={price} busy={applying} error={formMsg} onPay={payFirst} />
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => setPlan('free')} className={OUTLINE_BTN}>Start on Basic instead</button>
