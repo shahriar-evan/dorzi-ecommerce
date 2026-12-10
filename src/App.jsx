@@ -1205,7 +1205,8 @@ export default function App() {
         alert('Add at least one color with its quantity, or untick "Track stock for each color separately".');
         return;
       }
-      colorList = names;
+      // keep the colour order typed in the form (the stock keys come back in any order; the first colour's photo is the main photo)
+      colorList = [...colorList.filter((c) => names.includes(c)), ...names.filter((c) => !colorList.includes(c))];
       stock = Object.values(colorStock).reduce((sum, n) => sum + n, 0);
     } else {
       stock = hasSizes
@@ -1311,7 +1312,15 @@ export default function App() {
       originalPrice: parseFloat(newProductForm.originalPrice) || 0,
       stockText: String(newProductForm.stockText || '').trim().slice(0, 40),
       image: mainImage,
-      images: [mainImage, ...extraList],
+      // an edit keeps the old photo list order and the colour photos already in it (only photos still used stay)
+      images: (() => {
+        const used = new Set([mainImage, ...extraList, ...Object.values(colorPhotoMap)]);
+        const list = [mainImage];
+        for (const u of [...((existingProduct && Array.isArray(existingProduct.images)) ? existingProduct.images : []), ...extraList]) {
+          if (u && used.has(u) && !list.includes(u)) list.push(u);
+        }
+        return list;
+      })(),
       description: newProductForm.description,
       colors: colorList,
       sizes: hasSizes ? sizeNames : ["Standard"],
@@ -1336,6 +1345,9 @@ export default function App() {
       status: existingProduct ? (existingProduct.status || 'approved') : (isCloud && adminRole !== 'owner' ? 'pending' : 'approved'),
       // pieces sold so far must survive an edit
       ...(existingProduct && existingProduct.sold ? { sold: existingProduct.sold } : {}),
+      // fields the form does not show (supplier stock check, approval, created date) must survive an edit
+      ...(existingProduct ? Object.fromEntries(['supplierOut', 'backInStock', 'stockCheckedAt', 'autoHidden', 'createdAt', 'approvedBy', 'approvedByName', 'approvedAt']
+        .filter((k) => existingProduct[k] !== undefined).map((k) => [k, existingProduct[k]])) : {}),
       // a waiting delete request must survive an edit
       ...(existingProduct && existingProduct.deleteRequested ? {
         deleteRequested: true,
