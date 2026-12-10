@@ -26,7 +26,7 @@ export default async function billing(req, res) {
       return {
         invoice: String(x.document.name || '').split('/').pop(),
         at: f.at || '',
-        tier: f.tier === 'premium' ? 'premium' : 'pro',
+        tier: f.tier === 'premium' ? 'premium' : f.tier === 'basic' ? 'free' : 'pro',
         amount: Number(f.amount) || 0,
         days: parseInt(f.days, 10) || 0,
         method: String(f.method || ''),

@@ -679,9 +679,12 @@ service cloud.firestore {
     // What the Owner already paid to a team member (markup / commission). The Owner writes; a member can read only their own.
     match /payouts/{id} {
       allow read: if isOwner() || (signedIn() && resource.data.email == myEmail());
+      // adjust: the Owner's "Reset balance" (Sellers): may be negative (overpaid) so Paid becomes Earned
       allow create: if isOwner()
-        && request.resource.data.keys().hasOnly(['email', 'name', 'amount', 'note', 'at', 'by'])
-        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 100000000
+        && request.resource.data.keys().hasOnly(['email', 'name', 'amount', 'note', 'at', 'by', 'adjust'])
+        && request.resource.data.amount is number && request.resource.data.amount < 100000000 && request.resource.data.amount > -100000000
+        && (request.resource.data.amount > 0 || (request.resource.data.get('adjust', false) == true && request.resource.data.amount != 0))
+        && request.resource.data.get('adjust', false) is bool
         && request.resource.data.email is string && request.resource.data.email.size() <= 200;
       allow update: if false;
       allow delete: if isOwner();

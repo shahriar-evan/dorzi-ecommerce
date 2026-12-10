@@ -685,8 +685,8 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
             <div className="divide-y divide-gray-500/15 text-xs">
               {[...payouts].sort((a, b) => (toDate(b.at) || 0) - (toDate(a.at) || 0)).map((x) => (
                 <div key={x.id} className="py-1.5 flex flex-wrap justify-between gap-2">
-                  <span>{formatDateTime(x.at)}{x.note ? ` · ${x.note}` : ''}</span>
-                  <strong className="text-green-600">{formatPrice(x.amount)}</strong>
+                  <span>{formatDateTime(x.at)}{x.adjust ? ' · Balance reset by Dorzi' : x.note ? ` · ${x.note}` : ''}</span>
+                  <strong className={x.adjust ? 'text-gray-500' : 'text-green-600'}>{x.amount < 0 ? `− ${formatPrice(-x.amount)}` : formatPrice(x.amount)}</strong>
                 </div>
               ))}
             </div>

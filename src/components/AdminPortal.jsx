@@ -526,7 +526,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
               {adminTab === 'looks' && canManageTeam && <ShopTheLookPage products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} openLookId={openLookId} onLookOpened={onLookOpened} />}
               {adminTab === 'theme' && isOwner && <SiteThemePage isDarkMode={isDarkMode} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {(adminTab === 'crm' || adminTab === 'analytics') && <AdminCRM orders={orders} formatPrice={formatPrice} isDarkMode={isDarkMode} adminRole={adminRole} adminName={adminName} loggedInUserEmail={loggedInUserEmail} startTab={crmStart} orderTools={{ products, productCosts, canUnblock: adminRole === 'owner' || adminRole === 'manager', isOwner: adminRole === 'owner', canDeliver: adminRole === 'owner' || adminRole === 'manager', showSupplier: canSeeSupplier }} />}
-              {adminTab === 'plan-members' && canManageTeam && <PlanMembers isOwner={isOwner} isDarkMode={isDarkMode} />}
+              {adminTab === 'plan-members' && canManageTeam && <PlanMembers isOwner={isOwner} isDarkMode={isDarkMode} formatPrice={formatPrice} />}
               {adminTab === 'sellers' && isOwner && <SellersPanel orders={orders} products={products} isDarkMode={isDarkMode} formatPrice={formatPrice} loggedInUserEmail={loggedInUserEmail} adminName={adminName} />}
               {adminTab === 'settings' && isOwner && <StoreSettings products={products} settings={storeSettings} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} />}
               {adminTab === 'settings' && isOwner && <div className="mt-5"><StorePromoCodes isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} /></div>}
@@ -1026,7 +1026,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
               {adminTab === 'my-shop' && isOwner && (
                 <div className="space-y-5">
                   <MyShop part="requests" adminRole={adminRole} products={products} isOwner={isOwner} isDarkMode={isDarkMode} formatPrice={formatPrice} adminName={adminName} loggedInUserEmail={loggedInUserEmail} />
-                  <PlanMembers isOwner isDarkMode={isDarkMode} title="Team Shops" hideUid={auth.currentUser ? auth.currentUser.uid : ''} />
+                  <PlanMembers isOwner isDarkMode={isDarkMode} formatPrice={formatPrice} title="Team Shops" hideUid={auth.currentUser ? auth.currentUser.uid : ''} />
                 </div>
               )}
               {adminTab === 'my-shop' && !isOwner && <MyShop onDirtyChange={(d) => { shopDirty.current = d; }} canCreateShop={adminCanCreateShop} adminRole={adminRole} products={products} isOwner={isOwner} isDarkMode={isDarkMode} formatPrice={formatPrice} adminName={adminName} loggedInUserEmail={loggedInUserEmail} />}
