@@ -10,6 +10,7 @@
 //   POST /api/plan?action=warn        the Owner warns a seller about a shop (note saved on the shop + emailed)
 //   POST /api/plan?action=billing     my own plan payments (Subscription > Billing history)
 //   GET  /api/plan?action=sitemap     /sitemap.xml for Google (home, products, live shop links)
+//   GET  /api/plan?action=page        /?product=ID and /?c=… with that page's own title, photo, price for Google
 //   POST /api/plan?action=remove-shop the Owner removes (30 days in Removed shops), restores or deletes a shop
 //   GET  /api/plan?action=catalog     public: every approved product, CDN-cached 15 min (saves Firestore reads)
 //   POST /api/plan?action=chat        public: the website help chat (order status with phone check, AI shopping answers)
@@ -28,6 +29,7 @@ import setPlan from './_plan/setplan.js';
 import warn from './_plan/warn.js';
 import billing from './_plan/billing.js';
 import sitemap from './_plan/sitemap.js';
+import page from './_plan/page.js';
 import removeShop from './_plan/removeshop.js';
 import aiPhoto from './_plan/aiphoto.js';
 import stock from './_plan/stock.js';
@@ -40,7 +42,7 @@ import lead from './_plan/lead.js';
 // 300 s: a Premium (high quality) Shop the Look picture can take 1-3 minutes (Vercel fluid compute allows up to 300 s)
 export const config = { maxDuration: 300 };
 
-const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead };
+const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, page, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead };
 
 export default async function handler(req, res) {
   const action = String((req.query && req.query.action) || '');
