@@ -15,16 +15,47 @@
       "destination": "/api/plan?action=sitemap"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "product",
+          "value": "(?<pid>[0-9]{6,20})"
+        }
+      ],
+      "destination": "/api/plan?action=page&product=:pid"
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "c",
+          "value": "(?<col>men|women|winter|shoes)"
+        }
+      ],
+      "destination": "/api/plan?action=page&c=:col"
+    },
+    {
+      "source": "/",
+      "destination": "/app.html"
+    },
+    {
       "source": "/Admin",
-      "destination": "/"
+      "destination": "/app.html"
     },
     {
       "source": "/admin",
-      "destination": "/"
+      "destination": "/app.html"
     },
     {
       "source": "/:link([a-z0-9][a-z0-9-]{1,38}[a-z0-9])",
-      "destination": "/"
+      "destination": "/app.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/plan.js": {
+      "includeFiles": "dist/app.html"
+    }
+  }
 }
