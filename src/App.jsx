@@ -3,7 +3,8 @@ import { isFoldedPhoto } from './data/photoShape';
 import React, { useState, useEffect, useRef, Suspense, lazy as reactLazy } from 'react';
 import { askConfirm, showMaintenance } from './components/AlertCenter';
 import { waOrderText, waCartLines, setWaShop } from './whatsappOrder';
-import { onAuthStateChanged, signInWithPopup, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { googleSignIn } from "./googleSignIn";
 import { auth, googleProvider } from './firebase';
 import { isOwnerEmail } from './adminEmails';
 import { getAdminStatus, watchAdminAccess, MAX_COMMISSION } from './adminAuth';
@@ -266,7 +267,12 @@ export default function App() {
   });
   // dorzi.store/Admin (any case) opens the team login / admin panel; the site itself has no Admin link
   const isAdminPath = /^\/admin\/?$/i.test(window.location.pathname);
-  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : 'home');
+  // /?sell=1 opens the shop plans page (sent here from the Facebook / Instagram app browser to sign in with Google)
+  const [sellLink] = useState(() => { try { return new URLSearchParams(window.location.search).get('sell') === '1'; } catch (e) { return false; } });
+  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : 'home');
+  useEffect(() => {
+    if (sellLink) { try { window.history.replaceState(window.history.state, '', window.location.pathname); } catch (e) { /* ignore */ } }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Payment done (or being checked): now the cart can be emptied. Cancelled / failed payments keep the cart.
   useEffect(() => {
     if (payResult && (payResult.status === 'ok' || payResult.status === 'check')) { setCart([]); }
@@ -1003,7 +1009,7 @@ export default function App() {
   // Google Sign-In Handler (only owners and team members with access ON can log in)
   const handleGoogleSignIn = async () => {
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      const result = await googleSignIn(auth, googleProvider, { openPath: '/admin' });
       const access = await checkAccess(result.user.email);
       if (!access.ok) {
         // Signed in as a normal customer, but not a team member
@@ -1042,7 +1048,7 @@ export default function App() {
   // Customer sign-in / sign-out (header user menu)
   const handleCustomerSignIn = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      await googleSignIn(auth, googleProvider);
     } catch (error) {
       if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
         alert('Sign-In Error: ' + error.message);
@@ -1086,7 +1092,7 @@ export default function App() {
   const choosePlan = async (tier) => {
     if (!auth.currentUser) {
       setPricingBusy(tier);
-      try { await signInWithPopup(auth, googleProvider); }
+      try { await googleSignIn(auth, googleProvider, { openPath: '/?sell=1' }); }
       catch (error) {
         setPricingBusy('');
         if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') alert('Sign-In Error: ' + error.message);
