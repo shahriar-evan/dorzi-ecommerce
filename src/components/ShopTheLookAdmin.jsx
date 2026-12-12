@@ -60,6 +60,9 @@ const absUrl = (u) => (/^https?:\/\//.test(u) || /^data:/.test(u) ? u : `${windo
 // product picker buttons (Shop the Look admin): a collection, then its sections
 // couple looks (a man + a woman in one picture): how they stand (sent to the AI as pose)
 const COUPLE_POSES = [['arm', 'Arm on her shoulder'], ['hands', 'Holding hands'], ['side', 'Side by side'], ['look', 'Looking at each other']];
+// couple Auto make: his outfit + her outfit side by side (he on the right of the picture, she on the left)
+const COUPLE_AUTO = ['Date Night', 'Weekend Duo', 'Matching Vibes', 'Festive Together'];
+const COUPLE_PIN = { him: { top: { x: 66, y: 33 }, bottom: { x: 66, y: 68 }, shoes: { x: 66, y: 95 } }, her: { dress: { x: 34, y: 60 }, bag: { x: 34, y: 45 }, shoes: { x: 34, y: 95 } } };
 const sideOf = (it) => (it && it.for === 'her' ? 'her' : 'him');
 // couple look items: his pieces first, then hers (the home panel shows For him / For her in that order)
 const bySide = (items) => [...items.filter((it) => sideOf(it) === 'him'), ...items.filter((it) => sideOf(it) === 'her')];
@@ -321,10 +324,17 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       return dress && bag ? { name, items } : null;
     }).filter(Boolean);
   };
+  // couple: the k-th men's outfit + the k-th women's outfit, a different pose each
+  const couplePlan = () => {
+    const men = autoPlan(), women = womenPlan();
+    return COUPLE_AUTO.slice(0, Math.min(men.length, women.length)).map((name, k) => ({ name, pose: COUPLE_POSES[k % COUPLE_POSES.length][0],
+      items: [...men[k].items.map(([kind, p]) => [kind, p, 'him']), ...women[k].items.map(([kind, p]) => [kind, p, 'her'])] }));
+  };
   const autoMake = async () => {
     const women = who === 'women';
-    const plan = women ? womenPlan() : autoPlan();
-    if (!plan.length) { setMsg({ type: 'err', text: women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
+    const couple = who === 'couple';
+    const plan = couple ? couplePlan() : women ? womenPlan() : autoPlan();
+    if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
     const cost = quality === 'high' ? 0.25 : 0.06;
     if (!(await askConfirm(`Make ${plan.length} looks with AI (${QUALITY[quality].label}, about $${(plan.length * cost).toFixed(2)} of OpenAI credit)?\n\n${plan.map((l) => `${l.name}: ${l.items.map(([, p]) => p.name).join(' + ')}`).join('\n')}`, { confirmText: `Make ${plan.length} looks` }))) return;
     setBusy('auto'); setMsg(null);
@@ -333,11 +343,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       const l = plan[k];
       setAuto(`Look ${k + 1} of ${plan.length}: ${l.name}`); setStartedAt(Date.now());
       try {
-        const bagAt = l.items.findIndex(([kind]) => kind === 'bag');
-        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who, quality, variant: k * 5 + Math.floor(Math.random() * 4), holdBag: bagAt + 1, roles: l.items.map(([, p]) => lookSlots(p)[0]) });
+        const bagAt = couple ? -1 : l.items.findIndex(([kind]) => kind === 'bag');
+        const raw = await makeAiLook({ sources: l.items.map(([, p]) => absUrl(p.image || '')), who, quality, variant: k * 5 + Math.floor(Math.random() * 4), holdBag: bagAt + 1, roles: l.items.map(([, p]) => lookSlots(p)[0]),
+          ...(couple ? { fors: l.items.map(([, , side]) => side), pose: l.pose } : {}) });
         const image = await prepareLookImage(raw);
         await saveLook({ name: l.name, who, image, active: true, order: mine.length + k,
-          items: l.items.map(([kind, p]) => ({ id: String(p.id), ...(women ? WOMEN_PIN : PIN)[kind] })) }, staff);
+          items: l.items.map(([kind, p, side]) => ({ id: String(p.id), ...(couple ? { ...COUPLE_PIN[side][kind], for: side } : (women ? WOMEN_PIN : PIN)[kind]) })) }, staff);
         done += 1;
       } catch (e) { failed.push(`${l.name}: ${e.message}`); if (/credit|key|verify|team|sign in|limit used up/i.test(e.message)) break; }
     }
@@ -427,7 +438,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
         <div className="flex flex-wrap items-start justify-between gap-3">
           {!form && (
             <div className="flex flex-wrap gap-2">
-              {who !== 'couple' && <button type="button" disabled={!!busy} onClick={autoMake} className="px-4 py-2 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Sparkles size={14} /> {busy === 'auto' ? 'Making…' : 'Auto make 4 looks'}</button>}
+              {<button type="button" disabled={!!busy} onClick={autoMake} className="px-4 py-2 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Sparkles size={14} /> {busy === 'auto' ? 'Making…' : who === 'couple' ? 'Auto make 4 couple looks' : 'Auto make 4 looks'}</button>}
               <button type="button" disabled={!!busy} onClick={() => start(null)} className="px-4 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Plus size={14} /> New look</button>
             </div>
           )}
