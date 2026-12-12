@@ -78,6 +78,20 @@ export const parcelUnits = (cart, byId = {}) => {
   list[0] += unknown;
   return list;
 };
+// Product names per parcel, in the same order as parcelUnits (biggest parcel first; unknown supplier joins it).
+// Shown in the checkout note so the customer knows which products come together (never the supplier's name).
+export const parcelGroups = (cart, byId = {}) => {
+  const per = {}; const units = {}; const unknown = [];
+  (cart || []).forEach((it) => {
+    const q = parseInt(it.quantity, 10) || 0;
+    const sup = photoSupplier(byId[String(it.id)] || it);
+    const name = `${it.name || 'Product'}${q > 1 ? ` ×${q}` : ''}`;
+    if (sup) { (per[sup] = per[sup] || []).push(name); units[sup] = (units[sup] || 0) + q; } else unknown.push(name);
+  });
+  const keys = Object.keys(per).sort((a, b) => units[b] - units[a]);
+  if (!keys.length) return [unknown];
+  return keys.map((k, i) => (i === 0 ? [...per[k], ...unknown] : per[k]));
+};
 
 // Short sentence about delivery for the cart / checkout (English + Bangla).
 // units = items in the cart: the "+15 per extra item" sentence only shows when the cart has more items than the charge covers

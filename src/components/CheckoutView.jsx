@@ -26,7 +26,7 @@ function PromoBox({ couponCode, couponMsg, onApply, isDarkMode }) {
 }
 
 export default function CheckoutView({
-  lookOff = 0, lookLabel = 'Full look 10% off', parcels = [1],
+  lookOff = 0, lookLabel = 'Full look 10% off', parcels = [1], parcelNames = [],
   storeSettings, cart, checkoutForm, setCheckoutForm, checkoutError, deliveryCharge, grandTotal, formatPrice,
   handleCheckoutSubmit, isDarkMode, placingOrder, removeFromCart, updateCartQty, setCurrentView, subtotal, discount = 0, discountLabel = '', customerUser = null, authReady = true, onSignIn, reward = null, couponsOn = false, couponCode = '', couponAmount = 0, couponPercent = 0, couponMsg = null, onApplyCoupon = () => {},
 }) {
@@ -301,7 +301,7 @@ export default function CheckoutView({
 
             <div className={`text-xs leading-relaxed rounded border p-3 ${isDarkMode ? 'border-[#D4AF37]/40 bg-[#D4AF37]/10' : 'border-[#D4AF37]/50 bg-[#D4AF37]/10'}`}>
               <p>{deliveryNote(storeSettings, cart.reduce((n, i) => n + (parseInt(i.quantity, 10) || 0), 0)).bn}</p>
-              {parcels.length > 1 && <p className="mt-1 font-semibold">আপনার পণ্যগুলো {toBanglaDigits(parcels.length)}টি আলাদা গুদাম থেকে {toBanglaDigits(parcels.length)}টি পার্সেলে আসবে, তাই প্রতিটি পার্সেলের ডেলিভারি চার্জ আলাদা যোগ হয়েছে।</p>}
+              {parcels.length > 1 && <p className="mt-1 font-semibold">আপনার পণ্যগুলো {toBanglaDigits(parcels.length)}টি আলাদা Warehouse থেকে {toBanglaDigits(parcels.length)}টি পার্সেলে আসবে{parcelNames.length > 1 && <span className="font-normal"> ({parcelNames.map((g, i) => `পার্সেল ${toBanglaDigits(i + 1)}: ${g.join(', ')}`).join(' · ')})</span>}, তাই প্রতিটি পার্সেলের ডেলিভারি চার্জ আলাদা যোগ হয়েছে।</p>}
               {(() => {
                 const s = normalizeSettings(storeSettings);
                 const net = subtotal - discount;
