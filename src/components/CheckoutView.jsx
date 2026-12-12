@@ -52,10 +52,7 @@ export default function CheckoutView({
     next.deliveryArea = deliveryAreaFor(next.district, next.upazila, !!(z && z.m));
     setCheckoutForm(next);
   };
-  // a full look (10% / 15% off) is paid online in full: no Cash on Delivery (Evan 13 Dec 2026)
-  const lookOnly = lookOff > 0 && ONLINE_PAY_ON;
-  const methods = PAYMENT_METHODS.filter((m) => (m !== 'Online Payment' || ONLINE_PAY_ON) && (!lookOnly || m === 'Online Payment'));
-  React.useEffect(() => { if (lookOnly && checkoutForm.paymentMethod !== 'Online Payment') setCheckoutForm({ ...checkoutForm, paymentMethod: 'Online Payment' }); }, [lookOnly, checkoutForm.paymentMethod]); // eslint-disable-line react-hooks/exhaustive-deps
+  const methods = PAYMENT_METHODS.filter((m) => m !== 'Online Payment' || ONLINE_PAY_ON);
   const online = ONLINE_PAY_ON && checkoutForm.paymentMethod === 'Online Payment';
   const areaChosen = !!checkoutForm.deliveryArea;
   // what the customer pays online when pressing Place Order: Online Payment = everything, Cash on Delivery = the delivery charge
@@ -273,7 +270,6 @@ export default function CheckoutView({
                   <span>{m} <span className="text-gray-500">({PAYMENT_METHOD_BN[m]})</span></span>
                 </label>
               ))}
-              {lookOnly && <p className="text-xs text-[#B8921F] font-semibold">Full look discount: pay the whole order online. · ফুল লুকের ছাড়ে পুরো টাকা অনলাইনে দিতে হবে (ক্যাশ অন ডেলিভারি নেই)।</p>}
             </div>
 
             <label className="flex items-start gap-2 text-xs cursor-pointer">

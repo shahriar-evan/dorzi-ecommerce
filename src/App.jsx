@@ -923,8 +923,6 @@ export default function App() {
       `City: ${checkoutForm.district}`
     ].filter(Boolean).join('\n');
     if (!ONLINE_PAY_ON && checkoutForm.paymentMethod === 'Online Payment') return setCheckoutError('Online payment is not available right now. Please choose another payment method.');
-    // a full look discount is paid online in full (firestore.rules lookOffOk refuses Cash on Delivery with it)
-    if (lookOff.amount > 0 && checkoutForm.paymentMethod === 'Cash on Delivery') return setCheckoutError('The full look discount needs Online Payment (the whole amount). · ফুল লুকের ছাড়ে পুরো টাকা অনলাইনে দিতে হবে।');
     if (!checkoutForm.agree) return setCheckoutError('Please accept the Terms & Conditions, Privacy Policy and Return & Refund Policy to continue.');
 
     // Make sure everything in the cart is still in stock
