@@ -1,4 +1,5 @@
 import { WHATSAPP_NUMBER } from './data/shopConfig';
+import { sizeFree } from './data/catalog';
 
 // Every "Order on WhatsApp" message ends with the same empty address form (same fields as the checkout page),
 // so the customer only has to fill it in and press send.
@@ -51,7 +52,7 @@ export const waCartLines = (items) => {
     ...shopLines(),
     ...(waShop ? [''] : []),
     ...list.map((it, i) => {
-      const opts = [it.selectedColor ? `Color: ${it.selectedColor}` : '', it.selectedSize ? `Size: ${it.selectedSize}` : '', `Qty: ${it.quantity}`].filter(Boolean).join(' | ');
+      const opts = [it.selectedColor ? `Color: ${it.selectedColor}` : '', it.selectedSize && !sizeFree(it) ? `Size: ${it.selectedSize}` : '', `Qty: ${it.quantity}`].filter(Boolean).join(' | ');
       return `${i + 1}. ${it.name}\n   ${opts}\n   Price: ${bdt(it.price)} x ${it.quantity} = ${bdt(it.price * it.quantity)}${it.id ? `\n   Link: ${productUrl(it.id)}` : ''}`;
     }),
     '',

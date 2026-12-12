@@ -5,6 +5,7 @@ import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { cardAllowed, cardFeeFor, CARD_FEE_PCT, CARD_MIN_TOTAL } from '../data/cardFee';
 import { Trash2 } from 'lucide-react';
 import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
+import { sizeFree } from '../data/catalog';
 
 // promo code box: type a code, Apply (or Remove the applied one)
 function PromoBox({ couponCode, couponMsg, onApply, isDarkMode }) {
@@ -187,7 +188,7 @@ export default function CheckoutView({
                   <p className="text-sm font-semibold leading-snug">{item.name}</p>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {item.selectedColor && <>Color: {item.selectedColor}<br /></>}
-                    {item.selectedSize && item.selectedSize !== 'Standard' && <>Size: {item.selectedSize}</>}
+                    {item.selectedSize && item.selectedSize !== 'Standard' && !sizeFree(item) && <>Size: {item.selectedSize}</>}
                   </p>
                   <div className="flex items-center gap-2 mt-2">
                     <div className={`inline-flex items-center border rounded ${isDarkMode ? 'border-gray-700' : 'border-gray-300'}`}>

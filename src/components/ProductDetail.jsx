@@ -8,7 +8,7 @@ import { waOrderLink, waProductLines } from '../whatsappOrder';
 import StockLabel from './StockLabel';
 import { ProductReviews, Stars } from './Reviews';
 import ProductMediaKit from './ProductMediaKit';
-import { rankBySales, hasSizeStock, hasColorStock, colorLimited, totalStock, stockForSize, stockFor, stockForColor, productColors, imageFor, orderedSizes, colorOfPhoto } from '../data/catalog';
+import { rankBySales, hasSizeStock, hasColorStock, colorLimited, totalStock, stockForSize, stockFor, stockForColor, productColors, imageFor, orderedSizes, colorOfPhoto, sizeFree, autoSize } from '../data/catalog';
 
 // Photo slider: the photos sit side by side and slide in from the side.
 // Works with a finger on a phone, mouse drag, and a two-finger sideways swipe on a laptop trackpad.
@@ -170,6 +170,9 @@ export default function ProductDetail({ product, products, addToCart, calculateD
 
   const [size, setSize] = useState('');
   const [color, setColor] = useState(byColor ? firstColorFor('') : (colors[0] || ''));
+  // Three Piece / Saree / Bags: no size to pick, the size with the most stock in this colour is used
+  const free = sized && sizeFree(live);
+  useEffect(() => { if (free) setSize(autoSize(live, color) || ''); }, [free, color, live]);
   // supplier page for the picked colour (its own link when the supplier lists colours separately), else the main link
   const httpsOnly = (u) => (typeof u === 'string' && /^https:\/\//i.test(u.trim()) ? u.trim() : '');
   const supplierUrl = supplier ? (httpsOnly(supplier.colorLinks && supplier.colorLinks[color]) || httpsOnly(supplier.supplierLink) || httpsOnly(Object.values(supplier.colorLinks || {})[0])) : '';
@@ -252,7 +255,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
   };
 
   // WhatsApp message carries the size / color / quantity the customer picked
-  const waLink = waOrderLink(waProductLines({ id: live.id, name: live.name, color: color || '', size: sized && size ? size : '', qty, price: live.price }));
+  const waLink = waOrderLink(waProductLines({ id: live.id, name: live.name, color: color || '', size: sized && size && !free ? size : '', qty, price: live.price }));
   const waNeedsSize = needsSize;
 
   const cardBtn = (active, disabled) =>
@@ -363,7 +366,7 @@ export default function ProductDetail({ product, products, addToCart, calculateD
 
           <StockLabel count={labelCount} text={product.stockText} className="!text-base" />
 
-          {sized && (
+          {sized && !free && (
             <div ref={sizeRef} className="scroll-mt-24">
               <p className="text-xs font-semibold mb-2">
                 Size: <span className="font-normal text-gray-500">{size || 'select a size'}</span>

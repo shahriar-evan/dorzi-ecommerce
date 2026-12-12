@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Img, { thumb } from './Img';
 import { X, ArrowLeft, ArrowRight } from 'lucide-react';
-import { hasSizeStock, hasColorStock, stockFor, stockForColor, stockForSize, totalStock, orderedSizes, productColors, colorOfPhoto } from '../data/catalog';
+import { hasSizeStock, hasColorStock, stockFor, stockForColor, stockForSize, totalStock, orderedSizes, productColors, colorOfPhoto, sizeFree, autoSize } from '../data/catalog';
 import StockLabel from './StockLabel';
 import PriceTag from './PriceTag';
 
@@ -54,7 +54,8 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   // bags: no size buttons (one size); Front / Back (side) / More views of the hanging photo instead
   const bag = isBagP(p);
   const allSizes = Array.isArray(p.sizes) ? orderedSizes(p.sizes.filter(Boolean), p.gender) : [];
-  const sizes = bag ? [] : allSizes;
+  const free = bag || sizeFree(p); // bags, Three Piece, Saree: no size buttons
+  const sizes = free ? [] : allSizes;
   const views = bag && p.cutout ? [['Front', p.cutout], ['Back', p.cutoutSide || (p.cutoutExtra || [])[0]], ...(p.cutoutSide && (p.cutoutExtra || [])[0] ? [['More', p.cutoutExtra[0]]] : [])].filter(([, u]) => u) : [];
   const inStock = (s) => (hasSizeStock(p) ? stockFor(p, s, color) > 0 : true);
   const needSize = sizes.length > 0 && !size;
@@ -62,7 +63,7 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
   const soldOut = totalStock(p) <= 0;
   const add = (goCheckout) => {
     onClose();
-    addToCart(p, color || undefined, size || (bag && allSizes.length ? (allSizes.find((s) => !hasSizeStock(p) || stockFor(p, s, color) > 0) || allSizes[0]) : undefined), 1, goCheckout);
+    addToCart(p, color || undefined, size || (free && allSizes.length ? (hasSizeStock(p) ? autoSize(p, color) : allSizes[0]) : undefined), 1, goCheckout);
   };
   // tapping a colour's photo picks that colour (its photo then comes first); a general photo just shows
   const pickPhoto = (i) => {
