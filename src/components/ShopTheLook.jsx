@@ -3,7 +3,7 @@ import Img from './Img';
 import { ArrowLeft, ArrowRight, Check, Pause, Play, X } from 'lucide-react';
 import { watchLooks, getLookColor, tryLookColor } from '../looks';
 import { auth, googleProvider } from '../firebase';
-import { signInWithPopup } from 'firebase/auth';
+import { googleSignIn } from '../googleSignIn';
 import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor } from '../data/catalog';
 
 // Home page "Shop the Look" (Classic theme, between the Men's and Women's rails). Models (looks/{id}, made in
@@ -160,7 +160,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     // the login may still be loading right after the page opens: wait for it before asking to sign in
     try { if (auth.authStateReady) await auth.authStateReady(); } catch (e) { /* old SDK */ }
     if (!auth.currentUser) {
-      try { await signInWithPopup(auth, googleProvider); } catch (e) { setTryMsg({ type: 'err', text: 'Sign in with Google to try colours on the model.' }); return; }
+      try { await googleSignIn(auth, googleProvider); } catch (e) { if (e && e.code === 'auth/popup-closed-by-user') return; setTryMsg({ type: 'err', text: 'Sign in with Google to try colours on the model.' }); return; }
     }
     const o = offer; setTrying({ at: Date.now() }); setTryMsg(null); hold();
     try {

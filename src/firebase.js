@@ -6,7 +6,9 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 // apiKey: Firebase Console -> Project settings -> Your apps -> Config theke COPY-PASTE koro (hat e type korbe na)
 const firebaseConfig = {
   apiKey: "AIzaSyDAiO5aF_CfN1jMZKngS1lHCTp_I04SeL0",
-  authDomain: "kyvro-admin-auth.firebaseapp.com",
+  // on www.dorzi.store the Google sign-in page says "continue to www.dorzi.store" (vercel.json sends /__/auth/* and
+  // /__/firebase/* to kyvro-admin-auth.firebaseapp.com); everywhere else (localhost, vercel.app) the Firebase address
+  authDomain: (typeof window !== "undefined" && window.location.hostname === "www.dorzi.store") ? "www.dorzi.store" : "kyvro-admin-auth.firebaseapp.com",
   projectId: "kyvro-admin-auth",
   storageBucket: "kyvro-admin-auth.firebasestorage.app",
   messagingSenderId: "26731438378",

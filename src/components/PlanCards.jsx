@@ -103,11 +103,14 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
                 {cfg.discount > 0 && endsOf(cfg) && (() => {
                   const e = endsOf(cfg);
                   return (
-                    <div className={`mt-3 mx-auto w-fit rounded-2xl border px-4 py-2 ${e.urgent ? 'border-red-500/50 bg-red-500/10' : isDarkMode ? 'border-[#D4AF37]/40 bg-[#D4AF37]/10' : 'border-[#D4AF37]/50 bg-[#D4AF37]/10'}`}>
-                      <p className={`flex items-center justify-center gap-1.5 text-lg sm:text-xl font-extrabold leading-tight ${e.urgent ? 'text-red-600' : isDarkMode ? 'text-[#E9CB6B]' : 'text-[#9A7A16]'}`}>
-                        <Hourglass size={18} className={e.urgent ? 'motion-safe:animate-pulse' : ''} />{e.left}
+                    // one wide red line: "34 days left · Offer ends 15 Jan 2027" (Evan, 12 Dec 2026)
+                    <div className={`mt-3 w-full rounded-xl border px-3 py-2 ${isDarkMode ? 'border-red-500/50 bg-red-500/10' : 'border-red-300 bg-red-50'}`}>
+                      <p className={`flex flex-wrap items-center justify-center gap-x-1.5 text-[13px] sm:text-sm font-bold leading-snug ${isDarkMode ? 'text-red-400' : 'text-red-600'}`}>
+                        <Hourglass size={15} className={`shrink-0 ${e.urgent ? 'motion-safe:animate-pulse' : ''}`} />
+                        <span className="whitespace-nowrap">{e.left}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="whitespace-nowrap font-semibold">{e.date}</span>
                       </p>
-                      <p className={`text-[11px] mt-0.5 ${muted}`}>{e.date}</p>
                     </div>
                   );
                 })()}
