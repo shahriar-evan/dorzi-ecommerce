@@ -209,3 +209,13 @@ export const orderedSizes = (sizes, gender) => {
     return ia - ib;
   });
 };
+
+// Three Piece, Saree and Bags (Evan 13 Dec 2026): the customer never picks a size (one size / unstitched / one bag).
+// The size chips are hidden; the stock still lives per size, so the size with the most stock in the chosen colour is
+// used quietly for the cart, the order and the stock count. Size text is not shown to the customer for these.
+export const sizeFree = (p) => !!p && /three\s*piece|saree|sari|bags?\b/i.test(String(p.category || ''));
+export const autoSize = (p, color) => {
+  if (!hasSizeStock(p)) return undefined;
+  const list = orderedSizes(Object.keys(p.sizeStock), p.gender);
+  return list.map((s) => [s, stockFor(p, s, color)]).sort((a, b) => b[1] - a[1])[0]?.[0] || list[0];
+};

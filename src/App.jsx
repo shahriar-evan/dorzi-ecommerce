@@ -26,7 +26,7 @@ import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, c
 import { cleanPhone, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
-import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor } from './data/catalog';
+import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize } from './data/catalog';
 import QuickAdd from './components/QuickAdd';
 import FeaturedShops from './components/FeaturedShops';
 import heroBannerImg from './assets/hero-banner.webp';
@@ -760,8 +760,9 @@ export default function App() {
   const addToCart = (product, selectedColor, selectedSize, quantity = 1, goCheckout = false, look = null) => {
     const live = retail(product);
     if (!live) { alert('This product is not available in this shop.'); return; }
-    const size = selectedSize || (live.sizes && live.sizes[0]);
     const color = selectedColor || (live.colors && live.colors[0]);
+    // Three Piece / Saree / Bags: no size picked by the customer → the size with the most stock in that colour
+    const size = selectedSize || (sizeFree(live) && hasSizeStock(live) ? autoSize(live, color) : (live.sizes && live.sizes[0]));
     const cartItemId = `${product.id}-${color || 'default'}-${size || 'default'}`;
 
     // Never allow more than what is in stock (for that size, and that color when colors have their own stock)
@@ -769,7 +770,7 @@ export default function App() {
     const available = stockFor(live, size, color);
     const inCart = cart.filter(i => i.id === product.id && i.selectedSize === size && (!byColor || i.selectedColor === color)).reduce((sum, i) => sum + i.quantity, 0);
     const canAdd = Math.max(0, available - inCart);
-    const sizeText = `${hasSizeStock(live) && size ? ` in size ${size}` : ''}${byColor && color ? `, ${color}` : ''}`;
+    const sizeText = `${hasSizeStock(live) && size && !sizeFree(live) ? ` in size ${size}` : ''}${byColor && color ? `, ${color}` : ''}`;
     if (canAdd <= 0) {
       alert(color && supplierOutFor(live, color) ? `Sorry, ${color} is out of stock right now. Please choose another colour.` : `Sorry, no more units are available${sizeText}.`);
       return;

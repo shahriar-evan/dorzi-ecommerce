@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import Img from './Img';
 import { ShoppingBag, X, ChevronRight, Trash2 } from 'lucide-react';
 import { deliveryNote, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
+import { sizeFree } from '../data/catalog';
 
 export default function CartDrawer({ storeSettings, cart, formatPrice, isDarkMode, removeFromCart, setCurrentView, setIsCartOpen, subtotal, discount = 0, discountLabel = '', lookOff = 0, reward = null, updateCartQty }) {
   const panelRef = useRef(null);
@@ -53,7 +54,7 @@ export default function CartDrawer({ storeSettings, cart, formatPrice, isDarkMod
                       <div className="flex-1">
                         <h4 className="text-sm font-medium line-clamp-1">{item.name}</h4>
                         <p className="text-xs text-[#D4AF37] mt-0.5">{formatPrice(item.price)}</p>
-                        <p className="text-[11px] text-gray-400 mt-1">Color: {item.selectedColor} | Size: {item.selectedSize}</p>
+                        <p className="text-[11px] text-gray-400 mt-1">Color: {item.selectedColor}{item.selectedSize && !sizeFree(item) ? ` | Size: ${item.selectedSize}` : ''}</p>
                         
                         <div className="flex justify-between items-center mt-3">
                           <div className={`flex items-center border rounded ${isDarkMode ? 'border-gray-700 bg-[#121212]' : 'border-gray-300 bg-white'}`}>

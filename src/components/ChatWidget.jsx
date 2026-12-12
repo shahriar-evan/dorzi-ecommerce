@@ -4,7 +4,7 @@ import { MessageCircle, X, Send, Truck, Clock, Wallet, RotateCcw, PackageSearch,
 import { WhatsAppIcon } from './WhatsAppButton';
 import { sendLead } from '../crmStore';
 import { WHATSAPP_NUMBER, deliveryNote, ONLINE_PAY_ON } from '../data/shopConfig';
-import { totalStock, supplierOutFor, productColors, imageFor, stockForColor, stockForSize, hasSizeStock } from '../data/catalog';
+import { totalStock, supplierOutFor, productColors, imageFor, stockForColor, stockForSize, hasSizeStock, sizeFree } from '../data/catalog';
 
 // The website's help chat (bottom-right button).
 //  - Quick buttons (delivery charge / time, Cash on Delivery, returns) answer here in the browser: free, no AI.
@@ -118,7 +118,7 @@ export function colourFromText(p, q) {
 }
 
 // in-stock sizes of a product (all its sizes when it keeps no stock per size)
-const sizesInStock = (p) => (Array.isArray(p.sizes) ? p.sizes.filter(Boolean) : []).filter((z) => !hasSizeStock(p) || stockForSize(p, z) > 0);
+const sizesInStock = (p) => (sizeFree(p) ? [] : Array.isArray(p.sizes) ? p.sizes.filter(Boolean) : []).filter((z) => !hasSizeStock(p) || stockForSize(p, z) > 0);
 
 // in-stock products of this page, one short line each: id|name|category|price|colours|sizes
 function catalogText(products) {

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Img from './Img';
 import { X } from 'lucide-react';
-import { hasSizeStock, hasColorStock, colorLimited, orderedSizes, productColors, imageFor, stockFor, stockForColor, stockForSize, totalStock } from '../data/catalog';
+import { hasSizeStock, hasColorStock, colorLimited, orderedSizes, productColors, imageFor, stockFor, stockForColor, stockForSize, totalStock, sizeFree, autoSize } from '../data/catalog';
 
 // Small window that opens from the product cards: choose size, color and quantity, then add to cart / buy now.
 export default function QuickAdd({ product, goCheckout, onConfirm, onClose, formatPrice, isDarkMode }) {
@@ -16,6 +16,8 @@ export default function QuickAdd({ product, goCheckout, onConfirm, onClose, form
   const [size, setSize] = useState('');
   const [color, setColor] = useState(byColor ? firstColorFor('') : (colors[0] || ''));
   const [qty, setQty] = useState(1);
+  const free = sized && sizeFree(product); // Three Piece / Saree / Bags: size picked quietly
+  useEffect(() => { if (free) setSize(autoSize(product, color) || ''); }, [free, color, product]);
 
   const needsSize = sized && !size;
   const available = byColor
@@ -65,7 +67,7 @@ export default function QuickAdd({ product, goCheckout, onConfirm, onClose, form
           </div>
         )}
 
-        {sized && (
+        {sized && !free && (
           <div>
             <p className="text-xs font-semibold mb-2">Size: <span className="font-normal text-gray-500">{size || 'select a size'}</span></p>
             <div className="flex flex-wrap gap-2">

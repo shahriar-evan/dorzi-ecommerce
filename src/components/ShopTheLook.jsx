@@ -5,7 +5,7 @@ import { watchLooks, getLookColor, tryLookColor, lookWho } from '../looks';
 import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
-import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor } from '../data/catalog';
+import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor, sizeFree, autoSize } from '../data/catalog';
 
 // Home page "Shop the Look" (Classic theme, between the Men's and Women's rails). Models (looks/{id}, made in
 // Admin → Shop the Look) stand side by side: the one in the middle is sharp, the others step back. Tap a model to
@@ -15,7 +15,7 @@ let cache = null; // the looks, kept for the next visit to the home page
 
 function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
   const sized = hasSizeStock(p);
-  const sizes = sized ? orderedSizes(Object.keys(p.sizeStock), p.gender) : [];
+  const sizes = sized && !sizeFree(p) ? orderedSizes(Object.keys(p.sizeStock), p.gender) : [];
   const colors = productColors(p);
   // the colour the model wears (set in Admin) first, while it is in stock
   const color = pick.color || (worn && stockForColor(p, worn) > 0 ? worn : '') || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || '';
@@ -203,6 +203,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     const pick = picks[x.id] || {};
     const colors = productColors(p);
     const color = pick.color || (x.color && stockForColor(p, x.color) > 0 ? x.color : '') || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || undefined;
+    if (hasSizeStock(p) && sizeFree(p)) return { p, color, size: autoSize(p, color) };
     if (hasSizeStock(p) && !pick.size) return { need: p.name };
     return { p, color, size: hasSizeStock(p) ? pick.size : undefined };
   };
