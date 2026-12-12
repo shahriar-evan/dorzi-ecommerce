@@ -22,13 +22,13 @@ export async function makeAiPhoto({ source, view, kind, bg }) {
 }
 
 // Shop the Look (Owner / Manager): a model wearing these products, transparent PNG (OpenAI). sources = product photo URLs / data URLs.
-export async function makeAiLook({ sources, who, quality = 'medium', variant = 0, holdBag = 0, styleRef = '', sameFace = true, refShape = '', roles = [], fors = null, pose = '', poseText = '' }) {
+export async function makeAiLook({ sources, who, quality = 'medium', variant = 0, holdBag = 0, styleRef = '', sameFace = true, refShape = '', roles = [], fors = null, pose = '', poseText = '', styleHim = '', styleHer = '' }) {
   const user = auth.currentUser;
   if (!user) { const e = new Error('Please sign in again.'); e.code = 'auth'; throw e; }
   const r = await fetch('/api/plan?action=ai-photo', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
-    body: JSON.stringify({ view: 'look', sources, who, quality, variant, holdBag, roles, ...(fors ? { fors, pose } : {}), ...(poseText ? { poseText } : {}), ...(styleRef ? { styleRef, sameFace, refShape } : {}) }),
+    body: JSON.stringify({ view: 'look', sources, who, quality, variant, holdBag, roles, ...(fors ? { fors, pose, ...(styleHim ? { styleHim } : {}), ...(styleHer ? { styleHer } : {}), sameFace } : {}), ...(poseText ? { poseText } : {}), ...(styleRef ? { styleRef, sameFace, refShape } : {}) }),
   });
   let j = {};
   try { j = await r.json(); } catch (e) { /* not json */ }
