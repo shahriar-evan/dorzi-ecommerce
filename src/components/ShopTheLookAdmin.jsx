@@ -6,7 +6,7 @@ import { lookNameIdeas } from '../data/lookNames';
 import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX, COUPLE_SIDE_MAX, lookWho } from '../looks';
 import { makeAiLook, aiCutoutLook } from '../aiPhoto';
 import { prepareLookImage, lookFramed, reframeLook, toSendableJpeg } from '../utils/showcaseImage';
-import { totalStock, rankBySales, productColors, imageFor, stockForColor } from '../data/catalog';
+import { totalStock, rankBySales, productColors, imageFor, stockForColor, lookExtraPiece, lookSellIds } from '../data/catalog';
 
 // Admin → Shop the Look (Owner / Manager). A look = a full-body model picture (transparent) + the 1-6 store products
 // worn in it, each with a numbered pin on the picture. ✨ Make with AI (OpenAI) dresses a model in the picked products;
@@ -306,7 +306,11 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
   };
   // the same products as a saved look (in any order)
   const formProducts = form ? form.items.map((it) => byId[it.id]).filter(Boolean) : [];
-  const lookSupplier = form ? commonSupplier(formProducts, productCosts) : null;
+  // shoes / watches / wallets may come from the other supplier: they stay in the picture only (not sold, lookSellIds)
+  const lookSupplier = form ? commonSupplier(formProducts.filter((p) => !lookExtraPiece(p)), productCosts) : null;
+  const sellIds = form ? lookSellIds(form.items, byId) : [];
+  const pictureOnly = (it) => !!form && !sellIds.includes(String(it.id));
+  const pictureOnlyList = form ? form.items.filter(pictureOnly).map((it) => byId[it.id]).filter(Boolean) : [];
   const mixedSupplier = !!lookSupplier && lookSupplier.length === 0;
   const sameSet = form && form.items.length > 0 && (looks || []).find((l) => l.id !== form.id && l.items.length === form.items.length
     && form.items.every((it) => l.items.some((x) => x.id === it.id)));
@@ -332,7 +336,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
     setMsg((m) => m || { type: 'ok', text: `${done} look${done === 1 ? '' : 's'} ready for colour try-on.` });
   };
   // sup = only that supplier's products (Auto make never mixes SelfShop and ShopBase BD in one look)
-  const okSup = (p, sup) => !sup || suppliersOf(p, productCosts).includes(sup);
+  const okSup = (p, sup) => !sup || lookExtraPiece(p) || suppliersOf(p, productCosts).includes(sup); // a shoe / watch from the other one = picture only
   const autoPlan = (sup) => {
     const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && MEN_SIDE(p) && totalStock(p) > 0 && okSup(p, sup)));
     const of = (k) => pool.filter((p) => pieceKind(p) === k);
@@ -601,7 +605,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
                             <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="block max-w-full font-semibold truncate text-left hover:underline" title="See the photos big">{p.name}</button>
                           ) : <p className="font-semibold truncate">{`Product ${it.id} (deleted)`}</p>}
                           {isCoupleForm && <button type="button" onClick={() => flipSide(i)} title="Move to the other person" className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${sideOf(it) === 'her' ? 'bg-pink-500/15 text-pink-600' : 'bg-sky-500/15 text-sky-700'}`}>{sideOf(it) === 'her' ? 'For her' : 'For him'} ⇄</button>}
-                          {p && suppliersOf(p, productCosts).length > 0 && <span className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${mixedSupplier ? 'bg-red-500/15 text-red-600' : 'bg-gray-500/10 text-gray-500'}`}>{suppliersOf(p, productCosts).join(' / ')}</span>}
+                          {p && suppliersOf(p, productCosts).length > 0 && <span className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${pictureOnly(it) ? 'bg-amber-500/15 text-amber-700' : mixedSupplier && !lookExtraPiece(p) ? 'bg-red-500/15 text-red-600' : 'bg-gray-500/10 text-gray-500'}`}>{suppliersOf(p, productCosts).join(' / ')}{pictureOnly(it) ? ' · picture only, not sold' : ''}</span>}
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -678,8 +682,13 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
               </div>
               {mixedSupplier && (
                 <div className="rounded border border-red-400 bg-red-500/10 p-2.5 text-xs text-red-600 font-semibold">
-                  ⚠ Different suppliers: {SUPPLIERS.map(([, n]) => [n, formProducts.filter((p) => { const s = suppliersOf(p, productCosts); return s.length === 1 && s[0] === n; })]).filter(([, l]) => l.length).map(([n, l]) => `${n} (${l.map((p) => p.name).join(', ')})`).join(' · ')}.
+                  ⚠ Different suppliers: {SUPPLIERS.map(([, n]) => [n, formProducts.filter((p) => { if (lookExtraPiece(p)) return false; const s = suppliersOf(p, productCosts); return s.length === 1 && s[0] === n; })]).filter(([, l]) => l.length).map(([n, l]) => `${n} (${l.map((p) => p.name).join(', ')})`).join(' · ')}.
                   {' '}One look = one supplier, so the order goes in one parcel. Remove the other supplier's products: ✨ Make with AI is off until then.
+                </div>
+              )}
+              {!mixedSupplier && pictureOnlyList.length > 0 && (
+                <div className="rounded border border-amber-400 bg-amber-500/10 p-2.5 text-xs text-amber-800">
+                  {pictureOnlyList.map((p) => p.name).join(', ')}: from the other supplier, so it stays in the picture only. Customers do not see it in this look's list and the full-look discount counts without it.
                 </div>
               )}
               {sameSet && <p className="text-xs text-[#B8921F] font-semibold">These products already have a look: {sameSet.name || 'Look'}. You can still make another one (other model / pose).</p>}

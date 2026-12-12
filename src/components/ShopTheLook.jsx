@@ -5,7 +5,7 @@ import { watchLooks, getLookColor, tryLookColor, lookWho } from '../looks';
 import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
-import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor, sizeFree, autoSize } from '../data/catalog';
+import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor, sizeFree, autoSize, lookSellIds } from '../data/catalog';
 
 // Home page "Shop the Look" (Classic theme, between the Men's and Women's rails). Models (looks/{id}, made in
 // Admin → Shop the Look) stand side by side: the one in the middle is sharp, the others step back. Tap a model to
@@ -77,7 +77,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look);
   // couple looks (a man + a woman, 15% off) in their own section (who 'couple')
   const listOf = (k) => (looks || []).filter((l) => l.active && lookWho(l) === k)
-    .map((l) => ({ ...l, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p) }))
+    .map((l) => { const sell = lookSellIds(l.items, byId); return { ...l, sellN: sell.length, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p && sell.includes(String(x.id))).map((x, k) => ({ ...x, n: k + 1 })) }; })
     .filter((l) => l.pieces.length > 0);
   const own = useMemo(() => listOf(who), [looks, byId, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const couples = useMemo(() => listOf('couple'), [looks, byId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -213,7 +213,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const pct = lookOffPercent(lookWho(look));
   const pctBn = pct === 15 ? '১৫%' : '১০%';
   const isCouple = lookWho(look) === 'couple';
-  const full = bundle && inStock.length === look.pieces.length && look.pieces.length === look.items.length && look.pieces.length >= 2;
+  const full = bundle && inStock.length === look.pieces.length && look.pieces.length === look.sellN && look.pieces.length >= 2;
   const off = full ? Math.floor((total * pct) / 100) : 0;
   const addList = (pieces, asLook) => {
     const list = pieces.map(ready).filter(Boolean);
