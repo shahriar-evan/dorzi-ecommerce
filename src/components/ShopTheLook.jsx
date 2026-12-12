@@ -66,16 +66,17 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
   // only ON looks with at least one piece this page sells
   // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look);
-  // couple looks (a man + a woman, 15% off) under the Couple tab of both sections
+  // couple looks (a man + a woman, 15% off) in their own section (who 'couple')
   const listOf = (k) => (looks || []).filter((l) => l.active && lookWho(l) === k)
     .map((l) => ({ ...l, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p) }))
     .filter((l) => l.pieces.length > 0);
   const own = useMemo(() => listOf(who), [looks, byId, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const couples = useMemo(() => listOf('couple'), [looks, byId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // tabs: All (default: couple looks first (15% off), then own looks, so a couple look shows without a tap) / Men's or Women's / Couple
-  const [tab, setTab] = useState('all');
-  const kind = !own.length ? 'couple' : !couples.length ? who : tab;
-  const shown = useMemo(() => (kind === 'couple' ? couples : kind === 'all' ? [...couples, ...own] : own), [kind, own, couples]);
+  // who 'couple' = its own section below Bags (id couple-looks); Men's / Women's sections show only their own looks,
+  // with a "Couple" tab that scrolls down to that section
+  const isCoupleSection = who === 'couple';
+  const shown = isCoupleSection ? couples : own;
+  const goCouple = () => { const el = document.getElementById('couple-looks'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   // pos = which look is in the middle (any whole number; the look is pos mod count). While dragging, drag = how far
   // (in looks) the finger / mouse has moved, so the ring follows it; on release it settles on the nearest look.
   const [pos, setPos] = useState(0);
@@ -97,7 +98,6 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const count = shown.length;
   const at = count ? ((pos % count) + count) % count : 0;
   const [chosen, setChosen] = useState({}); // pieces ticked for Add selected
-  const pickTab = (k) => { if (k === kind) return; setTab(k); setPos(0); setDrag(0); setFocus(false); setSwap({}); setOffer(null); setTryMsg(null); };
   useEffect(() => { setMsg(null); setHot(null); if (!trying) { setOffer(null); setTryMsg(null); } setChosen({}); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // turns by itself every 10 s; stops while the visitor is in the pieces panel (picking a size), for 8 s after they touch it, or with Pause
   const SPIN = 10000;
@@ -238,21 +238,23 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   };
 
   return (
-    <section className="w-full bg-white text-black border-t border-black/5" aria-label={who === 'women' ? "Shop the women's look" : 'Shop the look'}>
+    <section id={isCoupleSection ? 'couple-looks' : undefined} className="w-full bg-white text-black border-t border-black/5 scroll-mt-20"
+      aria-label={isCoupleSection ? 'Shop the couple look' : who === 'women' ? "Shop the women's look" : 'Shop the look'}>
       <style>{'@keyframes kyLookBar{from{width:0}to{width:100%}}@keyframes fadeIn{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}'}</style>
       <div className="max-w-[1500px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="relative px-4 sm:px-10 pt-10 pb-6 overflow-hidden">
-          <p className="text-[11px] font-bold tracking-[0.35em] text-[#B8921F]">SHOP THE LOOK</p>
-          <h2 className="mt-2 text-3xl sm:text-5xl font-serif font-bold">Wear the whole look.</h2>
-          <p className="mt-2 text-sm text-gray-500">Styled head to toe from Dorzi. Drag to turn, tap a model to see each piece. · ঘুরিয়ে দেখুন, মডেলে ট্যাপ করুন।</p>
-          {own.length > 0 && couples.length > 0 && (
-            <div className="mt-4 inline-flex rounded-full border border-black/15 p-1" role="tablist" aria-label="Looks">
-              {[['all', 'All looks'], [who, who === 'women' ? "Women's" : "Men's"], ['couple', 'Couple']].map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => pickTab(k)}
-                  className={`px-4 h-9 rounded-full text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5 ${kind === k ? 'bg-black text-white' : 'text-gray-600 hover:text-black'}`}>
-                  {label}{k === 'couple' && <span className={`px-1.5 py-0.5 rounded text-[9px] tracking-normal ${kind === k ? 'bg-[#D4AF37] text-black' : 'bg-[#D4AF37]/20 text-[#8A6D12]'}`}>15% OFF</span>}
-                </button>
-              ))}
+          <p className="text-[11px] font-bold tracking-[0.35em] text-[#B8921F]">{isCoupleSection ? 'COUPLE LOOKS · 15% OFF' : 'SHOP THE LOOK'}</p>
+          <h2 className="mt-2 text-3xl sm:text-5xl font-serif font-bold">{isCoupleSection ? 'Dress up together.' : 'Wear the whole look.'}</h2>
+          <p className="mt-2 text-sm text-gray-500">{isCoupleSection
+            ? 'His and her outfits styled as one. Take the whole couple look and save 15%. · দুজনের পুরো লুক একসাথে নিলে ১৫% ছাড়।'
+            : 'Styled head to toe from Dorzi. Drag to turn, tap a model to see each piece. · ঘুরিয়ে দেখুন, মডেলে ট্যাপ করুন।'}</p>
+          {!isCoupleSection && couples.length > 0 && (
+            <div className="mt-4 inline-flex rounded-full border border-black/15 p-1" aria-label="Looks">
+              <span className="px-4 h-9 rounded-full text-xs font-bold uppercase tracking-wider flex items-center bg-black text-white">{who === 'women' ? "Women's" : "Men's"}</span>
+              <button type="button" onClick={goCouple}
+                className="px-4 h-9 rounded-full text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5 text-gray-600 hover:text-black">
+                Couple <span className="px-1.5 py-0.5 rounded text-[9px] tracking-normal bg-[#D4AF37]/20 text-[#8A6D12]">15% OFF</span> <span aria-hidden="true">↓</span>
+              </button>
             </div>
           )}
 

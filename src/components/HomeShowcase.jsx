@@ -249,6 +249,8 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           variant={acc.key === 'Bags' ? 'straight' : 'curve'} hook={acc.key === 'Bags' ? 'straight' : 'wire'} sideView={acc.key === 'Bags' && bagSideOn(uploaded)}
           tone="blue" card="square" tabs={accTabs.length > 1 ? accTabs : null} activeTab={acc.key} onTab={setAccKey} />
       )}
+      {/* couple looks (him + her, 15% off) in their own section below Bags; Men's / Women's looks link down here */}
+      <ShopTheLook who="couple" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
 
       {view && (
         <RailQuickView items={view.items} index={view.index} hanging={view.hanging} setIndex={(i) => setView((v) => ({ ...v, index: i }))}
