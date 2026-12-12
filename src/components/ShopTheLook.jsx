@@ -405,7 +405,8 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
               </React.Fragment>
             ))}
           </div>
-          <div className="pt-5">
+          {/* whole look price + Add look: pinned to the panel's bottom on desktop so it shows from the start (Evan 13 Dec 2026) */}
+          <div className="pt-5 lg:sticky lg:bottom-10 lg:z-10 lg:bg-white lg:-mx-8 lg:px-8 lg:pb-3 lg:shadow-[0_-10px_14px_-12px_rgba(0,0,0,0.25),0_72px_0_0_#fff]">
             <div className="flex items-baseline justify-between text-sm">
               <span className="text-gray-500">{isCouple ? 'Whole couple look' : 'Whole look'}{inStock.length < look.pieces.length ? ` (${inStock.length} in stock)` : ''}</span>
               <span className="text-right">
@@ -417,6 +418,8 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
               className="mt-3 w-full h-12 rounded-lg bg-black text-white text-sm font-bold uppercase tracking-wider hover:bg-[#1a1a1a] disabled:opacity-40 flex items-center justify-center gap-2">
               {off > 0 ? <>{isCouple ? 'Add couple look' : 'Add full look'} · {pct}% off <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">Save {formatPrice(off)}</span></> : <>Add full look to cart <ArrowRight size={16} /></>}
             </button>
+          </div>
+          <div className="relative z-20">
             <div className="mt-3 flex items-center gap-2 text-[11px] text-gray-500"><span className="h-px flex-1 bg-black/10" />{full ? `Or tick pieces · select the whole look for ${pct}% off` : 'Or tick the pieces you want'}<span className="h-px flex-1 bg-black/10" /></div>
             {chosenList.length > 0 && (
               <div className="mt-2 flex items-baseline justify-between text-sm">
