@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Img from './Img';
 import { ArrowLeft, ArrowRight, Check, Pause, Play, X } from 'lucide-react';
 import { watchLooks, getLookColor, tryLookColor, lookWho } from '../looks';
+import { lookOutProducts } from '../productsStore';
 import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
@@ -72,7 +73,10 @@ function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, act
 export default function ShopTheLook({ products = [], formatPrice, addToCart, openProduct, bundle = true, who = 'men', onEdit = null }) {
   const [looks, setLooks] = useState(cache);
   useEffect(() => watchLooks((l) => { cache = l; setLooks(l); }), []);
-  const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
+  // sold-out pieces stay in their look with the same numbers: a product the stock check hid comes from lookOutProducts()
+  const [gone, setGone] = useState([]);
+  useEffect(() => { let on = true; lookOutProducts().then((l) => { if (on) setGone(l); }); return () => { on = false; }; }, []);
+  const byId = useMemo(() => ({ ...Object.fromEntries(gone.map((p) => [String(p.id), p])), ...Object.fromEntries(products.map((p) => [String(p.id), p])) }), [products, gone]);
   // only ON looks with at least one piece this page sells
   // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look);
   // couple looks (a man + a woman, 15% off) in their own section (who 'couple')
@@ -399,7 +403,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
               {isCouple && (k === 0 || (look.pieces[k - 1].for || 'him') !== (x.for || 'him')) && (
                 <p className="max-lg:hidden pt-4 -mb-2 text-[11px] font-bold tracking-[0.25em] text-[#B8921F]">{(x.for || 'him') === 'her' ? 'FOR HER' : 'FOR HIM'}</p>
               )}
-              <Piece forLabel={isCouple ? ((x.for || 'him') === 'her' ? 'For her' : 'For him') : ''} who={who} worn={x.color || ''} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
+              <Piece forLabel={isCouple ? ((x.for || 'him') === 'her' ? 'For her' : 'For him') : ''} who={who} worn={x.color || ''} n={x.n} p={x.p} onOpen={() => openProduct && !x.p.lookOut && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
                 active={hot === x.id} onHover={() => setHot(x.id)} formatPrice={formatPrice}
                 selected={!!chosen[x.id]} onSelect={() => setChosen((c) => ({ ...c, [x.id]: !c[x.id] }))} />
               </React.Fragment>

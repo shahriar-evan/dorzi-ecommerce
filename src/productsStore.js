@@ -29,11 +29,22 @@ const fixCategory = (p) => { const to = p && MERGED[String(p.category || "").tri
 
 // Customers: the approved products from the server's cached list (one request instead of ~260 Firestore reads per visit).
 // Resolves to the list, or rejects (then the caller watches Firestore as before).
+// Shop the Look: sold-out pieces whose product the stock check hid (shown as "Out of stock" in the look, never sold)
+let lookOutCache = null;
+let lookOutAsk = null;
+export function lookOutProducts() {
+  if (lookOutCache) return Promise.resolve(lookOutCache);
+  if (!lookOutAsk) lookOutAsk = fetch("/api/plan?action=catalog").then((r) => (r.ok ? r.json() : {}))
+    .then((j) => { lookOutCache = Array.isArray(j.lookOut) ? j.lookOut.map(fixCategory) : []; return lookOutCache; })
+    .catch(() => { lookOutAsk = null; return []; });
+  return lookOutAsk;
+}
 export async function loadCatalog() {
   const r = await fetch("/api/plan?action=catalog");
   if (!r.ok) throw new Error(`catalog ${r.status}`);
   const j = await r.json();
   const list = Array.isArray(j.products) ? j.products.map(fixCategory) : [];
+  if (Array.isArray(j.lookOut)) lookOutCache = j.lookOut.map(fixCategory);
   if (list.length) saveProductCache(list);
   return list;
 }
