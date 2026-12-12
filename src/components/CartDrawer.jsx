@@ -4,7 +4,7 @@ import { ShoppingBag, X, ChevronRight, Trash2 } from 'lucide-react';
 import { deliveryNote, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
 import { sizeFree } from '../data/catalog';
 
-export default function CartDrawer({ storeSettings, cart, formatPrice, isDarkMode, removeFromCart, setCurrentView, setIsCartOpen, subtotal, discount = 0, discountLabel = '', lookOff = 0, reward = null, updateCartQty }) {
+export default function CartDrawer({ storeSettings, cart, formatPrice, isDarkMode, removeFromCart, setCurrentView, setIsCartOpen, subtotal, discount = 0, discountLabel = '', lookOff = 0, lookLabel = 'Full look 10% off', reward = null, updateCartQty }) {
   const panelRef = useRef(null);
   // Touching / clicking anywhere outside the cart closes it, and that touch still works on the page underneath
   // (the dark backdrop does not block clicks, so a menu link, a product, etc. opens straight away).
@@ -82,7 +82,7 @@ export default function CartDrawer({ storeSettings, cart, formatPrice, isDarkMod
                   </div>
                   {lookOff > 0 && (
                     <div className="flex justify-between text-sm text-green-600 font-semibold">
-                      <span>Full look 10% off</span>
+                      <span>{lookLabel}</span>
                       <span>- {formatPrice(lookOff)}</span>
                     </div>
                   )}
