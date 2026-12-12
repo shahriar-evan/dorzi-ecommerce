@@ -6,7 +6,7 @@ import { lookNameIdeas } from '../data/lookNames';
 import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX, COUPLE_SIDE_MAX, lookWho } from '../looks';
 import { makeAiLook, aiCutoutLook } from '../aiPhoto';
 import { prepareLookImage, lookFramed, reframeLook, toSendableJpeg } from '../utils/showcaseImage';
-import { totalStock, rankBySales, productColors, imageFor, stockForColor, lookExtraPiece, lookSellIds } from '../data/catalog';
+import { totalStock, rankBySales, productColors, imageFor, stockForColor, lookExtraPiece, lookSellIds, lookOtherParcel } from '../data/catalog';
 
 // Admin → Shop the Look (Owner / Manager). A look = a full-body model picture (transparent) + the 1-6 store products
 // worn in it, each with a numbered pin on the picture. ✨ Make with AI (OpenAI) dresses a model in the picked products;
@@ -306,11 +306,12 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
   };
   // the same products as a saved look (in any order)
   const formProducts = form ? form.items.map((it) => byId[it.id]).filter(Boolean) : [];
-  // shoes / watches / wallets may come from the other supplier: they stay in the picture only (not sold, lookSellIds)
+  // shoes / watches / wallets may come from the other supplier: sold in the look too, as a 2nd parcel (lookOtherParcel)
   const lookSupplier = form ? commonSupplier(formProducts.filter((p) => !lookExtraPiece(p)), productCosts) : null;
   const sellIds = form ? lookSellIds(form.items, byId) : [];
   const pictureOnly = (it) => !!form && !sellIds.includes(String(it.id));
-  const pictureOnlyList = form ? form.items.filter(pictureOnly).map((it) => byId[it.id]).filter(Boolean) : [];
+  const otherParcel = form ? lookOtherParcel(form.items, byId) : [];
+  const secondParcel = (it) => otherParcel.some((p) => String(p.id) === String(it.id));
   const mixedSupplier = !!lookSupplier && lookSupplier.length === 0;
   const sameSet = form && form.items.length > 0 && (looks || []).find((l) => l.id !== form.id && l.items.length === form.items.length
     && form.items.every((it) => l.items.some((x) => x.id === it.id)));
@@ -605,7 +606,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
                             <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="block max-w-full font-semibold truncate text-left hover:underline" title="See the photos big">{p.name}</button>
                           ) : <p className="font-semibold truncate">{`Product ${it.id} (deleted)`}</p>}
                           {isCoupleForm && <button type="button" onClick={() => flipSide(i)} title="Move to the other person" className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${sideOf(it) === 'her' ? 'bg-pink-500/15 text-pink-600' : 'bg-sky-500/15 text-sky-700'}`}>{sideOf(it) === 'her' ? 'For her' : 'For him'} ⇄</button>}
-                          {p && suppliersOf(p, productCosts).length > 0 && <span className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${pictureOnly(it) ? 'bg-amber-500/15 text-amber-700' : mixedSupplier && !lookExtraPiece(p) ? 'bg-red-500/15 text-red-600' : 'bg-gray-500/10 text-gray-500'}`}>{suppliersOf(p, productCosts).join(' / ')}{pictureOnly(it) ? ' · picture only, not sold' : ''}</span>}
+                          {p && suppliersOf(p, productCosts).length > 0 && <span className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${pictureOnly(it) || secondParcel(it) ? 'bg-amber-500/15 text-amber-700' : mixedSupplier && !lookExtraPiece(p) ? 'bg-red-500/15 text-red-600' : 'bg-gray-500/10 text-gray-500'}`}>{suppliersOf(p, productCosts).join(' / ')}{pictureOnly(it) ? ' · picture only, not sold' : secondParcel(it) ? ' · 2nd parcel' : ''}</span>}
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -686,9 +687,9 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
                   {' '}One look = one supplier, so the order goes in one parcel. Remove the other supplier's products: ✨ Make with AI is off until then.
                 </div>
               )}
-              {!mixedSupplier && pictureOnlyList.length > 0 && (
+              {!mixedSupplier && otherParcel.length > 0 && (
                 <div className="rounded border border-amber-400 bg-amber-500/10 p-2.5 text-xs text-amber-800">
-                  {pictureOnlyList.map((p) => p.name).join(', ')}: from the other supplier, so it stays in the picture only. Customers do not see it in this look's list and the full-look discount counts without it.
+                  {otherParcel.map((p) => p.name).join(', ')}: from the other supplier. Sold in this look (pin, list, full-look discount), but it comes in a 2nd parcel, so the order pays 2 delivery charges.
                 </div>
               )}
               {sameSet && <p className="text-xs text-[#B8921F] font-semibold">These products already have a look: {sameSet.name || 'Look'}. You can still make another one (other model / pose).</p>}
