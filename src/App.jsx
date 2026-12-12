@@ -1766,7 +1766,7 @@ export default function App() {
       {currentView === 'tracking' && <OrderTracking customerUser={customerUser} onSignIn={handleCustomerSignIn} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
       {currentView === 'pricing' && (
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-          <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={choosePlan} busy={pricingBusy} />
+          <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={choosePlan} busy={pricingBusy} signedIn={!!customerUser} />
           <p className="mt-8 text-center text-xs text-gray-500">{customerUser ? `Signed in as ${customerUser.email}.` : 'Choose a plan, then sign in with Google to apply.'}</p>
         </div>
       )}

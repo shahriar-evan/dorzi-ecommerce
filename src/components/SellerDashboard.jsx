@@ -279,7 +279,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
 
   // ---- never applied: choose a plan first (like a pricing page) ----
   if (!seller && !plan) {
-    return <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={setPlan} />;
+    return <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={setPlan} signedIn />;
   }
 
   // Pro / Premium chosen before the shop opens: pay first, then the shop form (a running plan of that level or higher counts)
