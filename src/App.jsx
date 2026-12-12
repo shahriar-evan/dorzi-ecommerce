@@ -847,6 +847,9 @@ export default function App() {
   const productsByIdForParcels = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
   // Shop the Look full-look discount (main store only; the other discounts count only the rest of the products)
   const lookOff = shopCtx ? { amount: 0, base: 0, looks: [] } : lookOffFor(cart);
+  // the label: "Full look 10% off", "Couple look 15% off", or both kinds = "Look discount"
+  const lookPcts = [...new Set(cart.filter((i) => i.look && lookOff.looks.includes(i.look)).map((i) => (Number(i.lookPct) === 15 ? 15 : 10)))];
+  const lookLabel = lookPcts.length === 1 ? (lookPcts[0] === 15 ? 'Couple look 15% off' : 'Full look 10% off') : 'Look discount';
   // Automatic discount (rules are set by the Owner), taken off the product total, not the delivery charge
   const discountInfo = bestDiscount(subtotal - lookOff.base, storeSettings);
   const discount = discountInfo.amount;
@@ -886,7 +889,7 @@ export default function App() {
   const applyCoupon = (raw) => {
     const code = cleanCouponCode(raw);
     if (!code) { setCouponCode(''); setCouponMsg(null); return; }
-    if (lookOff.amount > 0) { setCouponCode(''); setCouponMsg({ type: 'err', text: 'A promo code cannot be used with the full look 10% off. · ফুল লুকের ছাড়ের সাথে প্রোমো কোড চলবে না।' }); return; }
+    if (lookOff.amount > 0) { setCouponCode(''); setCouponMsg({ type: 'err', text: 'A promo code cannot be used with the full look discount. · ফুল লুকের ছাড়ের সাথে প্রোমো কোড চলবে না।' }); return; }
     const c = findCoupon(code);
     if (!c) { setCouponCode(''); setCouponMsg({ type: 'err', text: 'This promo code is not valid. · প্রোমো কোডটি সঠিক নয়।' }); return; }
     if (subtotal - discount < c.minOrder) { setCouponCode(''); setCouponMsg({ type: 'err', text: `This code needs an order of at least ${formatPrice(c.minOrder)}.` }); return; }
@@ -1724,7 +1727,7 @@ export default function App() {
 
       {/* CART SLIDE-OVER DRAWER */}
       {quickAdd && <QuickAdd product={quickAdd.product} goCheckout={quickAdd.goCheckout} onConfirm={confirmQuickAdd} onClose={() => setQuickAdd(null)} formatPrice={formatPrice} isDarkMode={isDarkMode} />}
-      {isCartOpen && <CartDrawer storeSettings={storeSettings} cart={cart} formatPrice={formatPrice} isDarkMode={isDarkMode} removeFromCart={removeFromCart} setCurrentView={setCurrentView} setIsCartOpen={setIsCartOpen} subtotal={subtotal} discount={discount} discountLabel={discountLabel} lookOff={lookOff.amount} reward={reward} updateCartQty={updateCartQty} />}
+      {isCartOpen && <CartDrawer storeSettings={storeSettings} cart={cart} formatPrice={formatPrice} isDarkMode={isDarkMode} removeFromCart={removeFromCart} setCurrentView={setCurrentView} setIsCartOpen={setIsCartOpen} subtotal={subtotal} discount={discount} discountLabel={discountLabel} lookOff={lookOff.amount} lookLabel={lookLabel} reward={reward} updateCartQty={updateCartQty} />}
 
       <Suspense fallback={<PageLoading />}>
       {/* HOME VIEW */}
@@ -1777,7 +1780,7 @@ export default function App() {
       {currentView === 'account' && <AccountView sellFocus={sellFocus} sellPlan={sellPlan} products={products} isStaff={isAdminLoggedIn} customerUser={customerUser} displayName={displayName} photoURL={photoURL} activeTab={accountTab} setActiveTab={setAccountTab} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} onSaveProfile={handleSaveProfile} onCancelOrder={handleCancelMyOrder} myOrders={myOrders} savedProducts={savedProducts} toggleSaved={toggleSaved} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} setSelectedProduct={setSelectedProduct} />}
 
       {/* CHECKOUT (guest checkout, no login needed) */}
-      {currentView === 'checkout' && <CheckoutView lookOff={lookOff.amount} parcels={parcels} storeSettings={storeSettings} cart={cart} checkoutForm={checkoutForm} setCheckoutForm={setCheckoutForm} checkoutError={checkoutError} deliveryCharge={deliveryCharge} grandTotal={grandTotal} formatPrice={formatPrice} handleCheckoutSubmit={handleCheckoutSubmit} isDarkMode={isDarkMode} placingOrder={placingOrder} removeFromCart={removeFromCart} updateCartQty={updateCartQty} setCurrentView={setCurrentView} subtotal={subtotal} discount={discount} discountLabel={discountLabel} reward={reward} customerUser={customerUser} authReady={authReady} onSignIn={handleCustomerSignIn} couponsOn={couponsOn} couponCode={couponCode} couponAmount={couponAmount} couponPercent={appliedCoupon ? appliedCoupon.percent : 0} couponMsg={couponMsg} onApplyCoupon={applyCoupon} />}
+      {currentView === 'checkout' && <CheckoutView lookOff={lookOff.amount} lookLabel={lookLabel} parcels={parcels} storeSettings={storeSettings} cart={cart} checkoutForm={checkoutForm} setCheckoutForm={setCheckoutForm} checkoutError={checkoutError} deliveryCharge={deliveryCharge} grandTotal={grandTotal} formatPrice={formatPrice} handleCheckoutSubmit={handleCheckoutSubmit} isDarkMode={isDarkMode} placingOrder={placingOrder} removeFromCart={removeFromCart} updateCartQty={updateCartQty} setCurrentView={setCurrentView} subtotal={subtotal} discount={discount} discountLabel={discountLabel} reward={reward} customerUser={customerUser} authReady={authReady} onSignIn={handleCustomerSignIn} couponsOn={couponsOn} couponCode={couponCode} couponAmount={couponAmount} couponPercent={appliedCoupon ? appliedCoupon.percent : 0} couponMsg={couponMsg} onApplyCoupon={applyCoupon} />}
 
       {/* ORDER CONFIRMATION */}
       {['privacy', 'terms', 'refund'].includes(currentView) && <PolicyPages page={currentView} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
