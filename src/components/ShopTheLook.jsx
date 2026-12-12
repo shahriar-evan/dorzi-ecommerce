@@ -21,6 +21,10 @@ function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, act
   const color = pick.color || (worn && stockForColor(p, worn) > 0 ? worn : '') || colors.find((c) => stockForColor(p, c) > 0) || colors[0] || '';
   const out = totalStock(p) <= 0;
   const left = (s) => stockFor(p, s, color);
+  // many colours / designs: 3 shown (the picked one always among them), the rest under More
+  const [allCols, setAllCols] = useState(false);
+  const fold = colors.length > 4 && !allCols;
+  const shownCols = fold ? [...colors.slice(0, 3), ...(colors.indexOf(color) >= 3 ? [color] : [])] : colors;
   return (
     <div id={`look-piece-${who}-${p.id}`} onMouseEnter={onHover} className={`py-4 flex gap-3 transition max-lg:min-w-[86%] max-lg:snap-start max-lg:pr-4 max-lg:mr-4 max-lg:border-r lg:border-b border-black/10 ${active ? 'bg-[#D4AF37]/10 lg:-mx-3 lg:px-3 rounded-lg' : ''}`}>
       <div className="relative w-20 h-24 shrink-0 rounded-md overflow-hidden bg-[#f1f1f0]">
@@ -38,10 +42,15 @@ function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, act
         </p>
         {out ? <p className="mt-1 text-xs font-bold text-red-600">Out of stock</p> : (
           <div className="mt-1.5 flex flex-wrap gap-1">
-            {colors.length > 1 && colors.map((c) => (
+            {colors.length > 1 && shownCols.map((c) => (
               <button key={c} type="button" disabled={stockForColor(p, c) <= 0} onClick={() => { setPick({ ...pick, color: c, size: '' }); if (onColor) onColor(c); }}
                 className={`px-2 py-0.5 rounded-full border text-[11px] disabled:opacity-30 disabled:line-through ${color === c ? 'border-black bg-black text-white' : 'border-gray-300'}`}>{c}</button>
             ))}
+            {colors.length > 4 && (
+              <button type="button" onClick={() => setAllCols((v) => !v)} className="px-2 py-0.5 rounded-full border border-dashed border-gray-400 text-[11px] font-semibold text-gray-600">
+                {allCols ? 'Less ▴' : `More (${colors.length - shownCols.length}) ▾`}</button>
+            )}
+            {sizes.length > 0 && <span className="basis-full h-0" />}
             {sizes.map((s) => (
               <button key={s} type="button" disabled={left(s) <= 0} onClick={() => setPick({ ...pick, color, size: s })}
                 className={`min-w-[2rem] px-1.5 py-0.5 rounded border text-[11px] font-semibold disabled:opacity-30 disabled:line-through ${pick.size === s ? 'border-[#D4AF37] bg-[#D4AF37] text-black' : 'border-gray-300'}`}>{s}</button>

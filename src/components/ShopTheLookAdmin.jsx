@@ -233,6 +233,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const [sameFace, setSameFace] = useState(true);
   const [refShape, setRefShape] = useState(''); // keep the style photo's face (only photos the shop may use)
   const [styleRef, setStyleRef] = useState(''); // optional model photo whose pose / angle / styling the AI copies (not its face or clothes)
+  const [openCols, setOpenCols] = useState({}); // product id → all colours shown (else 3 + More)
   const [touched, setTouched] = useState(false); // ✕ or a colour change in this edit: a new picture can be made
   // a saved look keeps its picture until its products change: a new product or another colour = make a new picture
   const savedLook = form && form.id ? (looks || []).find((l) => l.id === form.id) : null;
@@ -572,10 +573,14 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
-                              {productColors(p).map((c) => (
+                              {(() => { const cols = productColors(p); const cur = it.color || cols[0]; const open = openCols[it.id]; const fold = cols.length > 4 && !open;
+                                return [...(fold ? [...cols.slice(0, 3), ...(cols.indexOf(cur) >= 3 ? [cur] : [])] : cols).map((c) => (
                                 <button key={c} type="button" onClick={() => setItemColor(p.id, c)}
                                   className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold disabled:opacity-50 ${(it.color || productColors(p)[0]) === c ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'} ${stockForColor(p, c) <= 0 ? 'line-through opacity-60' : ''}`}>{c}</button>
-                              ))}
+                              )), cols.length > 4 && (
+                                <button key="__more" type="button" onClick={() => setOpenCols((o) => ({ ...o, [it.id]: !o[it.id] }))} className="px-2 py-0.5 rounded-full border border-dashed border-gray-400 text-[10px] font-semibold text-gray-500">
+                                  {open ? 'Less ▴' : `More (${cols.length - (cols.indexOf(cur) >= 3 ? 4 : 3)}) ▾`}</button>
+                              )]; })()}
                             </div>
                           )}
                           {(() => {
@@ -654,7 +659,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
             </div>
               {picLocked ? (
                 <div className={`rounded border p-3 text-xs space-y-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
-                  <p className="text-gray-500">This look is saved, so its picture stays as it is. For a new picture, remove a product (✕) or pick another colour: ✨ Make with AI shows up.</p>
+                  <p className="text-gray-500">This look is saved, so its picture stays as it is. Want a new picture with the same products (another pose / style, or your own words)?</p>
+                  <button type="button" onClick={() => { setTouched(true); setMsg(null); }}
+                    className="mr-2 px-4 py-2 rounded bg-gradient-to-b from-[#E9CB6B] to-[#B8921F] text-black text-xs font-bold uppercase inline-flex items-center gap-1.5"><Sparkles size={14} /> Make a new picture with AI</button>
                   <button type="button" onClick={async () => { const l = (looks || []).find((x) => x.id === form.id); if (!l) return; if (!(await askConfirm(`Delete the look "${l.name || 'Look'}"?`, { danger: true, confirmText: 'Delete' }))) return; try { await deleteLook(l.id); setForm(null); } catch (e) { alert(e.message); } }}
                     className="px-4 py-2 rounded border border-red-400 text-red-500 text-xs font-bold uppercase">Delete this look</button>
                 </div>
