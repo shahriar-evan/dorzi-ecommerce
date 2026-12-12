@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Img from './Img';
 import { askConfirm, askInput } from './AlertCenter';
-import { ORDER_STATUSES, DELIVERY_AREA_BN } from '../data/shopConfig';
+import { ORDER_STATUSES, DELIVERY_AREA_BN, parcelGroups, splitByParcel, toBanglaDigits } from '../data/shopConfig';
 import { requestDelivered, confirmDelivered, rejectDelivered } from '../orders';
 import { updateOrderStatus, isPaidOrder, requestCancelOrder, declineCancelRequest, markOrderPaid, markOrderReturned, deleteOrders, watchOrderSupply, markSupplierOrdered, unmarkSupplierOrdered, supplierKey } from '../orders';
 import { formatDateTime, toDate } from '../utils/dates';
@@ -10,7 +10,7 @@ import { watchBlocked, blockPhone, blockEmail, unblockPhone, unblockEmail } from
 import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent } from '../data/priceCheck';
 import { watchPlans, watchPromos } from '../storeSettings';
 import { watchLooks } from '../looks';
-import { lookSellIds } from '../data/catalog';
+import { lookSellIds, sizeFree } from '../data/catalog';
 import { watchAllShops } from '../shops';
 import { courierVerdict, checkCourierMany } from '../courierCheck';
 
@@ -383,6 +383,38 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
     const toCollect = o.paymentStatus === 'Paid' ? 0 : Math.max(0, o.total - (Number(o.advancePaid) || 0));
     lines.push(`Payment: ${o.paymentMethod} (${o.paymentStatus})`, `Collect from customer: ${money(toCollect)}`);
     return lines.join('\n');
+  };
+  // Evan 13 Dec 2026: a ready Bangla message for the customer's WhatsApp (one click opens WhatsApp with it; it can be
+  // edited there before Send): order, products, what is paid / left, and with 2+ parcels how much each delivery man gets
+  const customerWaText = (o) => {
+    const tk = (n) => `৳${Number(n || 0).toLocaleString('en-US')}`;
+    const items = o.items || [];
+    const lines = [`আসসালামু আলাইকুম ${o.customer?.name || ''},`, `Dorzi (দর্জি) তে আপনার অর্ডার ${o.orderNumber} কনফার্ম হয়েছে। ধন্যবাদ!`, '', 'পণ্য:'];
+    items.forEach((it, i) => {
+      const noSize = productsById[String(it.id)] && sizeFree(productsById[String(it.id)]); // Three Piece / Saree / Bags: size hidden
+      const bits = [it.color, it.size && it.size !== 'Standard' && !noSize ? `Size ${it.size}` : ''].filter(Boolean).join(', ');
+      lines.push(`${toBanglaDigits(i + 1)}. ${it.name}${bits ? ` (${bits})` : ''} × ${it.quantity}`);
+    });
+    lines.push('', `মোট: ${tk(o.total)}${Number(o.shipping) > 0 ? ` (ডেলিভারি চার্জ ${tk(o.shipping)} সহ)` : ' (ডেলিভারি ফ্রি)'}`);
+    const paid = o.paymentStatus === 'Paid';
+    const adv = Number(o.advancePaid) || 0;
+    const due = paid ? 0 : Math.max(0, (Number(o.total) || 0) - adv);
+    if (paid) lines.push('পুরো টাকা অনলাইনে পরিশোধ হয়েছে। পণ্য হাতে পেলে আর কিছু দিতে হবে না।');
+    else if (adv > 0) lines.push(`ডেলিভারি চার্জ ${tk(adv)} পরিশোধ হয়েছে। বাকি ${tk(due)} পণ্য হাতে পেয়ে দিবেন।`);
+    else lines.push(`পণ্য হাতে পেয়ে ${tk(due)} দিবেন।`);
+    const groups = parcelGroups(items, productsById);
+    if (groups.length > 1) {
+      const parts = splitByParcel(due, groups);
+      lines.push('', `আপনার পণ্যগুলো ${toBanglaDigits(groups.length)}টি আলাদা Warehouse থেকে ${toBanglaDigits(groups.length)}টি পার্সেলে আসবে:`);
+      groups.forEach((g, i) => lines.push(`পার্সেল ${toBanglaDigits(i + 1)}: ${g.names.join(', ')}${due > 0 ? ` → এই পার্সেলের ডেলিভারি ম্যানকে ${tk(parts[i])}` : ''}`));
+      if (due > 0) lines.push('পার্সেল আলাদা আলাদা আসবে, তাই টাকাও আলাদা দিবেন। পুরো টাকা একজনকে দিবেন না।');
+    }
+    lines.push('', 'কোনো প্রশ্ন থাকলে এখানেই মেসেজ দিন।', 'Dorzi · দর্জি');
+    return lines.join('\n');
+  };
+  const customerWaLink = (o) => {
+    const d = String(o.customer?.phone || '').replace(/\D/g, '').replace(/^88/, '');
+    return d.length >= 10 ? `https://wa.me/88${d}?text=${encodeURIComponent(customerWaText(o))}` : '';
   };
   const copyOrder = async (o) => {
     const text = orderText(o);
@@ -802,6 +834,10 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
               <button type="button" onClick={() => copyOrder(o)} className={`${btn} ${copiedId === o.id ? 'bg-green-600 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
                 {copiedId === o.id ? 'Copied ✓' : 'Copy order details'}
               </button>
+              {customerWaLink(o) && (
+                <a href={customerWaLink(o)} target="_blank" rel="noopener noreferrer" title="Opens WhatsApp with the order message for this customer (parcels and amounts included). Edit it there if needed, then Send."
+                  className={`${btn} bg-[#25D366] text-white hover:opacity-90 inline-flex items-center`}>WhatsApp customer</a>
+              )}
               {!priceCheck(o).ok && (
                 <div className="w-full p-2 rounded bg-red-600/10 text-red-500 text-[11px]">
                   <p className="font-bold">The prices in this order do not match the store. The customer may have changed them. Check before confirming:</p>
