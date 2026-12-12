@@ -219,3 +219,21 @@ export const autoSize = (p, color) => {
   const list = orderedSizes(Object.keys(p.sizeStock), p.gender);
   return list.map((s) => [s, stockFor(p, s, color)]).sort((a, b) => b[1] - a[1])[0]?.[0] || list[0];
 };
+
+// Shop the Look, one look = one supplier (Evan 13 Dec 2026): a shoe / watch / wallet from the other supplier may stay in the
+// picture, but it is not sold with that look (no pin, not in the panel, not in the full-look discount), so an order never
+// needs two parcels. Supplier here = the product photo's host (public anyway); unknown host = sold.
+export const photoSupplier = (p) => {
+  const t = JSON.stringify(p ? [p.image, p.images, p.colorImages] : '');
+  return /selfshop/i.test(t) ? 'SelfShop' : /shop\s*base/i.test(t) ? 'ShopBase BD' : '';
+};
+export const lookExtraPiece = (p) => !!p && /\b(shoes|watches|wallets)\b/i.test(`${p.gender || ''} ${p.category || ''}`);
+// the ids of a look's items that are sold with it (byId: product id -> product)
+export function lookSellIds(items, byId) {
+  const list = (items || []).map((it) => String(it.id));
+  const count = {};
+  list.forEach((id) => { const p = byId[id]; const s = p && !lookExtraPiece(p) ? photoSupplier(p) : ''; if (s) count[s] = (count[s] || 0) + 1; });
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b))[0];
+  if (!main) return list;
+  return list.filter((id) => { const p = byId[id]; if (!p || !lookExtraPiece(p)) return true; const s = photoSupplier(p); return !s || s === main; });
+}

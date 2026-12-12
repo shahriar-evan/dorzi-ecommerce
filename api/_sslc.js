@@ -11,6 +11,7 @@
 
 import crypto from 'node:crypto';
 import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue, lookOffPercent } from '../src/data/priceCheck.js';
+import { lookSellIds } from '../src/data/catalog.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID || 'kyvro-admin-auth';
 export const SITE = (process.env.SITE_URL || 'https://www.dorzi.store').replace(/\/$/, '');
@@ -131,8 +132,12 @@ export async function verifyOrderPrices(order) {
   if (order.lookOff && Array.isArray(order.lookOff.looks)) {
     const ids = order.lookOff.looks.map(String).filter((id) => /^look-[0-9]{10,16}$/.test(id)).slice(0, 5);
     const docs = await Promise.all(ids.map((id) => getDocument(`looks/${id}`)));
+    // a shoe / watch / wallet from the other supplier is only in the picture, not sold with the look (lookSellIds)
+    const need = [...new Set(docs.flatMap((d) => (d && d.items) || []).map((it) => String(it.id)))].filter((id) => !productsById[id] && /^[A-Za-z0-9_-]{1,60}$/.test(id));
+    const got = await Promise.all(need.map((id) => getDocument(`products/${id}`)));
+    const all = { ...productsById, ...Object.fromEntries(need.map((id, i) => [id, got[i]]).filter(([, p]) => p)) };
     lookItems = Object.fromEntries(ids.map((id, i) => [id, docs[i] && docs[i].active !== false
-      ? { ids: (docs[i].items || []).map((it) => String(it.id)), pct: lookOffPercent(docs[i].who) } : { ids: [], pct: 10 }]));
+      ? { ids: lookSellIds(docs[i].items || [], all), pct: lookOffPercent(docs[i].who) } : { ids: [], pct: 10 }]));
   }
   return checkOrderPrices(order, productsById, shop, visible, promos, lookItems);
 }

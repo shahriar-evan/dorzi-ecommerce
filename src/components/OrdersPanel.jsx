@@ -10,6 +10,7 @@ import { watchBlocked, blockPhone, blockEmail, unblockPhone, unblockEmail } from
 import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent } from '../data/priceCheck';
 import { watchPlans, watchPromos } from '../storeSettings';
 import { watchLooks } from '../looks';
+import { lookSellIds } from '../data/catalog';
 import { watchAllShops } from '../shops';
 import { courierVerdict, checkCourierMany } from '../courierCheck';
 
@@ -73,7 +74,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   // the looks (only when a Pending order has a full-look discount)
   const [lookItems, setLookItems] = useState(null);
   const needLooks = orders.some((o) => o.status === 'Pending' && o.lookOff);
-  useEffect(() => (needLooks ? watchLooks((l) => setLookItems(Object.fromEntries(l.map((x) => [x.id, { ids: (x.items || []).map((it) => String(it.id)), pct: lookOffPercent(x.who) }])))) : undefined), [needLooks]);
+  useEffect(() => (needLooks ? watchLooks((l) => setLookItems(Object.fromEntries(l.map((x) => [x.id, { items: x.items || [], pct: lookOffPercent(x.who) }])))) : undefined), [needLooks]);
   // Courier history badge (BD Courier, api/plan.js?action=courier-check) on open orders of the last 7 days.
   // Saved answers are reused (30 days); new numbers use the team's daily check limit, at most 10 per open.
   const [courier, setCourier] = useState({});
@@ -113,7 +114,8 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   const priceCheck = (o) => {
     if (o.status !== 'Pending' || !products.length) return { ok: true, problems: [] };
     const shop = o.shop ? shops[o.shop] : null;
-    return checkOrderPrices(o, productsById, shop, orderVisibleIds(o, shop, productsById, plans), promos, lookItems);
+    return checkOrderPrices(o, productsById, shop, orderVisibleIds(o, shop, productsById, plans), promos,
+      lookItems && Object.fromEntries(Object.entries(lookItems).map(([k, v]) => [k, { ids: lookSellIds(v.items, productsById), pct: v.pct }])));
   };
 
   // ---- Dropshipping: cost, profit and the text to paste into the supplier's site ----
