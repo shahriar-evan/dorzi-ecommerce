@@ -64,10 +64,10 @@ const TAIL = 'TEXT ON THE CLOTHES: any words, letters, numbers or logos printed 
   + 'keep that area as in the picture rather than inventing letters. Do not add, translate or invent any other text, logo or brand name. No other clothing, bag, hat, glasses, jewellery or accessory that is not in the pictures '
   + '(if no trousers or shoes are given, use plain simple neutral ones). '
   + 'Fully TRANSPARENT background: no floor, no wall, no shadow on the ground, no props, no text, no watermark. Ultra sharp, premium e-commerce campaign quality.';
-const lookPrompt = (who, n, v = 0, bag = 0, roles = []) => {
+const lookPrompt = (who, n, v = 0, bag = 0, roles = [], own = '') => {
   const person = who === 'women' ? `a young South Asian woman in her twenties, ${WOMEN[v % WOMEN.length]}` : `a young South Asian man in his twenties, ${MEN[v % 4]}`;
   const hasBag = who === 'women' && bag >= 1 && bag <= n;
-  const pose = hasBag ? BAG_POSES[Math.floor(v / 4) % BAG_POSES.length](bag) + BAG_RULE
+  const pose = own ? `POSE AND STYLE: ${own}${hasBag ? ` (holding the bag from input picture ${bag}${BAG_RULE})` : ''}` : hasBag ? BAG_POSES[Math.floor(v / 4) % BAG_POSES.length](bag) + BAG_RULE
       : (who === 'women' ? WOMEN_POSES : POSES)[Math.floor(v / 4) % 4];
   const frame = 'full body from head to shoes, centred, with some empty space above the head and below the feet';
   const outer = roles.indexOf('outer') + 1;
@@ -115,7 +115,16 @@ const COUPLE_POSES = {
   hands: 'standing side by side holding hands, bodies turned slightly toward each other, both looking at the camera with relaxed smiles',
   side: 'standing side by side shoulder to shoulder, relaxed and confident, both looking at the camera',
   look: 'standing close facing slightly toward each other, looking into each other\'s eyes with gentle smiles, his hand in his pocket',
+  walk: 'walking toward the camera hand in hand, mid-step, relaxed and happy, both looking ahead',
+  back: 'standing back to back, arms crossed loosely, both turning their heads toward the camera with confident smiles',
+  lean: 'standing side by side, her head resting lightly on his shoulder, his arm around her waist, both looking at the camera',
+  hug: 'he stands just behind her with his arms wrapped gently around her waist, both smiling at the camera',
+  laugh: 'standing close and laughing together naturally, a candid happy moment, bodies turned toward each other',
+  twirl: 'he holds her raised hand as she turns in a playful twirl, both smiling, full outfits clearly visible',
+  forehead: 'standing close facing each other, foreheads gently touching, eyes closed, soft romantic mood',
 };
+// the Admin's own words for the pose / style (team only): one line, plain text, at most 240 characters
+const ownPose = (t) => String(t || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
 const listOf = (nums) => (nums.length === 1 ? `picture ${nums[0]}` : `pictures ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`);
 const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
   const his = fors.map((f, i) => (f === 'her' ? 0 : i + 1 + offset)).filter(Boolean);
@@ -127,8 +136,8 @@ const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
   + 'Never swap items between them; each item is worn by one person only, with a natural fit and realistic fabric folds and drape, '
   + 'keeping each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. ';
 };
-const coupleLookPrompt = (fors, v = 0, pose = 'arm') => 'High-end fashion lookbook photograph of a stylish young couple, '
-  + `${COUPLE_POSES[pose] || COUPLE_POSES.arm}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
+const coupleLookPrompt = (fors, v = 0, pose = 'arm', own = '') => 'High-end fashion lookbook photograph of a stylish young couple, '
+  + `${own ? `POSE AND STYLE: ${own}` : (COUPLE_POSES[pose] || COUPLE_POSES.arm)}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
   + 'with some empty space above the heads and below the feet. He stands on the RIGHT side of the picture and she on the LEFT side; he is a little taller than her. '
   + 'Shot on a full-frame camera with an 85mm lens from chest height, soft diffused studio key light with gentle fill, natural realistic shadows on the bodies and clothes. '
   + 'Two real humans: natural realistic faces with true-to-life skin texture, natural eyes and expressions, realistic hair, correct hands with five fingers each, '
@@ -219,8 +228,8 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     prompt = couple ? coupleStyledPrompt(fors, body.sameFace !== false) : styledPrompt(who, n, bag, roles, body.sameFace !== false);
     // keep the photo's own shape, so the person is not re-framed (the Admin then puts it in the 2:3 look frame)
     size = { landscape: '1536x1024', square: '1024x1024' }[body.refShape] || '1024x1536';
-  } else prompt = couple ? coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose)
-    : lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles);
+  } else prompt = couple ? coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText))
+    : lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles, ownPose(body.poseText));
   const tried = [];
   for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos

@@ -59,7 +59,9 @@ const absUrl = (u) => (/^https?:\/\//.test(u) || /^data:/.test(u) ? u : `${windo
 
 // product picker buttons (Shop the Look admin): a collection, then its sections
 // couple looks (a man + a woman in one picture): how they stand (sent to the AI as pose)
-const COUPLE_POSES = [['arm', 'Arm on her shoulder'], ['hands', 'Holding hands'], ['side', 'Side by side'], ['look', 'Looking at each other']];
+const COUPLE_POSES = [['arm', 'Arm on her shoulder'], ['hands', 'Holding hands'], ['side', 'Side by side'], ['look', 'Looking at each other'],
+  ['walk', 'Walking hand in hand'], ['back', 'Back to back'], ['lean', 'She leans on his shoulder'], ['hug', 'He hugs her from behind'],
+  ['laugh', 'Laughing together'], ['twirl', 'He twirls her'], ['forehead', 'Foreheads touching']];
 // couple Auto make: his outfit + her outfit side by side (he on the right of the picture, she on the left)
 const COUPLE_AUTO = ['Date Night', 'Weekend Duo', 'Matching Vibes', 'Festive Together'];
 const COUPLE_PIN = { him: { top: { x: 66, y: 33 }, bottom: { x: 66, y: 68 }, shoes: { x: 66, y: 95 } }, her: { dress: { x: 34, y: 60 }, bag: { x: 34, y: 45 }, shoes: { x: 34, y: 95 } } };
@@ -138,6 +140,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const [who, setWho] = useState('men'); // Men / Women / Couple tab: each has its own looks (home: Men after the Men rail, Women after the Women rail, Couple = the Couple tab of both)
   const [forSide, setForSide] = useState('him'); // couple look: products picked now are for him / for her
   const [couplePose, setCouplePose] = useState('arm');
+  const [poseText, setPoseText] = useState(''); // optional own words for the pose / style (✨ Make with AI uses them instead)
   useEffect(() => watchLooks(setLooks), []);
   const [form, setForm] = useState(null); // the look being made / changed
   const [q, setQ] = useState('');
@@ -167,17 +170,27 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const live = (p) => p && (p.status || 'approved') === 'approved';
   // picker: the chosen collection (default: Men's for a man, Women's for a woman), its sections, then the products
   // (in stock first, best sellers first); typing in the search box searches every collection
-  const group = pickGroup || (form && (form.who === 'women' || (form.who === 'couple' && forSide === 'her')) ? 'Women' : 'Men');
-  const groupList = useMemo(() => products.filter((p) => live(p) && p.gender === group), [products, group]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a man (or "for him") sees only Men's + men's shoes, wallets, watches; a woman (or "for her") only Women's +
+  // women's shoes, watches. Winter shows on both.
+  const side = form && (form.who === 'women' || (form.who === 'couple' && forSide === 'her')) ? 'her' : 'him';
+  const fitsSide = (p) => {
+    if (p.gender === 'Watches' || p.gender === 'Winter') return true; // Winter shows for everyone (Evan)
+    if (p.gender === 'Shoes') return side === 'her' ? isWomenShoe(p) : !isWomenShoe(p);
+    if (side === 'her') return p.gender === 'Women';
+    return p.gender === 'Men' || p.gender === 'Wallets' || p.gender === 'Jackets';
+  };
+  const groups = useMemo(() => PICK_GROUPS.filter(([g]) => g === 'Winter' || products.some((p) => live(p) && p.gender === g && fitsSide(p))), [products, side]); // eslint-disable-line react-hooks/exhaustive-deps
+  const group = groups.some(([g]) => g === pickGroup) ? pickGroup : (side === 'her' ? 'Women' : 'Men');
+  const groupList = useMemo(() => products.filter((p) => live(p) && p.gender === group && fitsSide(p)), [products, group, side]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = useMemo(() => [...new Set(groupList.map((p) => p.category).filter(Boolean))], [groupList]);
   const term = q.trim().toLowerCase();
   const found = useMemo(() => {
     const base = term.length >= 2
-      ? products.filter((p) => live(p) && `${p.name} ${p.category} ${p.gender}`.toLowerCase().includes(term))
+      ? products.filter((p) => live(p) && fitsSide(p) && `${p.name} ${p.category} ${p.gender}`.toLowerCase().includes(term))
       : groupList.filter((p) => !pickCat || p.category === pickCat);
     const ranked = rankBySales(base);
     return [...ranked.filter((p) => totalStock(p) > 0), ...ranked.filter((p) => totalStock(p) <= 0)];
-  }, [products, groupList, pickCat, term]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [products, groupList, pickCat, term, side]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the looks of this tab (an old look without who is a men's look)
   const whoOf = lookWho;
@@ -261,7 +274,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
       if (form.who === 'couple' && (!form.items.some((it) => sideOf(it) === 'him') || !form.items.some((it) => sideOf(it) === 'her'))) throw new Error('A couple look needs products for him and for her.');
       const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')),
-        ...(form.who === 'couple' ? { fors: form.items.map(sideOf), pose: couplePose } : {}) });
+        ...(form.who === 'couple' ? { fors: form.items.map(sideOf), pose: couplePose } : {}), ...(poseText.trim() ? { poseText: poseText.trim() } : {}) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -576,7 +589,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </div>
                 <div className="mt-3 space-y-2">
                   <div className="flex flex-wrap gap-1.5">
-                    {PICK_GROUPS.map(([g, label]) => (
+                    {groups.map(([g, label]) => (
                       <button key={g} type="button" onClick={() => { setPickGroup(g); setPickCat(''); setQ(''); }}
                         className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${group === g && !term ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400 hover:border-[#D4AF37]'}`}>{label}</button>
                     ))}
@@ -671,6 +684,13 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </label>
                 {styleRef && <button type="button" onClick={() => setStyleRef('')} className="p-1 text-red-500 shrink-0" aria-label="Remove style photo"><X size={14} /></button>}
               </div>
+              <label className="block text-xs">
+                <span className="font-semibold">Pose / style in your own words (optional)</span>
+                <textarea rows={2} maxLength={240} value={poseText} onChange={(e) => setPoseText(e.target.value)}
+                  placeholder={isCoupleForm ? 'e.g. walking on a street, he looks at her, she smiles at the camera, evening light' : 'e.g. leaning on one leg, hands in pockets, looking away, confident street style'}
+                  className={`${input} w-full mt-1 resize-none`} />
+                <span className="text-[11px] text-gray-500">{poseText.trim() ? 'AI follows these words for the pose (instead of the buttons above).' : 'Empty = the pose buttons (couple) or a natural pose.'} Clothes never change from the products.</span>
+              </label>
               {qualityPick}
               {timer}
               </>)}
