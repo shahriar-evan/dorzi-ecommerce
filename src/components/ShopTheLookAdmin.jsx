@@ -67,6 +67,22 @@ const COUPLE_AUTO = ['Date Night', 'Weekend Duo', 'Matching Vibes', 'Festive Tog
 // Auto make: clearly different poses (never the same stance twice in one run); start point changes each run
 const COUPLE_AUTO_POSES = ['walk', 'hug', 'back', 'hands', 'lean', 'laugh', 'twirl'];
 const COUPLE_PIN = { him: { top: { x: 66, y: 33 }, bottom: { x: 66, y: 68 }, shoes: { x: 66, y: 95 } }, her: { dress: { x: 34, y: 60 }, bag: { x: 34, y: 45 }, shoes: { x: 34, y: 95 } } };
+// one look = one supplier (Evan 13 Dec 2026): SelfShop and ShopBase BD send separate parcels, so a look whose pieces come
+// from both is not made with AI. A product's suppliers = its main + other links (productCosts, Owner / Manager only), else the photo host.
+const SUPPLIERS = [[/selfshop/i, 'SelfShop'], [/shop\s*base/i, 'ShopBase BD']];
+const suppliersOf = (p, costs) => {
+  if (!p) return [];
+  const c = (costs && costs[String(p.id)]) || {};
+  const own = SUPPLIERS.filter(([re]) => re.test(JSON.stringify([c.supplierLink, c.colorLinks, c.colorAltLinks, c.extraSuppliers, c.supplierName]))).map(([, n]) => n);
+  if (own.length) return own;
+  return SUPPLIERS.filter(([re]) => re.test(JSON.stringify([p.image, p.images, p.colorImages]))).map(([, n]) => n);
+};
+// the suppliers every product can come from (empty list = they never meet in one supplier)
+const commonSupplier = (list, costs) => {
+  const sets = list.map((p) => suppliersOf(p, costs)).filter((s) => s.length);
+  if (!sets.length) return null; // unknown: allowed
+  return SUPPLIERS.map(([, n]) => n).filter((n) => sets.every((s) => s.includes(n)));
+};
 const sideOf = (it) => (it && it.for === 'her' ? 'her' : 'him');
 // couple look items: his pieces first, then hers (the home panel shows For him / For her in that order)
 const bySide = (items) => [...items.filter((it) => sideOf(it) === 'him'), ...items.filter((it) => sideOf(it) === 'her')];
@@ -137,7 +153,7 @@ export function PhotoViewer({ name, photos, start = 0, onClose }) {
 }
 
 // openLookId: a look to open in the edit form at once (home page → Edit look, Owner); onLookOpened clears it
-export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPrice, staff, openLookId = '', onLookOpened = () => {} }) {
+export default function ShopTheLookAdmin({ products = [], productCosts = {}, isDarkMode, formatPrice, staff, openLookId = '', onLookOpened = () => {} }) {
   const [looks, setLooks] = useState(null);
   const [who, setWho] = useState('men'); // Men / Women / Couple tab: each has its own looks (home: Men after the Men rail, Women after the Women rail, Couple = the Couple tab of both)
   const [forSide, setForSide] = useState('him'); // couple look: products picked now are for him / for her
@@ -275,6 +291,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const makeAi = async () => {
     if (picLocked) return;
     if (form.items.length < 2) { setMsg({ type: 'err', text: 'Pick at least 2 products first.' }); return; }
+    if (mixedSupplier) { setMsg({ type: 'err', text: 'These products come from different suppliers. One look = one supplier (SelfShop or ShopBase BD): remove the others, then ✨ Make with AI.' }); return; }
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
@@ -288,6 +305,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy(''); setStartedAt(0);
   };
   // the same products as a saved look (in any order)
+  const formProducts = form ? form.items.map((it) => byId[it.id]).filter(Boolean) : [];
+  const lookSupplier = form ? commonSupplier(formProducts, productCosts) : null;
+  const mixedSupplier = !!lookSupplier && lookSupplier.length === 0;
   const sameSet = form && form.items.length > 0 && (looks || []).find((l) => l.id !== form.id && l.items.length === form.items.length
     && form.items.every((it) => l.items.some((x) => x.id === it.id)));
 
@@ -311,8 +331,10 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('');
     setMsg((m) => m || { type: 'ok', text: `${done} look${done === 1 ? '' : 's'} ready for colour try-on.` });
   };
-  const autoPlan = () => {
-    const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && MEN_SIDE(p) && totalStock(p) > 0));
+  // sup = only that supplier's products (Auto make never mixes SelfShop and ShopBase BD in one look)
+  const okSup = (p, sup) => !sup || suppliersOf(p, productCosts).includes(sup);
+  const autoPlan = (sup) => {
+    const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && MEN_SIDE(p) && totalStock(p) > 0 && okSup(p, sup)));
     const of = (k) => pool.filter((p) => pieceKind(p) === k);
     const tops = of('top'), bottoms = of('bottom'), shoes = of('shoes');
     const cargo = bottoms.filter((p) => /cargo/i.test(`${p.name} ${p.category}`));
@@ -328,8 +350,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
       return items.length >= 2 ? { name: a.name, items } : null;
     }).filter(Boolean);
   };
-  const womenPlan = () => {
-    const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && totalStock(p) > 0));
+  const womenPlan = (sup) => {
+    const pool = rankBySales(products.filter((p) => (p.status || 'approved') === 'approved' && totalStock(p) > 0 && okSup(p, sup)));
     const dresses = pool.filter((p) => p.gender === 'Women' && lookSlots(p).includes('inner') && lookSlots(p).includes('bottom'));
     const bags = pool.filter((p) => lookSlots(p).includes('bag'));
     const shoes = pool.filter(isWomenShoe);
@@ -344,17 +366,26 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     }).filter(Boolean);
   };
   // couple: the k-th men's outfit + the k-th women's outfit, a different pose each
+  const couplePlanFor = (sup) => {
+    const men = autoPlan(sup), women = womenPlan(sup);
+    return men.slice(0, Math.min(men.length, women.length)).map((m, k) => ({ items: [...m.items.map(([kind, p]) => [kind, p, 'him']), ...women[k].items.map(([kind, p]) => [kind, p, 'her'])] }));
+  };
+  // every look from one supplier: the supplier with the most looks first, then the other one; 4 at most, no repeats
+  const oneSupplierPlans = (make) => {
+    const lists = SUPPLIERS.map(([, n]) => make(n)).sort((a, b) => b.length - a.length);
+    const seen = new Set(); const out = [];
+    lists.flat().forEach((l) => { const key = l.items.map((x) => String(x[1].id)).sort().join(','); if (!seen.has(key) && out.length < 4) { seen.add(key); out.push(l); } });
+    return out;
+  };
   const couplePlan = () => {
-    const men = autoPlan(), women = womenPlan();
     const start = Math.floor(Math.random() * COUPLE_AUTO_POSES.length);
-    return COUPLE_AUTO.slice(0, Math.min(men.length, women.length)).map((name, k) => ({ name, pose: COUPLE_AUTO_POSES[(start + k) % COUPLE_AUTO_POSES.length],
-      items: [...men[k].items.map(([kind, p]) => [kind, p, 'him']), ...women[k].items.map(([kind, p]) => [kind, p, 'her'])] }));
+    return oneSupplierPlans(couplePlanFor).map((l, k) => ({ ...l, name: COUPLE_AUTO[k] || `Couple ${k + 1}`, pose: COUPLE_AUTO_POSES[(start + k) % COUPLE_AUTO_POSES.length] }));
   };
   const autoMake = async () => {
     const women = who === 'women';
     const couple = who === 'couple';
-    const plan = couple ? couplePlan() : women ? womenPlan() : autoPlan();
-    if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
+    const plan = couple ? couplePlan() : women ? oneSupplierPlans(womenPlan).map((l, k) => ({ ...l, name: WOMEN_AUTO[k] || l.name })) : oneSupplierPlans(autoPlan);
+    if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) from one supplier (SelfShop or ShopBase BD) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
     const cost = quality === 'high' ? 0.25 : 0.06;
     if (!(await askConfirm(`Make ${plan.length} looks with AI (${QUALITY[quality].label}, about $${(plan.length * cost).toFixed(2)} of OpenAI credit)?\n\n${plan.map((l) => `${l.name}: ${l.items.map(([, p]) => p.name).join(' + ')}`).join('\n')}`, { confirmText: `Make ${plan.length} looks` }))) return;
     setBusy('auto'); setMsg(null);
@@ -570,6 +601,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                             <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="block max-w-full font-semibold truncate text-left hover:underline" title="See the photos big">{p.name}</button>
                           ) : <p className="font-semibold truncate">{`Product ${it.id} (deleted)`}</p>}
                           {isCoupleForm && <button type="button" onClick={() => flipSide(i)} title="Move to the other person" className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${sideOf(it) === 'her' ? 'bg-pink-500/15 text-pink-600' : 'bg-sky-500/15 text-sky-700'}`}>{sideOf(it) === 'her' ? 'For her' : 'For him'} ⇄</button>}
+                          {p && suppliersOf(p, productCosts).length > 0 && <span className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${mixedSupplier ? 'bg-red-500/15 text-red-600' : 'bg-gray-500/10 text-gray-500'}`}>{suppliersOf(p, productCosts).join(' / ')}</span>}
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -644,6 +676,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                   </div>
                 </div>
               </div>
+              {mixedSupplier && (
+                <div className="rounded border border-red-400 bg-red-500/10 p-2.5 text-xs text-red-600 font-semibold">
+                  ⚠ Different suppliers: {SUPPLIERS.map(([, n]) => [n, formProducts.filter((p) => { const s = suppliersOf(p, productCosts); return s.length === 1 && s[0] === n; })]).filter(([, l]) => l.length).map(([n, l]) => `${n} (${l.map((p) => p.name).join(', ')})`).join(' · ')}.
+                  {' '}One look = one supplier, so the order goes in one parcel. Remove the other supplier's products: ✨ Make with AI is off until then.
+                </div>
+              )}
               {sameSet && <p className="text-xs text-[#B8921F] font-semibold">These products already have a look: {sameSet.name || 'Look'}. You can still make another one (other model / pose).</p>}
             </div>
             <div className="space-y-3 w-full max-w-[420px] mx-auto">
@@ -667,7 +705,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </div>
               ) : (<>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={makeAi} className="px-4 py-2 rounded bg-gradient-to-b from-[#E9CB6B] to-[#B8921F] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50">
+                <button type="button" onClick={makeAi} disabled={mixedSupplier} title={mixedSupplier ? 'Products from different suppliers' : undefined} className="px-4 py-2 rounded bg-gradient-to-b from-[#E9CB6B] to-[#B8921F] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50">
                   <Sparkles size={14} /> {busy === 'ai' ? 'Making…' : form.image ? 'Make again with AI' : 'Make with AI'}
                 </button>
                 <label className="px-4 py-2 rounded border border-gray-400 text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer">
