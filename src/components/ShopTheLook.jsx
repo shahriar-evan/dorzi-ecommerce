@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Img from './Img';
 import { ArrowLeft, ArrowRight, Check, Pause, Play, X } from 'lucide-react';
-import { watchLooks, getLookColor, tryLookColor } from '../looks';
+import { watchLooks, getLookColor, tryLookColor, lookWho } from '../looks';
+import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
 import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor } from '../data/catalog';
@@ -12,7 +13,7 @@ import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, produc
 // Prices come from the products the page already shows, so a shop link gets its own prices.
 let cache = null; // the looks, kept for the next visit to the home page
 
-function Piece({ who = 'men', worn = '', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
+function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, active, onHover, formatPrice, selected, onSelect, onOpen, onColor }) {
   const sized = hasSizeStock(p);
   const sizes = sized ? orderedSizes(Object.keys(p.sizeStock), p.gender) : [];
   const colors = productColors(p);
@@ -29,7 +30,7 @@ function Piece({ who = 'men', worn = '', n, p, pick, setPick, active, onHover, f
         <span className="absolute top-1 left-1 w-5 h-5 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center shadow">{n}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-gray-500">{p.category}</p>
+        <p className="text-[10px] uppercase tracking-[0.18em] text-gray-500">{forLabel && <span className="mr-1.5 font-bold text-[#B8921F]">{forLabel} ·</span>}{p.category}</p>
         <button type="button" onClick={onOpen} className="text-left text-sm font-semibold leading-snug line-clamp-2 hover:underline">{p.name}</button>
         <p className="mt-0.5 text-sm">
           <span className="font-bold">{formatPrice(p.price)}</span>
@@ -64,10 +65,16 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   useEffect(() => watchLooks((l) => { cache = l; setLooks(l); }), []);
   const byId = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
   // only ON looks with at least one piece this page sells
-  // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look)
-  const shown = useMemo(() => (looks || []).filter((l) => l.active && (l.who === 'women' ? 'women' : 'men') === who)
+  // men's looks after the Men rail, women's after the Women rail (an old look without who is a men's look);
+  // couple looks (a man + a woman, 15% off) under the Couple tab of both sections
+  const listOf = (k) => (looks || []).filter((l) => l.active && lookWho(l) === k)
     .map((l) => ({ ...l, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p) }))
-    .filter((l) => l.pieces.length > 0), [looks, byId, who]);
+    .filter((l) => l.pieces.length > 0);
+  const own = useMemo(() => listOf(who), [looks, byId, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  const couples = useMemo(() => listOf('couple'), [looks, byId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useState(who);
+  const kind = (tab === 'couple' && couples.length) || !own.length ? 'couple' : who;
+  const shown = kind === 'couple' ? couples : own;
   // pos = which look is in the middle (any whole number; the look is pos mod count). While dragging, drag = how far
   // (in looks) the finger / mouse has moved, so the ring follows it; on release it settles on the nearest look.
   const [pos, setPos] = useState(0);
@@ -89,6 +96,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const count = shown.length;
   const at = count ? ((pos % count) + count) % count : 0;
   const [chosen, setChosen] = useState({}); // pieces ticked for Add selected
+  const pickTab = (k) => { if (k === kind) return; setTab(k); setPos(0); setDrag(0); setFocus(false); setSwap({}); setOffer(null); setTryMsg(null); };
   useEffect(() => { setMsg(null); setHot(null); if (!trying) { setOffer(null); setTryMsg(null); } setChosen({}); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // turns by itself every 10 s; stops while the visitor is in the pieces panel (picking a size), for 8 s after they touch it, or with Pause
   const SPIN = 10000;
@@ -190,24 +198,27 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   };
   const inStock = look.pieces.filter((x) => totalStock(x.p) > 0);
   const total = inStock.reduce((n, x) => n + (Number(x.p.price) || 0), 0);
-  // the full look gets 10% off (main store only) when every piece of the look is sold here and in stock
+  // the full look gets 10% off (a couple look 15%; main store only) when every piece of the look is sold here and in stock
+  const pct = lookOffPercent(lookWho(look));
+  const pctBn = pct === 15 ? '১৫%' : '১০%';
+  const isCouple = lookWho(look) === 'couple';
   const full = bundle && inStock.length === look.pieces.length && look.pieces.length === look.items.length && look.pieces.length >= 2;
-  const off = full ? Math.floor(total * 0.1) : 0;
+  const off = full ? Math.floor((total * pct) / 100) : 0;
   const addList = (pieces, asLook) => {
     const list = pieces.map(ready).filter(Boolean);
     const need = list.find((r) => r.need);
     if (need) { setMsg({ type: 'err', text: `Pick a size for ${need.need}. · সাইজ বেছে নিন।` }); return false; }
     if (!list.length) { setMsg({ type: 'err', text: 'These pieces are out of stock right now.' }); return false; }
-    list.forEach((r) => addToCart(r.p, r.color, r.size, 1, false, asLook ? { id: look.id, n: look.pieces.length } : null));
+    list.forEach((r) => addToCart(r.p, r.color, r.size, 1, false, asLook ? { id: look.id, n: look.pieces.length, pct } : null));
     return list.length;
   };
   const addAll = () => {
     const n = addList(look.pieces, full);
-    if (n) setMsg({ type: 'ok', text: full ? `Full look added with 10% off (save ${formatPrice(off)}). · ১০% ছাড়ে কার্টে যোগ হয়েছে।` : `${n} piece${n === 1 ? '' : 's'} added to your cart. · কার্টে যোগ হয়েছে।` });
+    if (n) setMsg({ type: 'ok', text: full ? `${isCouple ? 'Couple look' : 'Full look'} added with ${pct}% off (save ${formatPrice(off)}). · ${pctBn} ছাড়ে কার্টে যোগ হয়েছে।` : `${n} piece${n === 1 ? '' : 's'} added to your cart. · কার্টে যোগ হয়েছে।` });
   };
   // pick one or more pieces (no discount)
   const chosenList = look.pieces.filter((x) => chosen[x.id] && totalStock(x.p) > 0);
-  // every piece ticked = the full look (10% off on the main store)
+  // every piece ticked = the full look (10% / couple 15% off on the main store)
   const allChosen = full && chosenList.length === look.pieces.length;
   const chosenTotal = chosenList.reduce((sum, x) => sum + (Number(x.p.price) || 0), 0);
   const chosenOff = allChosen ? off : 0;
@@ -233,6 +244,16 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
           <p className="text-[11px] font-bold tracking-[0.35em] text-[#B8921F]">SHOP THE LOOK</p>
           <h2 className="mt-2 text-3xl sm:text-5xl font-serif font-bold">Wear the whole look.</h2>
           <p className="mt-2 text-sm text-gray-500">Styled head to toe from Dorzi. Drag to turn, tap a model to see each piece. · ঘুরিয়ে দেখুন, মডেলে ট্যাপ করুন।</p>
+          {own.length > 0 && couples.length > 0 && (
+            <div className="mt-4 inline-flex rounded-full border border-black/15 p-1" role="tablist" aria-label="Looks">
+              {[[who, who === 'women' ? "Women's looks" : "Men's looks"], ['couple', 'Couple']].map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => pickTab(k)}
+                  className={`px-4 h-9 rounded-full text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5 ${kind === k ? 'bg-black text-white' : 'text-gray-600 hover:text-black'}`}>
+                  {label}{k === 'couple' && <span className={`px-1.5 py-0.5 rounded text-[9px] tracking-normal ${kind === k ? 'bg-[#D4AF37] text-black' : 'bg-[#D4AF37]/20 text-[#8A6D12]'}`}>15% OFF</span>}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div ref={stage} className={`relative isolate mt-4 select-none touch-pan-y transition-[height] duration-500 ${focus ? 'h-[620px] sm:h-[820px]' : 'h-[440px] sm:h-[560px] cursor-grab active:cursor-grabbing'}`}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
@@ -253,6 +274,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                       <span key={x.id} className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white/90 text-black text-[10px] font-bold flex items-center justify-center shadow ring-4 ring-white/30"
                         style={{ left: `${x.x}%`, top: `${x.y}%` }}>{x.n}</span>
                     ))}
+                    {lookWho(l) === 'couple' && <span className="absolute left-1/2 -translate-x-1/2 top-[3%] px-2.5 py-1 rounded-full bg-black text-white text-[9px] font-bold tracking-[0.2em] shadow whitespace-nowrap">COUPLE · <span className="text-[#E9CB6B]">15% OFF</span></span>}
                     {mid && !drag && <span className="absolute left-1/2 -translate-x-1/2 bottom-[46%] px-3 py-1 rounded-full bg-black/70 text-white text-[10px] font-bold tracking-[0.2em] opacity-0 hover:opacity-100 transition">VIEW</span>}
                   </span>
                 </button>
@@ -340,19 +362,24 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
 
         <aside onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)} onTouchStart={hold} className="min-w-0 border-t lg:border-t-0 lg:border-l border-black/10 px-4 sm:px-8 py-8 flex flex-col lg:sticky lg:top-[88px] lg:self-start lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto">
           <div className="flex items-baseline justify-between">
-            <h3 className="text-xl font-bold">In this look</h3>
+            <h3 className="text-xl font-bold">{isCouple ? 'In this couple look' : 'In this look'}</h3>
             <span className="text-[11px] tracking-[0.2em] text-gray-500">{look.pieces.length} PIECE{look.pieces.length === 1 ? '' : 'S'}</span>
           </div>
           <div className="mt-2 flex-1 max-lg:flex max-lg:items-start max-lg:overflow-x-auto max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-px-4 max-lg:-mx-4 max-lg:px-4 max-lg:[scrollbar-width:none]">
-            {look.pieces.map((x) => (
-              <Piece key={x.id} who={who} worn={x.color || ''} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
+            {look.pieces.map((x, k) => (
+              <React.Fragment key={x.id}>
+              {isCouple && (k === 0 || (look.pieces[k - 1].for || 'him') !== (x.for || 'him')) && (
+                <p className="max-lg:hidden pt-4 -mb-2 text-[11px] font-bold tracking-[0.25em] text-[#B8921F]">{(x.for || 'him') === 'her' ? 'FOR HER' : 'FOR HIM'}</p>
+              )}
+              <Piece forLabel={isCouple ? ((x.for || 'him') === 'her' ? 'For her' : 'For him') : ''} who={who} worn={x.color || ''} n={x.n} p={x.p} onOpen={() => openProduct && openProduct(x.p)} pick={picks[x.id] || {}} setPick={(v) => setPicks((s) => ({ ...s, [x.id]: v }))} onColor={(c) => pickColor(look, x, c)}
                 active={hot === x.id} onHover={() => setHot(x.id)} formatPrice={formatPrice}
                 selected={!!chosen[x.id]} onSelect={() => setChosen((c) => ({ ...c, [x.id]: !c[x.id] }))} />
+              </React.Fragment>
             ))}
           </div>
           <div className="pt-5">
             <div className="flex items-baseline justify-between text-sm">
-              <span className="text-gray-500">Whole look{inStock.length < look.pieces.length ? ` (${inStock.length} in stock)` : ''}</span>
+              <span className="text-gray-500">{isCouple ? 'Whole couple look' : 'Whole look'}{inStock.length < look.pieces.length ? ` (${inStock.length} in stock)` : ''}</span>
               <span className="text-right">
                 {off > 0 && <span className="mr-2 text-sm text-gray-400 line-through">{formatPrice(total)}</span>}
                 <span className="text-xl font-bold">{formatPrice(total - off)}</span>
@@ -360,9 +387,9 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
             </div>
             <button type="button" onClick={addAll} disabled={!inStock.length}
               className="mt-3 w-full h-12 rounded-lg bg-black text-white text-sm font-bold uppercase tracking-wider hover:bg-[#1a1a1a] disabled:opacity-40 flex items-center justify-center gap-2">
-              {off > 0 ? <>Add full look · 10% off <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">Save {formatPrice(off)}</span></> : <>Add full look to cart <ArrowRight size={16} /></>}
+              {off > 0 ? <>{isCouple ? 'Add couple look' : 'Add full look'} · {pct}% off <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">Save {formatPrice(off)}</span></> : <>Add full look to cart <ArrowRight size={16} /></>}
             </button>
-            <div className="mt-3 flex items-center gap-2 text-[11px] text-gray-500"><span className="h-px flex-1 bg-black/10" />{full ? 'Or tick pieces · select the whole look for 10% off' : 'Or tick the pieces you want'}<span className="h-px flex-1 bg-black/10" /></div>
+            <div className="mt-3 flex items-center gap-2 text-[11px] text-gray-500"><span className="h-px flex-1 bg-black/10" />{full ? `Or tick pieces · select the whole look for ${pct}% off` : 'Or tick the pieces you want'}<span className="h-px flex-1 bg-black/10" /></div>
             {chosenList.length > 0 && (
               <div className="mt-2 flex items-baseline justify-between text-sm">
                 <span className="text-gray-500">Selected ({chosenList.length}){allChosen ? ' · whole look' : ''}</span>
@@ -374,7 +401,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
             )}
             <button type="button" onClick={addChosen} disabled={!chosenList.length}
               className="mt-2 w-full h-11 rounded-lg border-2 border-black text-sm font-bold uppercase tracking-wider hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-black flex items-center justify-center gap-2">
-              Add selected ({chosenList.length}){chosenOff > 0 && <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">10% off · Save {formatPrice(chosenOff)}</span>}
+              Add selected ({chosenList.length}){chosenOff > 0 && <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">{pct}% off · Save {formatPrice(chosenOff)}</span>}
             </button>
             {msg && <p className={`mt-2 text-xs flex items-center gap-1 ${msg.type === 'ok' ? 'text-green-600' : 'text-red-500'}`}>{msg.type === 'ok' && <Check size={13} />}{msg.text}</p>}
           </div>

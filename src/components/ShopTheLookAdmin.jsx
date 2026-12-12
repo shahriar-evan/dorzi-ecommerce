@@ -3,7 +3,7 @@ import Img from './Img';
 import { Sparkles, Upload, Trash2, Pencil, Plus, X, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Check, ZoomIn } from 'lucide-react';
 import { askConfirm } from './AlertCenter';
 import { lookNameIdeas } from '../data/lookNames';
-import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX } from '../looks';
+import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX, COUPLE_SIDE_MAX, lookWho } from '../looks';
 import { makeAiLook, aiCutoutLook } from '../aiPhoto';
 import { prepareLookImage, lookFramed, reframeLook, toSendableJpeg } from '../utils/showcaseImage';
 import { totalStock, rankBySales, productColors, imageFor, stockForColor } from '../data/catalog';
@@ -58,6 +58,11 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const absUrl = (u) => (/^https?:\/\//.test(u) || /^data:/.test(u) ? u : `${window.location.origin}${u.startsWith('/') ? '' : '/'}${u}`);
 
 // product picker buttons (Shop the Look admin): a collection, then its sections
+// couple looks (a man + a woman in one picture): how they stand (sent to the AI as pose)
+const COUPLE_POSES = [['arm', 'Arm on her shoulder'], ['hands', 'Holding hands'], ['side', 'Side by side'], ['look', 'Looking at each other']];
+const sideOf = (it) => (it && it.for === 'her' ? 'her' : 'him');
+// couple look items: his pieces first, then hers (the home panel shows For him / For her in that order)
+const bySide = (items) => [...items.filter((it) => sideOf(it) === 'him'), ...items.filter((it) => sideOf(it) === 'her')];
 const PICK_GROUPS = [['Men', "Men's"], ['Women', "Women's"], ['Winter', 'Winter'], ['Shoes', 'Shoes'], ['Watches', 'Watches'], ['Wallets', 'Wallets']];
 
 // every photo of a product: main photo, each colour's photo (+ its extra ones), then the other photos
@@ -127,7 +132,9 @@ export function PhotoViewer({ name, photos, start = 0, onClose }) {
 // openLookId: a look to open in the edit form at once (home page → Edit look, Owner); onLookOpened clears it
 export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPrice, staff, openLookId = '', onLookOpened = () => {} }) {
   const [looks, setLooks] = useState(null);
-  const [who, setWho] = useState('men'); // Men / Women tab: each has its own looks (home: Men after the Men rail, Women after the Women rail)
+  const [who, setWho] = useState('men'); // Men / Women / Couple tab: each has its own looks (home: Men after the Men rail, Women after the Women rail, Couple = the Couple tab of both)
+  const [forSide, setForSide] = useState('him'); // couple look: products picked now are for him / for her
+  const [couplePose, setCouplePose] = useState('arm');
   useEffect(() => watchLooks(setLooks), []);
   const [form, setForm] = useState(null); // the look being made / changed
   const [q, setQ] = useState('');
@@ -157,7 +164,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const live = (p) => p && (p.status || 'approved') === 'approved';
   // picker: the chosen collection (default: Men's for a man, Women's for a woman), its sections, then the products
   // (in stock first, best sellers first); typing in the search box searches every collection
-  const group = pickGroup || (form && form.who === 'women' ? 'Women' : 'Men');
+  const group = pickGroup || (form && (form.who === 'women' || (form.who === 'couple' && forSide === 'her')) ? 'Women' : 'Men');
   const groupList = useMemo(() => products.filter((p) => live(p) && p.gender === group), [products, group]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = useMemo(() => [...new Set(groupList.map((p) => p.category).filter(Boolean))], [groupList]);
   const term = q.trim().toLowerCase();
@@ -170,14 +177,17 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   }, [products, groupList, pickCat, term]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the looks of this tab (an old look without who is a men's look)
-  const whoOf = (l) => (l.who === 'women' ? 'women' : 'men');
+  const whoOf = lookWho;
+  const isCoupleForm = !!form && form.who === 'couple';
+  // full: 6 products (a couple look: 5 for him + 5 for her)
+  const lookFull = (f, side = forSide) => (f.who === 'couple' ? f.items.filter((it) => sideOf(it) === side).length >= COUPLE_SIDE_MAX : f.items.length >= LOOK_MAX_ITEMS);
   const mine = useMemo(() => (looks || []).filter((l) => whoOf(l) === who), [looks, who]);
   // Position = place on the home page, 1 = first (looks are already sorted by order)
   const start = (look, list = mine) => {
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
-    setTouched(false); setStyleRef(''); setSameFace(true);
+    setTouched(false); setStyleRef(''); setSameFace(true); setForSide('him'); setPickGroup('');
     setMsg(null); setPinFor(0); setQ('');
   };
   // home page → Edit look (Owner): open that look in the form as soon as the looks are loaded
@@ -193,7 +203,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   // a slot (top / bottom / shoes / watch / wallet / bag) is full when the look already has its maximum
   // the place (top / jacket / pant / shoes…) this product needs that the look already fills, or null
   const slotFull = (items, p) => {
-    const taken = new Set(items.flatMap((it) => (byId[it.id] ? lookSlots(byId[it.id]) : [])));
+    const same = form && form.who === 'couple' ? items.filter((it) => sideOf(it) === forSide) : items; // couple: each person has their own places
+    const taken = new Set(same.flatMap((it) => (byId[it.id] ? lookSlots(byId[it.id]) : [])));
     return lookSlots(p).find((sl) => taken.has(sl)) || null;
   };
   const [nameSeed, setNameSeed] = useState(0);
@@ -211,15 +222,21 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const nameIdeas = useMemo(() => (form ? lookNameIdeas(form.items.map((it) => byId[it.id]).filter(Boolean), form.who, nameSeed,
     (looks || []).filter((l) => l.id !== form.id).map((l) => l.name)) : []), [form, byId, nameSeed, looks]);
   // a product with 2+ colours: the picked colour (dot) is the one the model wears; the AI gets that colour's photo
-  const addItem = (p, color = '') => setForm((f) => (f.items.length >= LOOK_MAX_ITEMS || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p) ? f
-    : { ...f, items: [...f.items, { id: String(p.id), x: 50, y: 25 + f.items.length * 20, ...(color ? { color } : {}) }] }));
+  const addItem = (p, color = '') => setForm((f) => {
+    if (lookFull(f) || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p)) return f;
+    const it = { id: String(p.id), x: f.who === 'couple' ? (forSide === 'her' ? 30 : 70) : 50, y: 25 + (f.items.length % 4) * 20, ...(color ? { color } : {}), ...(f.who === 'couple' ? { for: forSide } : {}) };
+    const items = [...f.items, it];
+    return { ...f, items: f.who === 'couple' ? bySide(items) : items };
+  });
+  // couple look: move a piece to the other person
+  const flipSide = (i) => setTouched(true) || setForm((f) => ({ ...f, items: bySide(f.items.map((it, k) => (k === i ? { ...it, for: sideOf(it) === 'her' ? 'him' : 'her' } : it))) }));
   const setItemColor = (id, color) => setTouched(true) || setForm((f) => ({ ...f, items: f.items.map((it) => (it.id === String(id) ? { ...it, color } : it)) }));
   const photoOf = (p, color) => (color ? imageFor(p, color) : '') || p.image || '';
   const removeItem = (i) => setTouched(true) || setForm((f) => ({ ...f, items: f.items.filter((_, k) => k !== i) }));
   // move a product up / down: its number (1-6) and pin number change with it, the pin stays where it was placed
   const moveItem = (i, d) => setForm((f) => {
     const j = i + d;
-    if (j < 0 || j >= f.items.length) return f;
+    if (j < 0 || j >= f.items.length || (f.who === 'couple' && sideOf(f.items[i]) !== sideOf(f.items[j]))) return f;
     const items = [...f.items];
     [items[i], items[j]] = [items[j], items[i]];
     return { ...f, items };
@@ -239,7 +256,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')) });
+      if (form.who === 'couple' && (!form.items.some((it) => sideOf(it) === 'him') || !form.items.some((it) => sideOf(it) === 'her'))) throw new Error('A couple look needs products for him and for her.');
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')),
+        ...(form.who === 'couple' ? { fors: form.items.map(sideOf), pose: couplePose } : {}) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -372,7 +391,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     if (!form.items.length) { setMsg({ type: 'err', text: 'Pick the products in this look.' }); return; }
     if (lockedPic && !newPic && addedPieces.length) { setMsg({ type: 'err', text: 'The products changed: make a new picture first (✨ Make with AI or Upload picture), so the model wears them.' }); return; }
     const group = (looks || []).filter((l) => whoOf(l) === whoOf(form));
-    if (!form.id && group.length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} ${whoOf(form) === 'women' ? "women's" : "men's"} looks. Delete one first.` }); return; }
+    if (!form.id && group.length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} ${whoOf(form) === 'women' ? "women's" : whoOf(form) === 'couple' ? 'couple' : "men's"} looks. Delete one first.` }); return; }
+    if (whoOf(form) === 'couple' && (!form.items.some((it) => sideOf(it) === 'him') || !form.items.some((it) => sideOf(it) === 'her'))) { setMsg({ type: 'err', text: 'A couple look needs products for him and for her.' }); return; }
     setBusy('save'); setMsg(null);
     try {
       // put this look at its Position and number every look 0, 1, 2 … so Position 4 really is the 4th look
@@ -407,14 +427,14 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
         <div className="flex flex-wrap items-start justify-between gap-3">
           {!form && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={!!busy} onClick={autoMake} className="px-4 py-2 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Sparkles size={14} /> {busy === 'auto' ? 'Making…' : 'Auto make 4 looks'}</button>
+              {who !== 'couple' && <button type="button" disabled={!!busy} onClick={autoMake} className="px-4 py-2 rounded border border-[#D4AF37] text-[#9A7A1A] dark:text-[#D4AF37] text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Sparkles size={14} /> {busy === 'auto' ? 'Making…' : 'Auto make 4 looks'}</button>}
               <button type="button" disabled={!!busy} onClick={() => start(null)} className="px-4 py-2 rounded bg-[#D4AF37] text-black text-xs font-bold uppercase flex items-center gap-1.5 disabled:opacity-50"><Plus size={14} /> New look</button>
             </div>
           )}
         </div>
         {!form && (
           <div className="flex flex-wrap items-center gap-2">
-            {[['men', "Men's"], ['women', "Women's"]].map(([k, label]) => (
+            {[['men', "Men's"], ['women', "Women's"], ['couple', 'Couple · 15% off']].map(([k, label]) => (
               <button key={k} type="button" onClick={() => { setWho(k); setMsg(null); }}
                 className={`px-4 py-2 rounded text-xs font-bold uppercase border ${who === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`}>{label}</button>
             ))}
@@ -430,12 +450,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
         {!form && qualityPick}
         {!form && timer}
         {!form && msg && <p className={`text-xs ${msg.type === 'ok' ? 'text-green-600' : 'text-red-500'}`}>{msg.text}</p>}
-        {!form && (mine.length === 0 ? <p className="text-sm text-gray-500">No {who === 'women' ? "women's" : "men's"} looks yet. {who === 'women' ? 'New look: pick a dress (saree / three piece …) + a bag (+ shoes), then ✨ Make with AI.' : ''}</p> : (
+        {!form && (mine.length === 0 ? <p className="text-sm text-gray-500">No {who === 'women' ? "women's" : who === 'couple' ? 'couple' : "men's"} looks yet. {who === 'women' ? 'New look: pick a dress (saree / three piece …) + a bag (+ shoes), then ✨ Make with AI.' : who === 'couple' ? 'New look: pick his pieces (For him) and her pieces (For her), choose how they stand, then ✨ Make with AI. The whole couple look is 15% off for customers.' : ''}</p> : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {mine.map((l) => (
               <div key={l.id} className={`rounded-lg border p-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'} ${l.active ? '' : 'opacity-50'}`}>
                 <div className="aspect-[2/3] bg-gray-100 dark:bg-[#0f0f0f] rounded flex items-end justify-center overflow-hidden"><img src={l.image} alt={l.name} className="h-full object-contain" /></div>
-                <p className="mt-1.5 text-xs font-bold truncate">{l.name || 'Look'} <span className="font-normal text-gray-500">· {l.who === 'women' ? 'Women' : 'Men'} · {l.items.length} pcs</span></p>
+                <p className="mt-1.5 text-xs font-bold truncate">{l.name || 'Look'} <span className="font-normal text-gray-500">· {l.who === 'women' ? 'Women' : l.who === 'couple' ? 'Couple' : 'Men'} · {l.items.length} pcs</span></p>
                 <p className={`mt-1 text-[10px] font-bold ${l.active ? 'text-green-600' : 'text-gray-500'}`}>{l.active ? '● LIVE on the home page' : '○ HIDDEN (customers do not see it)'}</p>
                 <div className="mt-1.5 flex gap-1.5">
                   <button type="button" onClick={() => toggle(l)} className={`flex-1 py-1 rounded text-[11px] font-bold ${l.active ? 'border border-gray-400' : 'bg-green-600 text-white'}`}>{l.active ? 'Hide' : 'Show on home'}</button>
@@ -476,12 +496,31 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </div>
               )}
               <div className="flex gap-2 text-xs">
-                {[['men', 'Man'], ['women', 'Woman']].map(([k, label]) => (
-                  <button key={k} type="button" onClick={() => setForm((f) => ({ ...f, who: k }))} className={`px-3 py-1.5 rounded-full border font-semibold ${form.who === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'}`}>{label}</button>
+                {[['men', 'Man'], ['women', 'Woman'], ['couple', 'Couple']].map(([k, label]) => (
+                  <button key={k} type="button" onClick={() => { setPickGroup(''); setForm((f) => (f.who === k ? f : { ...f, who: k, items: k === 'couple' ? bySide(f.items.map((it) => ({ ...it, for: it.for || (f.who === 'women' ? 'her' : 'him') }))).slice(0, COUPLE_SIDE_MAX * 2) : f.items.map(({ for: _f, ...it }) => it).slice(0, LOOK_MAX_ITEMS) })); }} className={`px-3 py-1.5 rounded-full border font-semibold ${form.who === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'}`}>{label}</button>
                 ))}
               </div>
               <div>
-                <p className="text-xs font-semibold text-gray-500 mb-1">Products in this look ({form.items.length}/{LOOK_MAX_ITEMS}) · tap a number, then tap the picture to place its pin</p>
+              {isCoupleForm && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-gray-500">Adding products for:</span>
+                    {[['him', 'Him'], ['her', 'Her']].map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => { setForSide(k); setPickGroup(''); setPickCat(''); }}
+                        className={`px-3 py-1.5 rounded-full border font-semibold ${forSide === k ? 'bg-black text-white border-black dark:bg-white dark:text-black' : 'border-gray-400'}`}>
+                        {label} ({form.items.filter((it) => sideOf(it) === k).length}/{COUPLE_SIDE_MAX})</button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-gray-500">How they stand:</span>
+                    {COUPLE_POSES.map(([k, label]) => (
+                      <button key={k} type="button" onClick={() => setCouplePose(k)}
+                        className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${couplePose === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'}`}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+                <p className="text-xs font-semibold text-gray-500 mb-1">Products in this look ({form.items.length}/{isCoupleForm ? COUPLE_SIDE_MAX * 2 : LOOK_MAX_ITEMS}) · tap a number, then tap the picture to place its pin</p>
                 <div className="space-y-1.5">
                   {form.items.map((it, i) => {
                     const p = byId[it.id];
@@ -497,6 +536,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                           {p ? (
                             <button type="button" onClick={() => setViewer({ name: p.name, photos: productPhotos(p) })} className="block max-w-full font-semibold truncate text-left hover:underline" title="See the photos big">{p.name}</button>
                           ) : <p className="font-semibold truncate">{`Product ${it.id} (deleted)`}</p>}
+                          {isCoupleForm && <button type="button" onClick={() => flipSide(i)} title="Move to the other person" className={`mr-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${sideOf(it) === 'her' ? 'bg-pink-500/15 text-pink-600' : 'bg-sky-500/15 text-sky-700'}`}>{sideOf(it) === 'her' ? 'For her' : 'For him'} ⇄</button>}
                           {p && <p className="text-gray-500">{formatPrice(p.price)} · {totalStock(p) > 0 ? `${totalStock(p)} in stock` : <span className="text-red-500 font-semibold">Out of stock</span>}</p>}
                           {p && productColors(p).length > 1 && (
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -539,14 +579,14 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                     </div>
                   )}
                   <input className={`${input} w-full`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Or search every product (shirt, jeans, sneakers…)" />
-                  <p className="text-[11px] text-gray-500">{form.items.length >= LOOK_MAX_ITEMS ? `This look is full (${LOOK_MAX_ITEMS}). Tap a ticked product to take it out.` : 'Tap a product to add it, tap again to take it out. One look: 1 top (shirt / katua / polo…) + 1 jacket / blazer + 1 pant + 1 shoes, watch, wallet, bag. 🔍 shows its photos big.'}</p>
+                  <p className="text-[11px] text-gray-500">{lookFull(form) ? (isCoupleForm ? `${forSide === 'her' ? 'Her' : 'His'} side is full (${COUPLE_SIDE_MAX}). Tap a ticked product to take it out.` : `This look is full (${LOOK_MAX_ITEMS}). Tap a ticked product to take it out.`) : isCoupleForm ? `Adding for ${forSide === 'her' ? 'her' : 'him'}: tap a product to add it. Each person: 1 top + 1 jacket + 1 pant + shoes, watch, bag… 🔍 shows its photos big.` : 'Tap a product to add it, tap again to take it out. One look: 1 top (shirt / katua / polo…) + 1 jacket / blazer + 1 pant + 1 shoes, watch, wallet, bag. 🔍 shows its photos big.'}</p>
                   <div className={`max-h-[420px] overflow-y-auto rounded border p-2 grid grid-cols-3 sm:grid-cols-4 gap-2 ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
                     {found.length === 0 && <p className="col-span-full p-4 text-center text-xs text-gray-500">No products here.</p>}
                     {found.map((p) => {
                       const idx = form.items.findIndex((it) => it.id === String(p.id));
                       const inLook = idx >= 0;
                       const slotIsFull = !inLook && slotFull(form.items, p);
-                      const full = !inLook && (form.items.length >= LOOK_MAX_ITEMS || slotIsFull);
+                      const full = !inLook && (lookFull(form) || slotIsFull);
                       const out = totalStock(p) <= 0;
                       return (
                         <div key={p.id} className={`relative rounded-lg border overflow-hidden text-left ${inLook ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]' : isDarkMode ? 'border-gray-800' : 'border-gray-200'} ${full || out ? 'opacity-50' : ''}`}>

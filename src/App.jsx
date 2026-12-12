@@ -780,10 +780,10 @@ export default function App() {
     setCart(prev => {
       const existing = prev.find(item => item.cartItemId === cartItemId);
       if (existing) {
-        return prev.map(item => item.cartItemId === cartItemId ? { ...item, quantity: item.quantity + qty, ...(look ? { look: look.id, lookN: look.n } : {}) } : item);
+        return prev.map(item => item.cartItemId === cartItemId ? { ...item, quantity: item.quantity + qty, ...(look ? { look: look.id, lookN: look.n, ...(look.pct ? { lookPct: look.pct } : {}) } : {}) } : item);
       }
       const { colorImages, colorGallery, images, ...rest } = live; // extra photos stay out of the cart (keeps it small)
-      return [...prev, { ...rest, image: imageFor(live, color), cartItemId, selectedColor: color, selectedSize: size, quantity: qty, ...(look ? { look: look.id, lookN: look.n } : {}) }];
+      return [...prev, { ...rest, image: imageFor(live, color), cartItemId, selectedColor: color, selectedSize: size, quantity: qty, ...(look ? { look: look.id, lookN: look.n, ...(look.pct ? { lookPct: look.pct } : {}) } : {}) }];
     });
     trackAddToCart({ ...live, selectedColor: color }, qty);
     if (visitorLocked) {

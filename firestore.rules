@@ -853,24 +853,29 @@ service cloud.firestore {
     // the Owner / a Manager write (Admin → Shop the Look).
     match /looks/{lid} {
       function lookItemOk(it) {
-        return it is map && it.keys().hasOnly(['id', 'x', 'y', 'color']) && it.id is string && it.id.matches('^[A-Za-z0-9_-]{1,60}$')
-          && it.get('color', '') is string && it.get('color', '').size() <= 40
-          && it.x is int && it.x >= 0 && it.x <= 100 && it.y is int && it.y >= 0 && it.y <= 100;
+        // kept short: a couple look checks up to 10 of these (the rules engine stops at 1000 steps)
+        return it.keys().hasOnly(['id', 'x', 'y', 'color', 'for']) && it.id.matches('^[A-Za-z0-9_-]{1,60}$')
+          && it.get('color', '').size() <= 40 && it.get('for', 'him') in ['him', 'her']
+          && it.x is int && it.y is int;
       }
       function lookOk() {
         let d = request.resource.data;
         return lid.matches('^look-[0-9]{10,16}$')
           && d.keys().hasOnly(['name', 'who', 'image', 'items', 'order', 'active', 'updatedAt', 'updatedByName'])
           && d.name is string && d.name.size() <= 40
-          && d.who in ['men', 'women']
+          && d.who in ['men', 'women', 'couple']
           && d.image is string && d.image.size() <= 450000 && d.image.matches('^data:image/(png|webp);base64,[A-Za-z0-9+/=]+$')
-          && d.items is list && d.items.size() >= 1 && d.items.size() <= 6
+          && d.items is list && d.items.size() >= 1 && d.items.size() <= (d.who == 'couple' ? 10 : 6)
           && lookItemOk(d.items[0])
           && (d.items.size() < 2 || lookItemOk(d.items[1]))
           && (d.items.size() < 3 || lookItemOk(d.items[2]))
           && (d.items.size() < 4 || lookItemOk(d.items[3]))
           && (d.items.size() < 5 || lookItemOk(d.items[4]))
           && (d.items.size() < 6 || lookItemOk(d.items[5]))
+          && (d.items.size() < 7 || lookItemOk(d.items[6]))
+          && (d.items.size() < 8 || lookItemOk(d.items[7]))
+          && (d.items.size() < 9 || lookItemOk(d.items[8]))
+          && (d.items.size() < 10 || lookItemOk(d.items[9]))
           && d.order is int && d.order >= 0 && d.order <= 999
           && d.active is bool
           && d.updatedByName is string && d.updatedByName.size() <= 80;
@@ -1121,7 +1126,7 @@ service cloud.firestore {
       // The exact amount (from the looks' real pieces) is checked by the payment server and the Orders panel.
       function lookOffOk(d) {
         return !('lookOff' in d) || (!('shop' in d) && !('coupon' in d) && d.lookOff.keys().hasOnly(['amount', 'looks'])
-          && d.lookOff.amount is int && d.lookOff.amount >= 1 && d.lookOff.amount <= d.subtotal * 10 / 100
+          && d.lookOff.amount is int && d.lookOff.amount >= 1 && d.lookOff.amount <= d.subtotal * 15 / 100
           && d.lookOff.looks is list && d.lookOff.looks.size() >= 1 && d.lookOff.looks.size() <= 5);
       }
       function couponValid(k, net, c) {

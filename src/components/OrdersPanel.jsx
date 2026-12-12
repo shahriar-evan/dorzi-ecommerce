@@ -7,7 +7,7 @@ import { updateOrderStatus, isPaidOrder, requestCancelOrder, declineCancelReques
 import { formatDateTime, toDate } from '../utils/dates';
 import { phoneKey, emailKey } from '../data/shopConfig';
 import { watchBlocked, blockPhone, blockEmail, unblockPhone, unblockEmail } from '../blocklist';
-import { checkOrderPrices, orderVisibleIds, orderMarkup } from '../data/priceCheck';
+import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent } from '../data/priceCheck';
 import { watchPlans, watchPromos } from '../storeSettings';
 import { watchLooks } from '../looks';
 import { watchAllShops } from '../shops';
@@ -73,7 +73,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   // the looks (only when a Pending order has a full-look discount)
   const [lookItems, setLookItems] = useState(null);
   const needLooks = orders.some((o) => o.status === 'Pending' && o.lookOff);
-  useEffect(() => (needLooks ? watchLooks((l) => setLookItems(Object.fromEntries(l.map((x) => [x.id, (x.items || []).map((it) => String(it.id))])))) : undefined), [needLooks]);
+  useEffect(() => (needLooks ? watchLooks((l) => setLookItems(Object.fromEntries(l.map((x) => [x.id, { ids: (x.items || []).map((it) => String(it.id)), pct: lookOffPercent(x.who) }])))) : undefined), [needLooks]);
   // Courier history badge (BD Courier, api/plan.js?action=courier-check) on open orders of the last 7 days.
   // Saved answers are reused (30 days); new numbers use the team's daily check limit, at most 10 per open.
   const [courier, setCourier] = useState({});
