@@ -299,6 +299,7 @@ export function checkOrderPrices(order, productsById, shop, visible = null, prom
   if (order.lookOff) {
     const got = Number(order.lookOff.amount) || 0;
     if (inShop || order.coupon) problems.push('Full look discount is only for the main store, without a promo code');
+    else if (order.paymentMethod === 'Cash on Delivery') problems.push('Full look discount needs the whole order paid online, not Cash on Delivery');
     else if (lookItems) {
       const want = lookOffFor(order.items, lookItems).amount;
       if (got > want) problems.push(`Full look discount ${got}, should be at most ${want}`);

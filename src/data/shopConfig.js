@@ -1,3 +1,4 @@
+import { photoSupplier } from './catalog.js';
 // ---------------------------------------------------------------------------
 // Delivery + payment settings (amounts are in BDT)
 // NOTE: the same delivery charges are checked in firestore.rules. If you change a charge
@@ -53,12 +54,29 @@ export const freeDeliveryApplies = (netTotal, method, settings) => {
 // Delivery charge for the order. 0 until the customer has chosen the delivery area (checkout shows "Select city & zone").
 // units = number of items in the cart (all quantities added). The area charge covers the first "deliveryIncludedItems"
 // items (default 2); every item after that adds "deliveryExtraPerItem" (default 15), because the supplier charges extra per item.
+// units may also be a list = items per parcel (parcelUnits): every parcel pays the area charge + its own extras (Evan
+// 13 Dec 2026: SelfShop and ShopBase BD each charge us their own delivery, so two suppliers = two delivery charges).
 export const deliveryFee = (area, method, netTotal, settings, units = 1) => {
   if (!area) return 0;
   const s = normalizeSettings(settings);
   if (freeDeliveryApplies(netTotal, method, s)) return 0;
   const base = area === 'Inside Dhaka' ? s.deliveryInside : s.deliveryOutside;
-  return base + s.deliveryExtraPerItem * Math.max(0, (parseInt(units, 10) || 1) - s.deliveryIncludedItems);
+  const list = (Array.isArray(units) ? units : [units]).map((u) => parseInt(u, 10) || 0).filter((u) => u > 0);
+  return (list.length ? list : [1]).reduce((sum, u) => sum + base + s.deliveryExtraPerItem * Math.max(0, u - s.deliveryIncludedItems), 0);
+};
+// Items per parcel: cart lines grouped by supplier (the product photo's host, photoSupplier); a product whose supplier is
+// not known goes into the biggest parcel. byId (optional): id -> product, so the main photo decides, not a colour photo.
+export const parcelUnits = (cart, byId = {}) => {
+  const per = {}; let unknown = 0;
+  (cart || []).forEach((it) => {
+    const q = parseInt(it.quantity, 10) || 0;
+    const sup = photoSupplier(byId[String(it.id)] || it);
+    if (sup) per[sup] = (per[sup] || 0) + q; else unknown += q;
+  });
+  const list = Object.values(per).sort((a, b) => b - a);
+  if (!list.length) return [unknown || 1];
+  list[0] += unknown;
+  return list;
 };
 
 // Short sentence about delivery for the cart / checkout (English + Bangla).
