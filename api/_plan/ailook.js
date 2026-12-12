@@ -63,6 +63,9 @@ const TAIL = 'TEXT ON THE CLOTHES: any words, letters, numbers or logos printed 
   + 'shortened (for example a trouser printed "I LOVE MY GIRLFRIEND" must still read "I LOVE MY GIRLFRIEND"). If a text cannot be copied exactly, '
   + 'keep that area as in the picture rather than inventing letters. Do not add, translate or invent any other text, logo or brand name. No other clothing, bag, hat, glasses, jewellery or accessory that is not in the pictures '
   + '(if no trousers or shoes are given, use plain simple neutral ones). '
+  + 'PRODUCT PHOTOS ARE ONLY FOR THE ITEM: take from each input picture only the product itself. Leave out everything else in it: hang tags, price tags, '
+  + 'paper labels, stickers, ID cards, name badges, lanyards, safety pins, hangers, mannequins, the photo model\'s face, phone, bag, jewellery or other clothes. '
+  + 'No card, tag or badge hanging on or clipped to any garment. '
   + 'Fully TRANSPARENT background: no floor, no wall, no shadow on the ground, no props, no text, no watermark. Ultra sharp, premium e-commerce campaign quality.';
 const lookPrompt = (who, n, v = 0, bag = 0, roles = [], own = '') => {
   const person = who === 'women' ? `a young South Asian woman in her twenties, ${WOMEN[v % WOMEN.length]}` : `a young South Asian man in his twenties, ${MEN[v % 4]}`;
@@ -136,10 +139,14 @@ const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0, roles = []) => {
     const idx = pick(side);
     const outer = idx.filter((i) => roles[i] === 'outer').map(num);
     const shoes = idx.some((i) => roles[i] === 'shoes');
+    const bags = idx.filter((i) => roles[i] === 'bag').map(num);
     const pr = side === 'her' ? 'her' : 'his';
     return `${side === 'her' ? 'HER' : 'HIM'}: ${who} wears ALL ${idx.length} item${idx.length > 1 ? 's' : ''} from input ${listOf(idx.map(num))} together (and nothing ${other} wears); every one of them must be clearly visible. `
       + (outer.length ? `The coat / jacket from input ${listOf(outer)} is ${pr} OUTER LAYER: worn ON TOP of ${pr} other clothes, open at the front so the outfit underneath still shows, `
         + `its full length, colour, fabric and collar exactly as in its picture; never leave it out, never replace it. ` : '')
+      + (bags.length ? `${pr === 'her' ? 'She' : 'He'} holds the bag from input ${listOf(bags)} in one hand or on the shoulder, in front of the body and turned to the camera, `
+        + `large, sharp and FULLY visible (its whole shape, handle / strap and front design exactly as in its picture), never hidden behind the other person or left out. `
+        : `${pr === 'her' ? 'She' : 'He'} carries NO bag, purse or clutch. `)
       + (shoes ? '' : side === 'her'
         ? 'She has no shoes in the pictures: she wears simple plain flat closed shoes (juttis) in a neutral colour that suit her outfit. '
         : 'He has no shoes in the pictures: he wears simple plain neutral shoes. ');

@@ -64,6 +64,8 @@ const COUPLE_POSES = [['arm', 'Arm on her shoulder'], ['hands', 'Holding hands']
   ['laugh', 'Laughing together'], ['twirl', 'He twirls her'], ['forehead', 'Foreheads touching']];
 // couple Auto make: his outfit + her outfit side by side (he on the right of the picture, she on the left)
 const COUPLE_AUTO = ['Date Night', 'Weekend Duo', 'Matching Vibes', 'Festive Together'];
+// Auto make: clearly different poses (never the same stance twice in one run); start point changes each run
+const COUPLE_AUTO_POSES = ['walk', 'hug', 'back', 'hands', 'lean', 'laugh', 'twirl'];
 const COUPLE_PIN = { him: { top: { x: 66, y: 33 }, bottom: { x: 66, y: 68 }, shoes: { x: 66, y: 95 } }, her: { dress: { x: 34, y: 60 }, bag: { x: 34, y: 45 }, shoes: { x: 34, y: 95 } } };
 const sideOf = (it) => (it && it.for === 'her' ? 'her' : 'him');
 // couple look items: his pieces first, then hers (the home panel shows For him / For her in that order)
@@ -343,7 +345,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   // couple: the k-th men's outfit + the k-th women's outfit, a different pose each
   const couplePlan = () => {
     const men = autoPlan(), women = womenPlan();
-    return COUPLE_AUTO.slice(0, Math.min(men.length, women.length)).map((name, k) => ({ name, pose: COUPLE_POSES[k % COUPLE_POSES.length][0],
+    const start = Math.floor(Math.random() * COUPLE_AUTO_POSES.length);
+    return COUPLE_AUTO.slice(0, Math.min(men.length, women.length)).map((name, k) => ({ name, pose: COUPLE_AUTO_POSES[(start + k) % COUPLE_AUTO_POSES.length],
       items: [...men[k].items.map(([kind, p]) => [kind, p, 'him']), ...women[k].items.map(([kind, p]) => [kind, p, 'her'])] }));
   };
   const autoMake = async () => {
