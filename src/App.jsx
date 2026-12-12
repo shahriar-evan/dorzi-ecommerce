@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, Suspense, lazy as reactLazy } from 
 import { askConfirm, showMaintenance } from './components/AlertCenter';
 import { waOrderText, waCartLines, setWaShop } from './whatsappOrder';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { googleSignIn } from "./googleSignIn";
+import { googleSignIn, cameForGoogle, autoGoogleFromLink } from "./googleSignIn";
 import { auth, googleProvider } from './firebase';
 import { isOwnerEmail } from './adminEmails';
 import { getAdminStatus, watchAdminAccess, MAX_COMMISSION } from './adminAuth';
@@ -48,6 +48,7 @@ import HomeView from './components/HomeView';
 import ShopView from './components/ShopView';
 import Footer from './components/Footer';
 import AlertCenter from './components/AlertCenter';
+import InAppSignIn from './components/InAppSignIn';
 import ProductDetail from './components/ProductDetail';
 import { getPaymentUrl } from './payment';
 import { setOwnerCosts } from './ownerProfit';
@@ -270,7 +271,11 @@ export default function App() {
   // /?sell=1 opens the shop plans page (sent here from the Facebook / Instagram app browser to sign in with Google)
   const [sellLink] = useState(() => { try { return new URLSearchParams(window.location.search).get('sell') === '1'; } catch (e) { return false; } });
   const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : 'home');
+  // ?gsi=1: sent from the app browser's "Sign in with Google": go straight to Google (it comes back to this page,
+  // so ?sell=1 stays until then and the plans page opens again, signed in)
+  const [gsiLink] = useState(cameForGoogle);
   useEffect(() => {
+    if (gsiLink) { autoGoogleFromLink(auth, googleProvider); return; }
     if (sellLink) { try { window.history.replaceState(window.history.state, '', window.location.pathname); } catch (e) { /* ignore */ } }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Payment done (or being checked): now the cart can be emptied. Cancelled / failed payments keep the cart.
@@ -1782,6 +1787,7 @@ export default function App() {
       {/* FOOTER */}
       <PushPrompt customerUser={customerUser} isDarkMode={isDarkMode} />
       <AlertCenter isDarkMode={isDarkMode} />
+      <InAppSignIn isDarkMode={isDarkMode} />
       {/* While the order is saved and the payment page is opened: one clean screen instead of a blank page in between */}
       {placingOrder && (
         <div className={`fixed inset-0 z-[300] flex flex-col items-center justify-center gap-5 px-6 text-center ${isDarkMode ? 'bg-[#0b0b0b] text-white' : 'bg-white text-gray-900'}`} role="status" aria-live="polite">
