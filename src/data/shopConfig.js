@@ -78,19 +78,28 @@ export const parcelUnits = (cart, byId = {}) => {
   list[0] += unknown;
   return list;
 };
-// Product names per parcel, in the same order as parcelUnits (biggest parcel first; unknown supplier joins it).
-// Shown in the checkout note so the customer knows which products come together (never the supplier's name).
+// Product names + product value (price × qty) per parcel, in the same order as parcelUnits (biggest parcel first;
+// unknown supplier joins it). Shown in the checkout note so the customer knows which products come together and how
+// much to give each delivery man on Cash on Delivery (never the supplier's name).
 export const parcelGroups = (cart, byId = {}) => {
-  const per = {}; const units = {}; const unknown = [];
+  const per = {}; const units = {}; const val = {}; const unknown = []; let unknownVal = 0;
   (cart || []).forEach((it) => {
     const q = parseInt(it.quantity, 10) || 0;
+    const v = (Number(it.price) || 0) * q;
     const sup = photoSupplier(byId[String(it.id)] || it);
     const name = `${it.name || 'Product'}${q > 1 ? ` ×${q}` : ''}`;
-    if (sup) { (per[sup] = per[sup] || []).push(name); units[sup] = (units[sup] || 0) + q; } else unknown.push(name);
+    if (sup) { (per[sup] = per[sup] || []).push(name); units[sup] = (units[sup] || 0) + q; val[sup] = (val[sup] || 0) + v; } else { unknown.push(name); unknownVal += v; }
   });
   const keys = Object.keys(per).sort((a, b) => units[b] - units[a]);
-  if (!keys.length) return [unknown];
-  return keys.map((k, i) => (i === 0 ? [...per[k], ...unknown] : per[k]));
+  if (!keys.length) return [{ names: unknown, value: unknownVal }];
+  return keys.map((k, i) => (i === 0 ? { names: [...per[k], ...unknown], value: val[k] + unknownVal } : { names: per[k], value: val[k] }));
+};
+// Splits an amount over the parcels by their product value (discounts shared the same way); whole taka, adds up exactly.
+export const splitByParcel = (amount, groups) => {
+  const total = groups.reduce((s, g) => s + g.value, 0);
+  if (!(total > 0) || groups.length < 2) return groups.map(() => amount);
+  let left = Math.round(amount);
+  return groups.map((g, i) => { if (i === groups.length - 1) return left; const a = Math.round((amount * g.value) / total); left -= a; return a; });
 };
 
 // Short sentence about delivery for the cart / checkout (English + Bangla).

@@ -4,7 +4,7 @@ import SearchSelect from './SearchSelect';
 import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { cardAllowed, cardFeeFor, CARD_FEE_PCT, CARD_MIN_TOTAL } from '../data/cardFee';
 import { Trash2 } from 'lucide-react';
-import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings } from '../data/shopConfig';
+import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings, splitByParcel } from '../data/shopConfig';
 import { sizeFree } from '../data/catalog';
 
 // promo code box: type a code, Apply (or Remove the applied one)
@@ -301,7 +301,7 @@ export default function CheckoutView({
 
             <div className={`text-xs leading-relaxed rounded border p-3 ${isDarkMode ? 'border-[#D4AF37]/40 bg-[#D4AF37]/10' : 'border-[#D4AF37]/50 bg-[#D4AF37]/10'}`}>
               <p>{deliveryNote(storeSettings, cart.reduce((n, i) => n + (parseInt(i.quantity, 10) || 0), 0)).bn}</p>
-              {parcels.length > 1 && <p className="mt-1 font-semibold">আপনার পণ্যগুলো {toBanglaDigits(parcels.length)}টি আলাদা Warehouse থেকে {toBanglaDigits(parcels.length)}টি পার্সেলে আসবে{parcelNames.length > 1 && <span className="font-normal"> ({parcelNames.map((g, i) => `পার্সেল ${toBanglaDigits(i + 1)}: ${g.join(', ')}`).join(' · ')})</span>}, তাই প্রতিটি পার্সেলের ডেলিভারি চার্জ আলাদা যোগ হয়েছে।</p>}
+              {parcels.length > 1 && <p className="mt-1 font-semibold">আপনার পণ্যগুলো {toBanglaDigits(parcels.length)}টি আলাদা Warehouse থেকে {toBanglaDigits(parcels.length)}টি পার্সেলে আসবে{parcelNames.length > 1 && <span className="font-normal"> ({parcelNames.map((g, i) => `পার্সেল ${toBanglaDigits(i + 1)}: ${g.names.join(', ')}`).join(' · ')})</span>}, তাই প্রতিটি পার্সেলের ডেলিভারি চার্জ আলাদা যোগ হয়েছে।</p>}
               {(() => {
                 const s = normalizeSettings(storeSettings);
                 const net = subtotal - discount;
@@ -334,7 +334,12 @@ export default function CheckoutView({
               ) : !ONLINE_PAY_ON ? null : areaChosen && deliveryCharge > 0 ? (
                 <p className="mt-1 font-semibold">{PAY_PROVIDER !== 'sslcommerz'
                   ? <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ {MFS_BN} এর মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>
-                  : <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ bKash বা কার্ডের মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>}</p>
+                  : <>ক্যাশ অন ডেলিভারিতে আগে {formatPrice(deliveryCharge)} ডেলিভারি চার্জ bKash বা কার্ডের মাধ্যমে দিতে হবে। বাকি {formatPrice(grandTotal - deliveryCharge)} পণ্য হাতে পেয়ে দিবেন।</>}
+                  {parcelNames.length > 1 && (() => {
+                    // two parcels = two delivery men: each collects only his own parcel's amount (written on the parcel too)
+                    const parts = splitByParcel(grandTotal - deliveryCharge, parcelNames);
+                    return <> পার্সেল আলাদা আলাদা আসবে, তাই টাকাও আলাদা দিবেন: {parts.map((a, i) => `পার্সেল ${toBanglaDigits(i + 1)} এর ডেলিভারি ম্যানকে ${formatPrice(a)}`).join(', ')}। পুরো টাকা একজনকে দিবেন না।</>;
+                  })()}</p>
               ) : !areaChosen ? (
                 <p className="mt-1 font-semibold">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে অনলাইনে {PAY_PROVIDER !== 'sslcommerz' ? MFS_BN : 'bKash বা কার্ড'} এর মাধ্যমে দিতে হবে</p>
               ) : null}
