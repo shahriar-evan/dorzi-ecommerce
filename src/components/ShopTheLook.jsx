@@ -141,13 +141,25 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [count, shown.length]);
+  // the opened look (focus) gets its own browser history step: the browser / phone Back button (and ← Back) closes it and
+  // stays at the same place on the page; App's own page history skips that step (window.__dorziLookOpen, App onPop)
+  useEffect(() => {
+    if (!focus) return undefined;
+    const y = window.scrollY;
+    window.__dorziLookOpen = true;
+    window.history.pushState({ ...(window.history.state || {}), dorziLook: true }, '');
+    const onPop = () => { setFocus(false); [0, 60, 200].forEach((t) => setTimeout(() => window.scrollTo(0, y), t)); };
+    window.addEventListener('popstate', onPop);
+    return () => { window.removeEventListener('popstate', onPop); setTimeout(() => { window.__dorziLookOpen = false; }, 0); };
+  }, [focus]);
   if (!shown.length) return null;
   const i = Math.min(at, shown.length - 1);
   const look = shown[i];
   // turn the shortest way round to look k
   const wrap = (o) => { const n = count; let v = ((o % n) + n) % n; if (v > n / 2) v -= n; return v; };
-  const go = (k) => { hold(); setFocus(false); setPos((v) => v + wrap(k - v)); };
-  const step = (d) => { hold(); setFocus(false); setPos((v) => v + d); };
+  const unfocus = () => { if (window.history.state && window.history.state.dorziLook) window.history.back(); else setFocus(false); };
+  const go = (k) => { hold(); if (focus) unfocus(); setPos((v) => v + wrap(k - v)); };
+  const step = (d) => { hold(); if (focus) unfocus(); setPos((v) => v + d); };
   const down = (e) => {
     if (focus || count < 2) return;
     swipe.current = { x: e.clientX, w: (stage.current && stage.current.offsetWidth) || 600 };
@@ -296,9 +308,12 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
             {focus && (
               <div className="absolute inset-0 bg-white z-[200] animate-[fadeIn_.3s_ease]">
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="flex items-start gap-3">
+                    <button type="button" onClick={unfocus} className="h-10 px-3.5 rounded-full bg-[#D4AF37] text-black text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow hover:opacity-90" aria-label="Back to all looks"><ArrowLeft size={16} /> Back</button>
+                    <div>
                     <p className="text-[11px] tracking-[0.3em] text-gray-500">LOOK {String(at + 1).padStart(2, '0')}</p>
                     <p className="text-xl font-bold">{look.name || 'The look'}</p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {onEdit && (
@@ -306,7 +321,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                         <span aria-hidden="true">✎</span> Edit look
                       </button>
                     )}
-                    <button type="button" onClick={() => setFocus(false)} className="w-12 h-12 rounded-full border border-black/20 hover:border-black flex items-center justify-center" aria-label="Back to all looks"><X size={20} /></button>
+                    <button type="button" onClick={unfocus} className="w-12 h-12 rounded-full border border-black/20 hover:border-black flex items-center justify-center" aria-label="Close"><X size={20} /></button>
                   </div>
                 </div>
                 <div className="absolute inset-x-0 top-12 bottom-6 flex justify-center">
