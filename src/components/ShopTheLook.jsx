@@ -287,7 +287,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                       <span key={x.id} className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/90 text-black text-[10px] font-bold flex items-center justify-center shadow ring-2 ring-white/30"
                         style={{ left: `${x.x}%`, top: `${x.y}%` }}>{x.n}</span>
                     ))}
-                    {lookWho(l) === 'couple' && <span className="absolute left-1/2 -translate-x-1/2 top-[3%] px-2.5 py-1 rounded-full bg-black text-white text-[9px] font-bold tracking-[0.2em] shadow whitespace-nowrap">COUPLE · <span className="text-[#E9CB6B]">15% OFF</span></span>}
+                    {lookWho(l) === 'couple' && <span className="absolute left-1/2 -translate-x-1/2 top-0 px-2.5 py-1 rounded-full bg-black text-white text-[9px] font-bold tracking-[0.2em] shadow whitespace-nowrap">COUPLE · <span className="text-[#E9CB6B]">15% OFF</span></span>}
                     {mid && !drag && <span className="absolute left-1/2 -translate-x-1/2 bottom-[46%] px-3 py-1 rounded-full bg-black/70 text-white text-[10px] font-bold tracking-[0.2em] opacity-0 hover:opacity-100 transition">VIEW</span>}
                   </span>
                 </button>
