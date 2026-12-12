@@ -4,11 +4,16 @@ import "./firebase"; // makes sure the default Firebase app exists
 
 const db = getFirestore(getApp());
 
-// Shop the Look (home page, between the Men's and Women's rails): looks/{id} = { name, who ('men' | 'women'),
-// image (transparent full-body model picture, data URL ≤ 450 KB), items [{ id (product id), x, y (pin, % of the picture) }] (1-6),
-// order, active, updatedAt, updatedByName }. Public read; the Owner / a Manager write (Admin → Shop the Look).
+// Shop the Look (home page, after the Men's and the Women's rails): looks/{id} = { name, who ('men' | 'women' | 'couple'),
+// image (transparent full-body model picture, data URL ≤ 450 KB), items [{ id (product id), x, y (pin, % of the picture),
+// color?, for? ('him' | 'her', couple looks) }] (1-6, couple 1-10), order, active, updatedAt, updatedByName }.
+// Public read; the Owner / a Manager write (Admin → Shop the Look). A couple look = a man + a woman in one picture,
+// 5 pieces each at most; the whole couple look is 15% off (a men's / women's look 10%).
 export const LOOK_MAX_ITEMS = 6; // shirt, pant, shoes + watch, bag, jacket … (firestore.rules looks: items ≤ 6)
+export const COUPLE_SIDE_MAX = 5; // per person in a couple look (firestore.rules: couple items ≤ 10)
+export const lookMaxItems = (who) => (who === 'couple' ? COUPLE_SIDE_MAX * 2 : LOOK_MAX_ITEMS);
 export const LOOK_MAX = 12;
+export const lookWho = (l) => (l && (l.who === 'women' || l.who === 'couple') ? l.who : 'men');
 
 export function watchLooks(onData) {
   return onSnapshot(
@@ -22,14 +27,16 @@ export async function saveLook(look, staff) {
   const id = look.id || `look-${Date.now()}`;
   await setDoc(doc(db, "looks", id), {
     name: String(look.name || "").trim().slice(0, 40),
-    who: look.who === "women" ? "women" : "men",
+    who: lookWho(look),
     image: look.image,
-    items: (look.items || []).slice(0, LOOK_MAX_ITEMS).map((it) => ({
+    items: (look.items || []).slice(0, lookMaxItems(lookWho(look))).map((it) => ({
       id: String(it.id),
       x: Math.max(0, Math.min(100, Math.round(Number(it.x) || 50))),
       y: Math.max(0, Math.min(100, Math.round(Number(it.y) || 50))),
       // the colour the model wears (product with 2+ colours); the home panel opens on it
       ...(it.color ? { color: String(it.color).slice(0, 40) } : {}),
+      // couple look: whose piece it is (the home panel groups For him / For her)
+      ...(lookWho(look) === "couple" ? { for: it.for === "her" ? "her" : "him" } : {}),
     })),
     order: Math.max(0, Math.min(999, parseInt(look.order, 10) || 0)),
     active: look.active !== false,

@@ -1,6 +1,6 @@
 import { FS, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails } from '../_owners.js';
-// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos], who: 'men' | 'women', holdBag: 1-based index of a bag to hold out (women),
+// POST /api/plan?action=ai-photo with { view: 'look', sources: [2-4 product photos; couple up to 10], who: 'men' | 'women' | 'couple' (+ fors ['him'|'her' per photo], pose arm|hands|side|look), holdBag: 1-based index of a bag to hold out (women),
 //   styleRef?: data URL of a model photo to recreate (pose, grip, crop; never its clothes), sameFace (default true): keep that photo's face, refShape: landscape | portrait | square }  (Owner / Manager)
 // "Shop the Look" (home page): one standing model wearing exactly these products, full body, on a TRANSPARENT background,
 // made with OpenAI image editing (gpt-image, several input pictures at once). Nothing is saved here: the Admin page shows
@@ -108,6 +108,43 @@ const styledPrompt = (who, n, bag = 0, roles = [], sameFace = true) => {
   + TAIL;
 };
 
+// ---- Couple look: a man and a woman together in one picture (who 'couple'), each wearing their own products ----
+// fors[i] = 'him' | 'her' for input picture i+1; pose = how they stand (Admin pick)
+const COUPLE_POSES = {
+  arm: 'standing close side by side, his arm resting around her shoulders, her hand lightly on his waist, both smiling softly and looking at each other',
+  hands: 'standing side by side holding hands, bodies turned slightly toward each other, both looking at the camera with relaxed smiles',
+  side: 'standing side by side shoulder to shoulder, relaxed and confident, both looking at the camera',
+  look: 'standing close facing slightly toward each other, looking into each other\'s eyes with gentle smiles, his hand in his pocket',
+};
+const listOf = (nums) => (nums.length === 1 ? `picture ${nums[0]}` : `pictures ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`);
+const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
+  const his = fors.map((f, i) => (f === 'her' ? 0 : i + 1 + offset)).filter(Boolean);
+  const hers = fors.map((f, i) => (f === 'her' ? i + 1 + offset : 0)).filter(Boolean);
+  const he = offset ? 'the man' : `a young South Asian man in his twenties, ${MEN[v % 4]},`;
+  const she = offset ? 'the woman' : `a young South Asian woman in her twenties, ${WOMEN[v % WOMEN.length]},`;
+  return `HIM: ${he} wears EXACTLY the item${his.length > 1 ? 's' : ''} from input ${listOf(his)} (and nothing she wears). `
+  + `HER: ${she} wears EXACTLY the item${hers.length > 1 ? 's' : ''} from input ${listOf(hers)} (and nothing he wears). `
+  + 'Never swap items between them; each item is worn by one person only, with a natural fit and realistic fabric folds and drape, '
+  + 'keeping each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. ';
+};
+const coupleLookPrompt = (fors, v = 0, pose = 'arm') => 'High-end fashion lookbook photograph of a stylish young couple, '
+  + `${COUPLE_POSES[pose] || COUPLE_POSES.arm}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
+  + 'with some empty space above the heads and below the feet. He is a little taller than her. '
+  + 'Shot on a full-frame camera with an 85mm lens from chest height, soft diffused studio key light with gentle fill, natural realistic shadows on the bodies and clothes. '
+  + 'Two real humans: natural realistic faces with true-to-life skin texture, natural eyes and expressions, realistic hair, correct hands with five fingers each, '
+  + 'natural adult proportions for both, every hand that touches the other person placed naturally. '
+  + REAL.replace(/a real person/g, 'two real people')
+  + couplePrompt(fors, v, pose)
+  + TAIL;
+// style photo with a couple: keep the photo, dress him and her in their own products
+const coupleStyledPrompt = (fors, sameFace = true) => 'EDIT input picture 1 (a photo of a couple, a man and a woman). Keep picture 1 IDENTICAL in everything except their clothes and accessories: '
+  + (sameFace ? 'the same two people with the same faces, ' : 'the same bodies and looks but different, original young South Asian faces, ')
+  + 'the same hair, skin, body shapes, the exact same poses, arms, hands and fingers, the same camera angle, crop, size in the frame and lighting. '
+  + 'CLOTHES: ' + couplePrompt(fors, 0, 'arm', 1)
+  + 'Each product replaces the garment of the same kind on that person. Every garment of picture 1 that no product replaces stays as it is. '
+  + 'A real, unedited-looking photo: true-to-life skin, natural eyes, correct hands with five fingers. '
+  + TAIL;
+
 function toBlob(src) {
   const buf = Buffer.from(src.data, 'base64');
   return new Blob([buf], { type: src.mime });
@@ -156,7 +193,8 @@ async function callOpenAI(key, model, sources, prompt, q, fmt = 'png', fidelity 
 export async function makeLook(req, res, { body, readSource, token, day, usage }) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) return res.status(503).json({ error: 'Shop the Look pictures need OPENAI_API_KEY in Vercel (Production).', code: 'no-key', provider: 'openai' });
-  const list = (Array.isArray(body.sources) ? body.sources : []).slice(0, 6);
+  const couple = body.who === 'couple';
+  const list = (Array.isArray(body.sources) ? body.sources : []).slice(0, couple ? 10 : 6);
   if (list.length < 1) return res.status(400).json({ error: 'Pick at least 2 products.', code: 'bad-source' });
   const sources = [];
   for (const s of list) {
@@ -167,7 +205,10 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
   // optional style reference picture (data URL from the Admin): sent last, after the products
   const n = sources.length;
   const who = body.who === 'women' ? 'women' : 'men';
-  const roles = (Array.isArray(body.roles) ? body.roles : []).slice(0, 6).map((r) => String(r || '').slice(0, 10));
+  const roles = (Array.isArray(body.roles) ? body.roles : []).slice(0, 10).map((r) => String(r || '').slice(0, 10));
+  const fors = Array.from({ length: n }, (_, i) => (Array.isArray(body.fors) && body.fors[i] === 'her' ? 'her' : 'him'));
+  if (couple && (!fors.includes('him') || !fors.includes('her'))) return res.status(400).json({ error: 'A couple look needs products for him and for her.', code: 'bad-source' });
+  const pose = COUPLE_POSES[body.pose] ? body.pose : 'arm';
   const bag = parseInt(body.holdBag, 10) || 0;
   let prompt;
   let size = '1024x1536';
@@ -175,10 +216,11 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     const ref = await readSource(body.styleRef);
     if (!ref) return res.status(400).json({ error: 'The style photo could not be opened. Use a JPG / PNG / WebP picture.', code: 'bad-source' });
     sources.unshift(ref); // first = kept closest by input_fidelity high
-    prompt = styledPrompt(who, n, bag, roles, body.sameFace !== false);
+    prompt = couple ? coupleStyledPrompt(fors, body.sameFace !== false) : styledPrompt(who, n, bag, roles, body.sameFace !== false);
     // keep the photo's own shape, so the person is not re-framed (the Admin then puts it in the 2:3 look frame)
     size = { landscape: '1536x1024', square: '1024x1024' }[body.refShape] || '1024x1536';
-  } else prompt = lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles);
+  } else prompt = couple ? coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose)
+    : lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles);
   const tried = [];
   for (const model of await models(key)) {
     // high input fidelity keeps the products' prints and text closer to the photos

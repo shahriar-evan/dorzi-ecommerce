@@ -10,7 +10,7 @@
 //   SITE_URL                   optional, default https://www.dorzi.store (dorzi.store redirects there; a payment callback must not be redirected)
 
 import crypto from 'node:crypto';
-import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue } from '../src/data/priceCheck.js';
+import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue, lookOffPercent } from '../src/data/priceCheck.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID || 'kyvro-admin-auth';
 export const SITE = (process.env.SITE_URL || 'https://www.dorzi.store').replace(/\/$/, '');
@@ -131,7 +131,8 @@ export async function verifyOrderPrices(order) {
   if (order.lookOff && Array.isArray(order.lookOff.looks)) {
     const ids = order.lookOff.looks.map(String).filter((id) => /^look-[0-9]{10,16}$/.test(id)).slice(0, 5);
     const docs = await Promise.all(ids.map((id) => getDocument(`looks/${id}`)));
-    lookItems = Object.fromEntries(ids.map((id, i) => [id, docs[i] && docs[i].active !== false ? (docs[i].items || []).map((it) => String(it.id)) : []]));
+    lookItems = Object.fromEntries(ids.map((id, i) => [id, docs[i] && docs[i].active !== false
+      ? { ids: (docs[i].items || []).map((it) => String(it.id)), pct: lookOffPercent(docs[i].who) } : { ids: [], pct: 10 }]));
   }
   return checkOrderPrices(order, productsById, shop, visible, promos, lookItems);
 }

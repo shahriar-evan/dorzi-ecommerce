@@ -193,14 +193,21 @@ export const storeCouponAmount = (coupon, net) => (!coupon || net < coupon.minOr
 // twice counts twice; a missing piece = no discount. lookItems: { lookId: [productId, ...] } (from looks/{id}.items;
 // in the browser the cart line also keeps lookN = how many pieces the look has, for the cart total before the order).
 // The other automatic discounts are counted on the rest of the products only. Same check: firestore.rules (amount at most
-// 10% of the subtotal) and checkOrderPrices below (the exact amount from the real looks).
+// 15% of the subtotal) and checkOrderPrices below (the exact amount from the real looks).
+// A couple look (looks/{id}.who 'couple': a man + a woman) gets COUPLE_LOOK_OFF_PERCENT instead. lookItems values are
+// { ids, pct } (an old plain list of ids = 10%); the cart line keeps lookPct.
 export const LOOK_OFF_PERCENT = 10;
+export const COUPLE_LOOK_OFF_PERCENT = 15;
+export const lookOffPercent = (who) => (who === 'couple' ? COUPLE_LOOK_OFF_PERCENT : LOOK_OFF_PERCENT);
 export function lookOffFor(items, lookItems = null) {
   const groups = {};
   (items || []).forEach((it) => { if (it && it.look) (groups[it.look] = groups[it.look] || []).push(it); });
   let amount = 0, base = 0; const looks = [];
   Object.entries(groups).forEach(([lookId, list]) => {
-    const want = lookItems ? (lookItems[lookId] || []).map(String) : null;
+    const entry = lookItems ? lookItems[lookId] : null;
+    const want = lookItems ? ((Array.isArray(entry) ? entry : (entry && entry.ids)) || []).map(String) : null;
+    const pct = lookItems ? (entry && !Array.isArray(entry) && entry.pct === COUPLE_LOOK_OFF_PERCENT ? COUPLE_LOOK_OFF_PERCENT : LOOK_OFF_PERCENT)
+      : (list.some((it) => Number(it.lookPct) === COUPLE_LOOK_OFF_PERCENT) ? COUPLE_LOOK_OFF_PERCENT : LOOK_OFF_PERCENT);
     const n = want ? want.length : Math.max(0, ...list.map((it) => parseInt(it.lookN, 10) || 0));
     const ids = [...new Set(list.map((it) => String(it.id)))];
     if (!n || ids.length < n || (want && !want.every((id) => ids.includes(id)))) return;
@@ -209,7 +216,7 @@ export function lookOffFor(items, lookItems = null) {
     if (!(sets >= 1)) return;
     const setPrice = pick.reduce((sum, id) => sum + (Number((list.find((it) => String(it.id) === id) || {}).price) || 0), 0);
     base += setPrice * sets;
-    amount += Math.floor((setPrice * sets * LOOK_OFF_PERCENT) / 100);
+    amount += Math.floor((setPrice * sets * pct) / 100);
     looks.push(lookId);
   });
   return { amount, base, looks };
