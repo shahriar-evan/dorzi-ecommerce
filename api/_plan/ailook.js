@@ -126,15 +126,29 @@ const COUPLE_POSES = {
 // the Admin's own words for the pose / style (team only): one line, plain text, at most 240 characters
 const ownPose = (t) => String(t || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
 const listOf = (nums) => (nums.length === 1 ? `picture ${nums[0]}` : `pictures ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`);
-const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
-  const his = fors.map((f, i) => (f === 'her' ? 0 : i + 1 + offset)).filter(Boolean);
-  const hers = fors.map((f, i) => (f === 'her' ? i + 1 + offset : 0)).filter(Boolean);
+// roles (from the Admin, per item): 'outer' (coat / jacket), 'inner', 'bottom', 'shoes', 'bag' … → layering + every item visible
+const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0, roles = []) => {
+  const pick = (side) => fors.map((f, i) => ((f === 'her') === (side === 'her') ? i : -1)).filter((i) => i >= 0);
+  const num = (i) => i + 1 + offset;
   const he = offset ? 'the man' : `a young South Asian man in his twenties, ${MEN[v % 4]},`;
   const she = offset ? 'the woman' : `a young South Asian woman in her twenties, ${WOMEN[v % WOMEN.length]},`;
-  return `HIM: ${he} wears EXACTLY the item${his.length > 1 ? 's' : ''} from input ${listOf(his)} (and nothing she wears). `
-  + `HER: ${she} wears EXACTLY the item${hers.length > 1 ? 's' : ''} from input ${listOf(hers)} (and nothing he wears). `
+  const one = (side, who, other) => {
+    const idx = pick(side);
+    const outer = idx.filter((i) => roles[i] === 'outer').map(num);
+    const shoes = idx.some((i) => roles[i] === 'shoes');
+    const pr = side === 'her' ? 'her' : 'his';
+    return `${side === 'her' ? 'HER' : 'HIM'}: ${who} wears ALL ${idx.length} item${idx.length > 1 ? 's' : ''} from input ${listOf(idx.map(num))} together (and nothing ${other} wears); every one of them must be clearly visible. `
+      + (outer.length ? `The coat / jacket from input ${listOf(outer)} is ${pr} OUTER LAYER: worn ON TOP of ${pr} other clothes, open at the front so the outfit underneath still shows, `
+        + `its full length, colour, fabric and collar exactly as in its picture; never leave it out, never replace it. ` : '')
+      + (shoes ? '' : side === 'her'
+        ? 'She has no shoes in the pictures: she wears simple plain flat closed shoes (juttis) in a neutral colour that suit her outfit. '
+        : 'He has no shoes in the pictures: he wears simple plain neutral shoes. ');
+  };
+  return one('him', he, 'she') + one('her', she, 'he')
   + 'Never swap items between them; each item is worn by one person only, with a natural fit and realistic fabric folds and drape, '
-  + 'keeping each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. ';
+  + 'keeping each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. '
+  + 'FEET: real human feet in real shoes for both of them, both feet planted flat on the same floor level, the shoes the right size for each body, '
+  + 'natural ankles, no bare, tiny, pointed, floating, sunk or doll-like feet; a long dress or trousers fall naturally onto the shoes. ';
 };
 // refs: { him: k, her: k } = input picture numbers of the style photos (after the products), sameFace: keep their faces
 const coupleRefText = (refs, sameFace) => {
@@ -143,14 +157,14 @@ const coupleRefText = (refs, sameFace) => {
   return (refs.him ? one(refs.him, 'HIM', 'his') : '') + (refs.her ? one(refs.her, 'HER', 'her') : '')
     + 'Put the two of them together naturally in one photo. ';
 };
-const coupleLookPrompt = (fors, v = 0, pose = 'arm', own = '', refs = null, sameFace = true) => 'High-end fashion lookbook photograph of a stylish young couple, '
+const coupleLookPrompt = (fors, v = 0, pose = 'arm', own = '', refs = null, sameFace = true, roles = []) => 'High-end fashion lookbook photograph of a stylish young couple, '
   + `${own ? `POSE AND STYLE: ${own}` : refs && refs.him && refs.her ? 'each posed like their style reference picture' : (COUPLE_POSES[pose] || COUPLE_POSES.arm)}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
   + 'with some empty space above the heads and below the feet. He stands on the RIGHT side of the picture and she on the LEFT side; he is a little taller than her. '
   + 'Shot on a full-frame camera with an 85mm lens from chest height, soft diffused studio key light with gentle fill, natural realistic shadows on the bodies and clothes. '
   + 'Two real humans: natural realistic faces with true-to-life skin texture, natural eyes and expressions, realistic hair, correct hands with five fingers each, '
   + 'natural adult proportions for both, every hand that touches the other person placed naturally. '
   + REAL.replace(/a real person/g, 'two real people')
-  + couplePrompt(fors, v, pose)
+  + couplePrompt(fors, v, pose, 0, roles)
   + (refs && (refs.him || refs.her) ? coupleRefText(refs, sameFace) : '')
   + TAIL;
 // style photo with a couple: keep the photo, dress him and her in their own products
@@ -246,7 +260,7 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
       if (!ref) return res.status(400).json({ error: `The ${k === 'him' ? 'his' : 'her'} style photo could not be opened. Use a JPG / PNG / WebP picture.`, code: 'bad-source' });
       sources.push(ref); refs[k] = sources.length;
     }
-    prompt = coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText), refs, body.sameFace !== false);
+    prompt = coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText), refs, body.sameFace !== false, roles);
   } else prompt = couple ? coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText))
     : lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles, ownPose(body.poseText));
   const tried = [];
