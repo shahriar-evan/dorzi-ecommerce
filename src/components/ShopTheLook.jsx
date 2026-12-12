@@ -72,9 +72,10 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     .filter((l) => l.pieces.length > 0);
   const own = useMemo(() => listOf(who), [looks, byId, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const couples = useMemo(() => listOf('couple'), [looks, byId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [tab, setTab] = useState(who);
-  const kind = (tab === 'couple' && couples.length) || !own.length ? 'couple' : who;
-  const shown = kind === 'couple' ? couples : own;
+  // tabs: All (default: couple looks first (15% off), then own looks, so a couple look shows without a tap) / Men's or Women's / Couple
+  const [tab, setTab] = useState('all');
+  const kind = !own.length ? 'couple' : !couples.length ? who : tab;
+  const shown = useMemo(() => (kind === 'couple' ? couples : kind === 'all' ? [...couples, ...own] : own), [kind, own, couples]);
   // pos = which look is in the middle (any whole number; the look is pos mod count). While dragging, drag = how far
   // (in looks) the finger / mouse has moved, so the ring follows it; on release it settles on the nearest look.
   const [pos, setPos] = useState(0);
@@ -246,7 +247,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
           <p className="mt-2 text-sm text-gray-500">Styled head to toe from Dorzi. Drag to turn, tap a model to see each piece. · ঘুরিয়ে দেখুন, মডেলে ট্যাপ করুন।</p>
           {own.length > 0 && couples.length > 0 && (
             <div className="mt-4 inline-flex rounded-full border border-black/15 p-1" role="tablist" aria-label="Looks">
-              {[[who, who === 'women' ? "Women's looks" : "Men's looks"], ['couple', 'Couple']].map(([k, label]) => (
+              {[['all', 'All looks'], [who, who === 'women' ? "Women's" : "Men's"], ['couple', 'Couple']].map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => pickTab(k)}
                   className={`px-4 h-9 rounded-full text-xs font-bold uppercase tracking-wider transition flex items-center gap-1.5 ${kind === k ? 'bg-black text-white' : 'text-gray-600 hover:text-black'}`}>
                   {label}{k === 'couple' && <span className={`px-1.5 py-0.5 rounded text-[9px] tracking-normal ${kind === k ? 'bg-[#D4AF37] text-black' : 'bg-[#D4AF37]/20 text-[#8A6D12]'}`}>15% OFF</span>}
