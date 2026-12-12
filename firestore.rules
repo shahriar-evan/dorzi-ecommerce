@@ -1126,8 +1126,7 @@ service cloud.firestore {
       // Shop the Look full-look discount: main store only, never with a promo code, at most 10% of the products.
       // The exact amount (from the looks' real pieces) is checked by the payment server and the Orders panel.
       function lookOffOk(d) {
-        // a full look is paid online in full (Evan 13 Dec 2026): never Cash on Delivery
-        return !('lookOff' in d) || (!('shop' in d) && !('coupon' in d) && d.paymentMethod != 'Cash on Delivery' && d.lookOff.keys().hasOnly(['amount', 'looks'])
+        return !('lookOff' in d) || (!('shop' in d) && !('coupon' in d) && d.lookOff.keys().hasOnly(['amount', 'looks'])
           && d.lookOff.amount is int && d.lookOff.amount >= 1 && d.lookOff.amount <= d.subtotal * 15 / 100
           && d.lookOff.looks is list && d.lookOff.looks.size() >= 1 && d.lookOff.looks.size() <= 5);
       }
