@@ -1,6 +1,6 @@
 import { applyShowcaseChange } from './showcaseStore';
 import { isFoldedPhoto } from './data/photoShape';
-import React, { useState, useEffect, useRef, Suspense, lazy as reactLazy } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy as reactLazy } from 'react';
 import { askConfirm, showMaintenance } from './components/AlertCenter';
 import { waOrderText, waCartLines, setWaShop } from './whatsappOrder';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
@@ -23,7 +23,7 @@ import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, co
 import { themePreviewFromUrl, cleanTheme, cleanMode } from './data/themes';
 import { watchSiteTheme } from './themeStore';
 import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, contactLabel, effectiveFeatures, FEATURES, shopDisplayName } from './data/shopBrand';
-import { cleanPhone, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
+import { cleanPhone, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
 import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize } from './data/catalog';
@@ -844,6 +844,7 @@ export default function App() {
   };
 
   const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+  const productsByIdForParcels = useMemo(() => Object.fromEntries(products.map((p) => [String(p.id), p])), [products]);
   // Shop the Look full-look discount (main store only; the other discounts count only the rest of the products)
   const lookOff = shopCtx ? { amount: 0, base: 0, looks: [] } : lookOffFor(cart);
   // Automatic discount (rules are set by the Owner), taken off the product total, not the delivery charge
@@ -864,7 +865,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [currentView, isAdminLoggedIn, cart, checkoutForm.phone, checkoutForm.fullName, shopSlug]);
 
-  const deliveryCharge = deliveryFee(checkoutForm.deliveryArea, checkoutForm.paymentMethod, subtotal - discount, storeSettings, cart.reduce((n, i) => n + (parseInt(i.quantity, 10) || 0), 0));
+  // one parcel per supplier (SelfShop / ShopBase BD): each parcel pays its own delivery charge
+  const parcels = parcelUnits(cart, productsByIdForParcels);
+  const deliveryCharge = deliveryFee(checkoutForm.deliveryArea, checkoutForm.paymentMethod, subtotal - discount, storeSettings, parcels);
   const discountLabel = discountInfo.rule ? describeRule(discountInfo.rule) : '';
   const reward = nextReward(subtotal - lookOff.base, storeSettings);
   // a shop's promo code (Premium "coupons"): only on that shop's link; comes out of the shop's markup, never Dorzi's price
@@ -920,6 +923,8 @@ export default function App() {
       `City: ${checkoutForm.district}`
     ].filter(Boolean).join('\n');
     if (!ONLINE_PAY_ON && checkoutForm.paymentMethod === 'Online Payment') return setCheckoutError('Online payment is not available right now. Please choose another payment method.');
+    // a full look discount is paid online in full (firestore.rules lookOffOk refuses Cash on Delivery with it)
+    if (lookOff.amount > 0 && checkoutForm.paymentMethod === 'Cash on Delivery') return setCheckoutError('The full look discount needs Online Payment (the whole amount). · ফুল লুকের ছাড়ে পুরো টাকা অনলাইনে দিতে হবে।');
     if (!checkoutForm.agree) return setCheckoutError('Please accept the Terms & Conditions, Privacy Policy and Return & Refund Policy to continue.');
 
     // Make sure everything in the cart is still in stock
@@ -1774,7 +1779,7 @@ export default function App() {
       {currentView === 'account' && <AccountView sellFocus={sellFocus} sellPlan={sellPlan} products={products} isStaff={isAdminLoggedIn} customerUser={customerUser} displayName={displayName} photoURL={photoURL} activeTab={accountTab} setActiveTab={setAccountTab} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} onSaveProfile={handleSaveProfile} onCancelOrder={handleCancelMyOrder} myOrders={myOrders} savedProducts={savedProducts} toggleSaved={toggleSaved} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} setSelectedProduct={setSelectedProduct} />}
 
       {/* CHECKOUT (guest checkout, no login needed) */}
-      {currentView === 'checkout' && <CheckoutView lookOff={lookOff.amount} storeSettings={storeSettings} cart={cart} checkoutForm={checkoutForm} setCheckoutForm={setCheckoutForm} checkoutError={checkoutError} deliveryCharge={deliveryCharge} grandTotal={grandTotal} formatPrice={formatPrice} handleCheckoutSubmit={handleCheckoutSubmit} isDarkMode={isDarkMode} placingOrder={placingOrder} removeFromCart={removeFromCart} updateCartQty={updateCartQty} setCurrentView={setCurrentView} subtotal={subtotal} discount={discount} discountLabel={discountLabel} reward={reward} customerUser={customerUser} authReady={authReady} onSignIn={handleCustomerSignIn} couponsOn={couponsOn} couponCode={couponCode} couponAmount={couponAmount} couponPercent={appliedCoupon ? appliedCoupon.percent : 0} couponMsg={couponMsg} onApplyCoupon={applyCoupon} />}
+      {currentView === 'checkout' && <CheckoutView lookOff={lookOff.amount} parcels={parcels} storeSettings={storeSettings} cart={cart} checkoutForm={checkoutForm} setCheckoutForm={setCheckoutForm} checkoutError={checkoutError} deliveryCharge={deliveryCharge} grandTotal={grandTotal} formatPrice={formatPrice} handleCheckoutSubmit={handleCheckoutSubmit} isDarkMode={isDarkMode} placingOrder={placingOrder} removeFromCart={removeFromCart} updateCartQty={updateCartQty} setCurrentView={setCurrentView} subtotal={subtotal} discount={discount} discountLabel={discountLabel} reward={reward} customerUser={customerUser} authReady={authReady} onSignIn={handleCustomerSignIn} couponsOn={couponsOn} couponCode={couponCode} couponAmount={couponAmount} couponPercent={appliedCoupon ? appliedCoupon.percent : 0} couponMsg={couponMsg} onApplyCoupon={applyCoupon} />}
 
       {/* ORDER CONFIRMATION */}
       {['privacy', 'terms', 'refund'].includes(currentView) && <PolicyPages page={currentView} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}

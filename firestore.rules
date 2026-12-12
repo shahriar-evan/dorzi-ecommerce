@@ -1032,14 +1032,15 @@ service cloud.firestore {
       }
       // Not free: the area charge, plus the extra-per-item amount a whole number of times (the number of items
       // cannot be checked here, so the rule only allows the right steps: base, base + extra, base + 2 x extra ...)
+      // Two suppliers = two parcels (Evan 13 Dec 2026, parcelUnits in src/data/shopConfig.js): twice the area charge + extras.
       function validShipping(net, method, area, shipping) {
         return isFreeDelivery(net, method)
           ? shipping == 0
-          : (shipping >= baseShipping(area)
-             && shipping <= baseShipping(area) + deliveryCfg('deliveryExtraPerItem', 15) * 1000
-             && (deliveryCfg('deliveryExtraPerItem', 15) == 0
-                 ? shipping == baseShipping(area)
-                 : (shipping - baseShipping(area)) % deliveryCfg('deliveryExtraPerItem', 15) == 0));
+          : (shipSteps(shipping, baseShipping(area), deliveryCfg('deliveryExtraPerItem', 15))
+             || shipSteps(shipping, baseShipping(area) * 2, deliveryCfg('deliveryExtraPerItem', 15)));
+      }
+      function shipSteps(shipping, base, ex) {
+        return shipping >= base && shipping <= base + ex * 1000 && (ex == 0 ? shipping == base : (shipping - base) % ex == 0);
       }
 
       // Same steps as phoneKey() in src/data/shopConfig.js: +8801712345678, 8801712345678 and 01712345678 are one number
@@ -1125,7 +1126,8 @@ service cloud.firestore {
       // Shop the Look full-look discount: main store only, never with a promo code, at most 10% of the products.
       // The exact amount (from the looks' real pieces) is checked by the payment server and the Orders panel.
       function lookOffOk(d) {
-        return !('lookOff' in d) || (!('shop' in d) && !('coupon' in d) && d.lookOff.keys().hasOnly(['amount', 'looks'])
+        // a full look is paid online in full (Evan 13 Dec 2026): never Cash on Delivery
+        return !('lookOff' in d) || (!('shop' in d) && !('coupon' in d) && d.paymentMethod != 'Cash on Delivery' && d.lookOff.keys().hasOnly(['amount', 'looks'])
           && d.lookOff.amount is int && d.lookOff.amount >= 1 && d.lookOff.amount <= d.subtotal * 15 / 100
           && d.lookOff.looks is list && d.lookOff.looks.size() >= 1 && d.lookOff.looks.size() <= 5);
       }

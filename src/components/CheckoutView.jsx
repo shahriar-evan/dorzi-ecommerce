@@ -26,7 +26,7 @@ function PromoBox({ couponCode, couponMsg, onApply, isDarkMode }) {
 }
 
 export default function CheckoutView({
-  lookOff = 0,
+  lookOff = 0, parcels = [1],
   storeSettings, cart, checkoutForm, setCheckoutForm, checkoutError, deliveryCharge, grandTotal, formatPrice,
   handleCheckoutSubmit, isDarkMode, placingOrder, removeFromCart, updateCartQty, setCurrentView, subtotal, discount = 0, discountLabel = '', customerUser = null, authReady = true, onSignIn, reward = null, couponsOn = false, couponCode = '', couponAmount = 0, couponPercent = 0, couponMsg = null, onApplyCoupon = () => {},
 }) {
@@ -52,7 +52,10 @@ export default function CheckoutView({
     next.deliveryArea = deliveryAreaFor(next.district, next.upazila, !!(z && z.m));
     setCheckoutForm(next);
   };
-  const methods = PAYMENT_METHODS.filter((m) => m !== 'Online Payment' || ONLINE_PAY_ON);
+  // a full look (10% / 15% off) is paid online in full: no Cash on Delivery (Evan 13 Dec 2026)
+  const lookOnly = lookOff > 0 && ONLINE_PAY_ON;
+  const methods = PAYMENT_METHODS.filter((m) => (m !== 'Online Payment' || ONLINE_PAY_ON) && (!lookOnly || m === 'Online Payment'));
+  React.useEffect(() => { if (lookOnly && checkoutForm.paymentMethod !== 'Online Payment') setCheckoutForm({ ...checkoutForm, paymentMethod: 'Online Payment' }); }, [lookOnly, checkoutForm.paymentMethod]); // eslint-disable-line react-hooks/exhaustive-deps
   const online = ONLINE_PAY_ON && checkoutForm.paymentMethod === 'Online Payment';
   const areaChosen = !!checkoutForm.deliveryArea;
   // what the customer pays online when pressing Place Order: Online Payment = everything, Cash on Delivery = the delivery charge
@@ -235,12 +238,12 @@ export default function CheckoutView({
 
             {(() => {
               const st = normalizeSettings(storeSettings);
-              const base = checkoutForm.deliveryArea === 'Inside Dhaka' ? st.deliveryInside : st.deliveryOutside;
+              const base = (checkoutForm.deliveryArea === 'Inside Dhaka' ? st.deliveryInside : st.deliveryOutside) * parcels.length;
               const extra = areaChosen && deliveryCharge > base ? deliveryCharge - base : 0;
               return (
                 <>
                   <div className="flex justify-between">
-                    <span>Delivery charge</span>
+                    <span>Delivery charge{parcels.length > 1 && <span className="text-xs text-gray-500"> ({parcels.length} parcels)</span>}</span>
                     <span className="font-semibold">
                       {!areaChosen ? 'Select city & zone' : deliveryCharge === 0 ? 'FREE' : formatPrice(deliveryCharge - extra)}
                     </span>
@@ -270,6 +273,7 @@ export default function CheckoutView({
                   <span>{m} <span className="text-gray-500">({PAYMENT_METHOD_BN[m]})</span></span>
                 </label>
               ))}
+              {lookOnly && <p className="text-xs text-[#B8921F] font-semibold">Full look discount: pay the whole order online. · ফুল লুকের ছাড়ে পুরো টাকা অনলাইনে দিতে হবে (ক্যাশ অন ডেলিভারি নেই)।</p>}
             </div>
 
             <label className="flex items-start gap-2 text-xs cursor-pointer">
@@ -301,6 +305,7 @@ export default function CheckoutView({
 
             <div className={`text-xs leading-relaxed rounded border p-3 ${isDarkMode ? 'border-[#D4AF37]/40 bg-[#D4AF37]/10' : 'border-[#D4AF37]/50 bg-[#D4AF37]/10'}`}>
               <p>{deliveryNote(storeSettings, cart.reduce((n, i) => n + (parseInt(i.quantity, 10) || 0), 0)).bn}</p>
+              {parcels.length > 1 && <p className="mt-1 font-semibold">আপনার পণ্যগুলো {toBanglaDigits(parcels.length)}টি আলাদা গুদাম থেকে {toBanglaDigits(parcels.length)}টি পার্সেলে আসবে, তাই প্রতিটি পার্সেলের ডেলিভারি চার্জ আলাদা যোগ হয়েছে।</p>}
               {(() => {
                 const s = normalizeSettings(storeSettings);
                 const net = subtotal - discount;
