@@ -404,6 +404,7 @@ export default function App() {
   }, [currentView, selectedCategory, selectedSubCategory, selectedProduct]);
   useEffect(() => {
     const onPop = (e) => {
+      if (window.__dorziLookOpen) return; // Shop the Look's opened look took this Back step (ShopTheLook.jsx)
       const n = nav.current;
       let k = e.state && typeof e.state.kv === 'number' ? e.state.kv : 0;
       if (!n.snaps[k]) k = 0;
