@@ -8,7 +8,7 @@ import { normalizePlans } from '../data/priceCheck';
 // The seller plan page (Free / Pro / Premium cards, Compare Plans, FAQ) with the EN / Bangla toggle.
 // Public: "Start selling" opens it without a login; choosing a plan asks for Google sign-in (App) and then opens the
 // application form. SellerDashboard shows the same page to a signed-in customer who has not applied yet.
-export default function SellPricing({ formatPrice, isDarkMode, onChoose, busy = '' }) {
+export default function SellPricing({ formatPrice, isDarkMode, onChoose, busy = '', signedIn = false }) {
   // language: English first; the EN / বাংলা switch is remembered on this device
   const [lang, setLangState] = useState(() => {
     try { const v = localStorage.getItem('dorzi_plan_lang'); if (v === 'en' || v === 'bn') return v; } catch (e) { /* no storage */ }
@@ -32,7 +32,7 @@ export default function SellPricing({ formatPrice, isDarkMode, onChoose, busy = 
         <h3 className="text-2xl sm:text-3xl font-bold">{T.heading} <span className="text-[#D4AF37]">{T.headingBrand}</span>{T.headingEnd}</h3>
         <p className="text-sm text-gray-500 mt-2">{T.subtitle}</p>
       </div>
-      <PlanCards plans={plans} formatPrice={formatPrice} isDarkMode={isDarkMode} mode="apply" onChoose={onChoose} busy={busy} lang={lang} />
+      <PlanCards plans={plans} formatPrice={formatPrice} isDarkMode={isDarkMode} mode="apply" onChoose={onChoose} busy={busy} lang={lang} signedIn={signedIn} />
       <PlanCompare lang={lang} isDarkMode={isDarkMode} freeLimit={plans.freeLimit} freeCategoryLimit={plans.freeCategoryLimit} shopLimits={plans.shopLimits} />
       <PlanFaq lang={lang} isDarkMode={isDarkMode} />
     </div>

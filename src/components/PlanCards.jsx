@@ -6,11 +6,11 @@ import { PLAN_TEXT, fill } from '../data/planText';
 // The three seller plans side by side (Basic / Pro / Premium), in the Dorzi gold / dark style.
 // Basic is the internal tier 'free'. Its card price (list price, discount, label, end date) comes from settings/plans.basic
 // and is display only: Basic never opens a payment page.
-//   mode 'apply'   : before applying (every button says Get started)
+//   mode 'apply'   : before applying (Get started / Get Pro / Get Premium; signed in: every button says Start your business)
 //   mode 'upgrade' : an approved shop owner's plan (Current plan / Upgrade / Renew)
 // Prices, discounts and the period come from settings/plans. "Coming soon" features are shown greyed out, never as available.
 // basicPay: a label ('Pay Basic' / 'Renew Basic') when this seller must pay Basic; the Basic button then opens the payment
-export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mode = 'apply', currentTier = 'free', busy = '', onChoose, lang = 'en', basicPay = '' }) {
+export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mode = 'apply', currentTier = 'free', busy = '', onChoose, lang = 'en', basicPay = '', signedIn = false }) {
   const T = PLAN_TEXT[lang] || PLAN_TEXT.en;
   const plans = normalizePlans(rawPlans);
   // first line of each card: how many shops one account may have on that plan (settings/plans.shopLimits)
@@ -39,6 +39,7 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
   ];
 
   const button = (t) => {
+    if (mode === 'apply' && signedIn) return { label: T.btnStart, disabled: false };
     if (mode === 'apply') return { label: t.key === 'pro' ? T.btnPro : t.key === 'premium' ? T.btnPremium : T.btnFree, disabled: false };
     if (t.key === 'free' && basicPay && currentTier === 'free') return { label: basicPay, disabled: false };
     if (t.key === 'free') return { label: currentTier === 'free' ? 'Current plan' : 'Included', disabled: true };
