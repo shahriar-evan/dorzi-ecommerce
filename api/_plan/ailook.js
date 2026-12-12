@@ -129,7 +129,7 @@ const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
 };
 const coupleLookPrompt = (fors, v = 0, pose = 'arm') => 'High-end fashion lookbook photograph of a stylish young couple, '
   + `${COUPLE_POSES[pose] || COUPLE_POSES.arm}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
-  + 'with some empty space above the heads and below the feet. He is a little taller than her. '
+  + 'with some empty space above the heads and below the feet. He stands on the RIGHT side of the picture and she on the LEFT side; he is a little taller than her. '
   + 'Shot on a full-frame camera with an 85mm lens from chest height, soft diffused studio key light with gentle fill, natural realistic shadows on the bodies and clothes. '
   + 'Two real humans: natural realistic faces with true-to-life skin texture, natural eyes and expressions, realistic hair, correct hands with five fingers each, '
   + 'natural adult proportions for both, every hand that touches the other person placed naturally. '
