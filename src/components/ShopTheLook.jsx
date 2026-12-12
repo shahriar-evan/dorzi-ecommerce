@@ -112,8 +112,8 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const at = count ? ((pos % count) + count) % count : 0;
   const [chosen, setChosen] = useState({}); // pieces ticked for Add selected
   useEffect(() => { setMsg(null); setHot(null); if (!trying) { setOffer(null); setTryMsg(null); } setChosen({}); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  // turns by itself every 10 s; stops while the visitor is in the pieces panel (picking a size), for 8 s after they touch it, or with Pause
-  const SPIN = 10000;
+  // turns by itself every 15 s (Evan 13 Dec 2026); stops while the visitor is in the pieces panel (picking a size), for 8 s after they touch it, or with Pause
+  const SPIN = 15000;
   const [playing, setPlaying] = useState(true);
   const [hover, setHover] = useState(false);
   const holdUntil = useRef(0);

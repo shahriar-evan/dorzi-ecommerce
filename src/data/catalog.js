@@ -234,6 +234,16 @@ export function lookSellIds(items, byId) {
   const count = {};
   list.forEach((id) => { const p = byId[id]; const s = p && !lookExtraPiece(p) ? photoSupplier(p) : ''; if (s) count[s] = (count[s] || 0) + 1; });
   const main = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b))[0];
-  if (!main) return list;
+  if (!main || LOOK_EXTRAS_SOLD) return list;
   return list.filter((id) => { const p = byId[id]; if (!p || !lookExtraPiece(p)) return true; const s = photoSupplier(p); return !s || s === main; });
 }
+// Evan 13 Dec 2026: a shoe / watch / wallet from the other supplier is sold in the look too (pin, panel, full-look
+// discount); the order then goes in 2 parcels with 2 delivery charges (parcelUnits / deliveryFee in shopConfig.js)
+export const LOOK_EXTRAS_SOLD = true;
+export const lookOtherParcel = (items, byId) => {
+  const count = {};
+  (items || []).forEach((it) => { const p = byId[String(it.id)]; const s = p && !lookExtraPiece(p) ? photoSupplier(p) : ''; if (s) count[s] = (count[s] || 0) + 1; });
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a] || a.localeCompare(b))[0];
+  if (!main) return [];
+  return (items || []).map((it) => byId[String(it.id)]).filter((p) => p && lookExtraPiece(p) && photoSupplier(p) && photoSupplier(p) !== main);
+};
