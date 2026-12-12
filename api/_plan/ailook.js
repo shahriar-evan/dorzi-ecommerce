@@ -136,14 +136,22 @@ const couplePrompt = (fors, v = 0, pose = 'arm', offset = 0) => {
   + 'Never swap items between them; each item is worn by one person only, with a natural fit and realistic fabric folds and drape, '
   + 'keeping each item\'s exact colour, shade, fabric texture, pattern, print, stitching, buttons, zips, collar and pockets. ';
 };
-const coupleLookPrompt = (fors, v = 0, pose = 'arm', own = '') => 'High-end fashion lookbook photograph of a stylish young couple, '
-  + `${own ? `POSE AND STYLE: ${own}` : (COUPLE_POSES[pose] || COUPLE_POSES.arm)}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
+// refs: { him: k, her: k } = input picture numbers of the style photos (after the products), sameFace: keep their faces
+const coupleRefText = (refs, sameFace) => {
+  const one = (k, who, pr) => `Input picture ${k} is only a STYLE REFERENCE for ${who}: copy ${pr} pose, body angle, arm and hand position, head tilt, expression and hairstyle`
+    + `${sameFace ? `, and ${pr} face and identity` : ''}, but NOT ${pr} clothes or accessories (${who === 'HIM' ? 'he' : 'she'} wears only ${pr} products). `;
+  return (refs.him ? one(refs.him, 'HIM', 'his') : '') + (refs.her ? one(refs.her, 'HER', 'her') : '')
+    + 'Put the two of them together naturally in one photo. ';
+};
+const coupleLookPrompt = (fors, v = 0, pose = 'arm', own = '', refs = null, sameFace = true) => 'High-end fashion lookbook photograph of a stylish young couple, '
+  + `${own ? `POSE AND STYLE: ${own}` : refs && refs.him && refs.her ? 'each posed like their style reference picture' : (COUPLE_POSES[pose] || COUPLE_POSES.arm)}. Both full body from head to shoes, standing close together and centred, the two of them filling the width, `
   + 'with some empty space above the heads and below the feet. He stands on the RIGHT side of the picture and she on the LEFT side; he is a little taller than her. '
   + 'Shot on a full-frame camera with an 85mm lens from chest height, soft diffused studio key light with gentle fill, natural realistic shadows on the bodies and clothes. '
   + 'Two real humans: natural realistic faces with true-to-life skin texture, natural eyes and expressions, realistic hair, correct hands with five fingers each, '
   + 'natural adult proportions for both, every hand that touches the other person placed naturally. '
   + REAL.replace(/a real person/g, 'two real people')
   + couplePrompt(fors, v, pose)
+  + (refs && (refs.him || refs.her) ? coupleRefText(refs, sameFace) : '')
   + TAIL;
 // style photo with a couple: keep the photo, dress him and her in their own products
 const coupleStyledPrompt = (fors, sameFace = true) => 'EDIT input picture 1 (a photo of a couple, a man and a woman). Keep picture 1 IDENTICAL in everything except their clothes and accessories: '
@@ -228,6 +236,17 @@ export async function makeLook(req, res, { body, readSource, token, day, usage }
     prompt = couple ? coupleStyledPrompt(fors, body.sameFace !== false) : styledPrompt(who, n, bag, roles, body.sameFace !== false);
     // keep the photo's own shape, so the person is not re-framed (the Admin then puts it in the 2:3 look frame)
     size = { landscape: '1536x1024', square: '1024x1024' }[body.refShape] || '1024x1536';
+  } else if (couple) {
+    // his / her style photos (optional): sent after the products, named in the prompt as references only
+    const refs = {};
+    for (const k of ['him', 'her']) {
+      const v = body[k === 'him' ? 'styleHim' : 'styleHer'];
+      if (!v) continue;
+      const ref = await readSource(v);
+      if (!ref) return res.status(400).json({ error: `The ${k === 'him' ? 'his' : 'her'} style photo could not be opened. Use a JPG / PNG / WebP picture.`, code: 'bad-source' });
+      sources.push(ref); refs[k] = sources.length;
+    }
+    prompt = coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText), refs, body.sameFace !== false);
   } else prompt = couple ? coupleLookPrompt(fors, Math.max(0, parseInt(body.variant, 10) || 0), pose, ownPose(body.poseText))
     : lookPrompt(who, n, Math.max(0, parseInt(body.variant, 10) || 0), bag, roles, ownPose(body.poseText));
   const tried = [];

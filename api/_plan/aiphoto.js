@@ -127,6 +127,9 @@ async function readSourceInfo(source) {
     else if (inner && inner.startsWith('/')) tries.push(`${u.origin}${inner}`);
   } catch (e) { /* not a URL */ }
   tries.push(s);
+  // last try: the free wsrv.nl image proxy (the site shows supplier photos through it too). Some supplier CDNs
+  // (media.selfshop.com.bd) answer 403 to Vercel's servers but not to wsrv; it also turns .jfif / avif into a JPEG.
+  if (!/^https:\/\/wsrv\.nl\//.test(s)) tries.push(`https://wsrv.nl/?url=${encodeURIComponent(tries[0])}&w=1536&output=jpg&q=90`);
   let blocked = false;
   // a shop CDN that answers 429 (too many requests) often works a moment later: try that link once more
   for (let k = 0; k < tries.length; k += 1) {
@@ -138,7 +141,7 @@ async function readSourceInfo(source) {
       let type = String(r.headers.get('content-type') || '').split(';')[0].trim();
       if (!r.ok) {
         console.error('ai-photo source', url.slice(0, 160), r.status, type);
-        if (r.status === 429 && tries.indexOf(url) === k && tries.length < 6) { await new Promise((ok) => setTimeout(ok, 1500)); tries.splice(k + 1, 0, url); }
+        if (r.status === 429 && tries.indexOf(url) === k && tries.length < 7) { await new Promise((ok) => setTimeout(ok, 1500)); tries.splice(k + 1, 0, url); }
         if (r.status === 403 || r.status === 429) blocked = true;
         continue;
       }

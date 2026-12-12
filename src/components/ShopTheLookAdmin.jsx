@@ -140,6 +140,9 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
   const [who, setWho] = useState('men'); // Men / Women / Couple tab: each has its own looks (home: Men after the Men rail, Women after the Women rail, Couple = the Couple tab of both)
   const [forSide, setForSide] = useState('him'); // couple look: products picked now are for him / for her
   const [couplePose, setCouplePose] = useState('arm');
+  const [morePoses, setMorePoses] = useState(false); // couple poses: 2 shown, the rest under More
+  const [styleHim, setStyleHim] = useState(''); // couple: his style photo (pose / styling for him)
+  const [styleHer, setStyleHer] = useState(''); // couple: her style photo
   const [poseText, setPoseText] = useState(''); // optional own words for the pose / style (✨ Make with AI uses them instead)
   useEffect(() => watchLooks(setLooks), []);
   const [form, setForm] = useState(null); // the look being made / changed
@@ -203,7 +206,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     const pos = look ? list.findIndex((l) => l.id === look.id) + 1 : list.length + 1;
     setForm(look ? { ...look, pos, items: look.items.map((it) => ({ ...it })) } : { ...EMPTY, who, pos });
     setLockedPic(!!(look && look.image)); // a saved look keeps its picture until a product is removed or its colour changes
-    setTouched(false); setStyleRef(''); setSameFace(true); setForSide('him'); setPickGroup('');
+    setTouched(false); setStyleRef(''); setStyleHim(''); setStyleHer(''); setSameFace(true); setForSide('him'); setPickGroup('');
     setMsg(null); setPinFor(0); setQ('');
   };
   // home page → Edit look (Owner): open that look in the form as soon as the looks are loaded
@@ -273,8 +276,8 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
       if (form.who === 'couple' && (!form.items.some((it) => sideOf(it) === 'him') || !form.items.some((it) => sideOf(it) === 'her'))) throw new Error('A couple look needs products for him and for her.');
-      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')),
-        ...(form.who === 'couple' ? { fors: form.items.map(sideOf), pose: couplePose } : {}), ...(poseText.trim() ? { poseText: poseText.trim() } : {}) });
+      const raw = await makeAiLook({ sources: form.items.map((it) => absUrl(byId[it.id] ? photoOf(byId[it.id], it.color) : '')), who: form.who, quality, variant: Math.floor(Math.random() * 16), holdBag: bagAt + 1, styleRef: form.who === 'couple' ? '' : styleRef, sameFace, refShape, roles: form.items.map((it) => (byId[it.id] ? lookSlots(byId[it.id])[0] : '')),
+        ...(form.who === 'couple' ? { fors: form.items.map(sideOf), pose: couplePose, styleHim, styleHer } : {}), ...(poseText.trim() ? { poseText: poseText.trim() } : {}) });
       const image = await prepareLookImage(raw);
       setForm((f) => ({ ...f, image }));
       setMsg({ type: 'ok', text: 'Done. Check the clothes carefully (colour, print, logo). Then tap the picture to place the numbered pins, and Save.' });
@@ -537,10 +540,12 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="font-semibold text-gray-500">How they stand:</span>
-                    {COUPLE_POSES.map(([k, label]) => (
+                    {COUPLE_POSES.filter(([k], n) => morePoses || n < 2 || k === couplePose).map(([k, label]) => (
                       <button key={k} type="button" onClick={() => setCouplePose(k)}
                         className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${couplePose === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : 'border-gray-400'}`}>{label}</button>
                     ))}
+                    <button type="button" onClick={() => setMorePoses((v) => !v)} className="px-2 py-1 text-[11px] font-semibold text-[#B8921F]">
+                      {morePoses ? 'Less ▲' : `More (${COUPLE_POSES.length - 2}) ▼`}</button>
                   </div>
                 </div>
               )}
@@ -666,6 +671,29 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                   </button>
                 )}
               </div>
+              {isCoupleForm ? (
+                <div className={`rounded border p-2 space-y-2 text-xs ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
+                  <p className="font-semibold">Style photos (optional)</p>
+                  <p className="text-[11px] text-gray-500 -mt-1">A photo of a boy and / or a girl: AI copies each one's pose, angle and styling (not the clothes; the products are worn). Without them: the pose buttons.</p>
+                  {[['him', 'His style photo', styleHim, setStyleHim], ['her', 'Her style photo', styleHer, setStyleHer]].map(([k, label, val, set]) => (
+                    <div key={k} className="flex items-center gap-2">
+                      {val ? <img src={val} alt="" className="w-12 h-16 object-cover rounded" /> : <span className="w-12 h-16 rounded bg-gray-500/15 flex items-center justify-center text-gray-400"><Upload size={14} /></span>}
+                      <p className={`flex-1 font-semibold ${k === 'her' ? 'text-pink-600' : 'text-sky-700'}`}>{label}</p>
+                      <label className="px-3 py-1.5 rounded border border-gray-400 font-semibold cursor-pointer shrink-0">
+                        {val ? 'Change' : 'Upload'}
+                        <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={async (e) => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; try { set(await toSendableJpeg(fl, 1024)); } catch (err) { setMsg({ type: 'err', text: 'This picture could not be opened.' }); } }} />
+                      </label>
+                      {val && <button type="button" onClick={() => set('')} className="p-1 text-red-500 shrink-0" aria-label={`Remove ${label}`}><X size={14} /></button>}
+                    </div>
+                  ))}
+                  {(styleHim || styleHer) && (
+                    <label className="flex items-start gap-1.5 text-[11px]">
+                      <input type="checkbox" checked={sameFace} onChange={(e) => setSameFace(e.target.checked)} className="mt-0.5" />
+                      <span>Same faces as these photos <span className="text-gray-500">(only your own models or AI pictures you may use)</span></span>
+                    </label>
+                  )}
+                </div>
+              ) : (
               <div className={`rounded border p-2 flex items-center gap-2 text-xs ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
                 {styleRef ? <img src={styleRef} alt="" className="w-12 h-16 object-cover rounded" /> : <span className="w-12 h-16 rounded bg-gray-500/15 flex items-center justify-center text-gray-400"><Upload size={14} /></span>}
                 <div className="flex-1 min-w-0">
@@ -684,6 +712,7 @@ export default function ShopTheLookAdmin({ products = [], isDarkMode, formatPric
                 </label>
                 {styleRef && <button type="button" onClick={() => setStyleRef('')} className="p-1 text-red-500 shrink-0" aria-label="Remove style photo"><X size={14} /></button>}
               </div>
+              )}
               <label className="block text-xs">
                 <span className="font-semibold">Pose / style in your own words (optional)</span>
                 <textarea rows={2} maxLength={240} value={poseText} onChange={(e) => setPoseText(e.target.value)}
