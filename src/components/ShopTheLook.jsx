@@ -27,7 +27,7 @@ function Piece({ who = 'men', forLabel = '', worn = '', n, p, pick, setPick, act
         <button type="button" onClick={onOpen} className="block w-full h-full" aria-label={`Open ${p.name}`}>
           <Img src={imageFor(p, color)} w={200} alt={p.name} loading="lazy" className={`w-full h-full object-cover hover:scale-105 transition ${out ? 'grayscale opacity-60' : ''}`} />
         </button>
-        <span className="absolute top-1 left-1 w-5 h-5 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center shadow">{n}</span>
+        <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white text-black text-[10px] font-bold flex items-center justify-center shadow">{n}</span>
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-[10px] uppercase tracking-[0.18em] text-gray-500">{forLabel && <span className="mr-1.5 font-bold text-[#B8921F]">{forLabel} ·</span>}{p.category}</p>
@@ -274,7 +274,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                   <span className="relative block h-full aspect-[2/3]">
                     <img src={(swap[l.id] && swap[l.id].image) || l.image} alt={l.name || 'Look'} draggable={false} className="w-full h-full object-contain object-bottom drop-shadow-[0_18px_18px_rgba(0,0,0,0.18)] pointer-events-none" />
                     {mid && !drag && l.pieces.map((x) => (
-                      <span key={x.id} className="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/90 text-black text-[10px] font-bold flex items-center justify-center shadow ring-2 ring-white/30"
+                      <span key={x.id} className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/90 text-black text-[10px] font-bold flex items-center justify-center shadow ring-2 ring-white/30"
                         style={{ left: `${x.x}%`, top: `${x.y}%` }}>{x.n}</span>
                     ))}
                     {lookWho(l) === 'couple' && <span className="absolute left-1/2 -translate-x-1/2 top-[3%] px-2.5 py-1 rounded-full bg-black text-white text-[9px] font-bold tracking-[0.2em] shadow whitespace-nowrap">COUPLE · <span className="text-[#E9CB6B]">15% OFF</span></span>}
@@ -305,7 +305,7 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
                     {look.pieces.map((x) => (
                       <button key={x.id} type="button" onMouseEnter={() => setHot(x.id)} onClick={() => pinTap(x)} aria-label={`${x.n}: ${x.p.name}`}
                         style={{ left: `${x.x}%`, top: `${x.y}%` }}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow-md ring-[3px] transition ${hot === x.id ? 'bg-[#D4AF37] text-black ring-[#D4AF37]/30 scale-110' : 'bg-white text-black ring-white/50 hover:scale-110'}`}>{x.n}</button>
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shadow-md ring-[3px] transition ${hot === x.id ? 'bg-[#D4AF37] text-black ring-[#D4AF37]/30 scale-110' : 'bg-white text-black ring-white/50 hover:scale-110'}`}>{x.n}</button>
                     ))}
                   </span>
                 </div>
