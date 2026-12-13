@@ -38,7 +38,7 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
 
       {order.manualPay && (
         <div className={`${panel} text-center space-y-1`}>
-          <p className="text-sm font-semibold">আপনার বিকাশ সেন্ড মানির তথ্য পেয়েছি। আমরা TrxID মিলিয়ে অর্ডার কনফার্ম করব।<br />We got your bKash Send Money details and will check the TrxID before confirming.</p>
+          <p className="text-sm font-semibold">✅ আপনার বিকাশ সেন্ড মানি পেয়েছি, TrxID মিলেছে।<br />We received your bKash Send Money. The TrxID matched.</p>
           <p className="text-xs text-gray-500">TrxID: {order.manualPay.trxId} · {formatPrice(order.paymentMethod === 'Cash on Delivery' ? order.shipping : order.total)}{order.paymentMethod === 'Cash on Delivery' ? ` (delivery charge, the rest ${formatPrice(order.total - order.shipping)} on delivery)` : ''}</p>
         </div>
       )}

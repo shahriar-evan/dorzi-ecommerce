@@ -12,6 +12,7 @@ import { watchShop, watchMyShop, watchShopOwners, SLUG_RE, resolveShopKey, shopL
 import { touchSellerSeen, watchMySeller, sellerStatus } from './sellers';
 import { isReservedLink, ROOT_LINK_RE } from './data/reservedLinks';
 import { shopPriceClamp, productInCollection, WHATSAPP_NUMBER } from './data/shopConfig';
+import { serverTimestamp } from 'firebase/firestore';
 import { readSendMoneyDraft, clearSendMoneyDraft } from './data/sendMoneyDraft';
 import { placeOrder, watchOrders, cancelMyOrder } from './orders';
 import { watchProfile, saveProfile, watchMyOrders, saveCartSummary } from './customerData';
@@ -1011,8 +1012,11 @@ export default function App() {
       shipping: deliveryCharge,
       total: grandTotal,
       paymentMethod: orderMethod,
-      paymentStatus: paymentStatusFor(orderMethod),
+      // Send Money checked by the forwarded bKash SMS (rules smsPaid): saved as received at once (Evan 13 Dec 2026)
+      paymentStatus: manualFull ? 'Paid' : paymentStatusFor(orderMethod),
       ...(manual ? { manualPay: { wallet: 'bKash', sender: manualSender.replace(/^\+?88/, ''), trxId: manualTrx } } : {}),
+      ...(manualFull ? { paidAt: serverTimestamp(), paymentAmount: grandTotal } : {}),
+      ...(manual && !manualFull ? { advancePaid: deliveryCharge, advancePaidAt: serverTimestamp(), advanceChannel: `bKash Send Money ${manualTrx} (SMS checked)` } : {}),
       status: 'Pending',
       ...(shopCtx ? { shop: shopSlug } : {}),
       // an Admin who places the order while selling: the commission goes to this person
