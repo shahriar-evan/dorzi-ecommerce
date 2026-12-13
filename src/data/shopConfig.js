@@ -16,7 +16,8 @@ export const DELIVERY_AREA_BN = { 'Inside Dhaka': 'ঢাকার ভিতর�
 // Everywhere else = "Outside Dhaka". Edit the list to change it.
 export const INSIDE_DHAKA_EXTRA = ['Savar', 'Keraniganj'];
 export const deliveryAreaFor = (district, zone, isCityThana) =>
-  !district ? '' : (district === 'Dhaka' && (isCityThana || INSIDE_DHAKA_EXTRA.includes(zone)) ? 'Inside Dhaka' : 'Outside Dhaka');
+  // Evan 13 Dec 2026: every zone of Dhaka district = Inside Dhaka (100), the rest of the country = Outside (150)
+  !district ? '' : (district === 'Dhaka' ? 'Inside Dhaka' : 'Outside Dhaka');
 
 // Delivery charge: 100 inside Dhaka, 150 outside Dhaka (default). The Owner can change them, and set a "free delivery"
 // minimum, in Admin > Store Settings. These defaults are used until the Owner saves something.
