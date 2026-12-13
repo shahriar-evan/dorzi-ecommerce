@@ -12,6 +12,7 @@ import { watchShop, watchMyShop, watchShopOwners, SLUG_RE, resolveShopKey, shopL
 import { touchSellerSeen, watchMySeller, sellerStatus } from './sellers';
 import { isReservedLink, ROOT_LINK_RE } from './data/reservedLinks';
 import { shopPriceClamp, productInCollection, WHATSAPP_NUMBER } from './data/shopConfig';
+import { readSendMoneyDraft, clearSendMoneyDraft } from './data/sendMoneyDraft';
 import { placeOrder, watchOrders, cancelMyOrder } from './orders';
 import { watchProfile, saveProfile, watchMyOrders, saveCartSummary } from './customerData';
 import { ensureSubscribed } from './subscribers';
@@ -270,7 +271,8 @@ export default function App() {
   const isAdminPath = /^\/admin\/?$/i.test(window.location.pathname);
   // /?sell=1 opens the shop plans page (sent here from the Facebook / Instagram app browser to sign in with Google)
   const [sellLink] = useState(() => { try { return new URLSearchParams(window.location.search).get('sell') === '1'; } catch (e) { return false; } });
-  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : 'home');
+  // back from the bKash app with the Send Money box open (page reloaded): open the checkout again
+  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : readSendMoneyDraft() ? 'checkout' : 'home');
   // ?gsi=1: sent from the app browser's "Sign in with Google": go straight to Google (it comes back to this page,
   // so ?sell=1 stays until then and the plans page opens again, signed in)
   const [gsiLink] = useState(cameForGoogle);
@@ -902,7 +904,7 @@ export default function App() {
   const grandTotal = subtotal - discount - couponAmount - lookOff.amount + deliveryCharge;
   useEffect(() => { if (currentView === 'checkout' && cart.length) trackInitiateCheckout(cart, subtotal - discount); }, [currentView]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every visit to checkout starts with an empty city / zone / area (Evan, 5 Dec 2026): a place picked earlier is not kept
-  useEffect(() => { if (currentView === 'checkout') setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' })); }, [currentView]);
+  useEffect(() => { if (currentView === 'checkout' && !readSendMoneyDraft()) setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' })); }, [currentView]);
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
@@ -1010,7 +1012,7 @@ export default function App() {
       trackPurchase({ ...order, orderNumber });
       const goesOnline = !manual && ONLINE_PAY_ON && (order.paymentMethod === 'Online Payment' || (Number(order.shipping) || 0) > 0);
       // Going to the payment page: keep the cart until the payment is done, so a cancelled payment can be tried again
-      if (!goesOnline) { setCart([]); setCheckoutForm(EMPTY_CHECKOUT); }
+      if (!goesOnline) { setCart([]); setCheckoutForm(EMPTY_CHECKOUT); clearSendMoneyDraft(); }
       // Online Payment: the whole total is paid now. Cash on Delivery: the delivery charge is paid now, the rest at delivery.
       // Either way the customer goes straight to the bKash / card payment page.
       // If the payment page cannot be opened, the order is still saved and the thank-you page lets them pay again.
@@ -1022,7 +1024,7 @@ export default function App() {
           return;
         } catch (payErr) { console.warn('Payment page not opened:', payErr.message); setPayNotice(payErr.message); }
       }
-      setCart([]); setCheckoutForm(EMPTY_CHECKOUT);
+      setCart([]); setCheckoutForm(EMPTY_CHECKOUT); clearSendMoneyDraft();
       setCurrentView('order-success');
     } catch (err) {
       console.error('Order failed:', err);
