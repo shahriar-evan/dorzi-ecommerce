@@ -23,6 +23,8 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   const [maintBusy, setMaintBusy] = useState(false);
   const [mpOn, setMpOn] = useState(!!settings.manualPayEnabled);
   const [mpB, setMpB] = useState(settings.manualbKash || '');
+  const [mpBusy, setMpBusy] = useState(false);
+  const [mpNote, setMpNote] = useState('');
   const [maintNote, setMaintNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -164,6 +166,24 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   };
 
   // Website ON / OFF: saves right away (other unsaved edits on this page are NOT saved by this button)
+  // Manual bKash ON / OFF in one click (saved at once, with the number typed in the box)
+  const toggleManual = async () => {
+    const next = !mpOn;
+    const num = String(mpB || '').replace(/[^0-9]/g, '');
+    setMpNote('');
+    if (next && !/^01[3-9][0-9]{8}$/.test(num)) { setMpNote('Error: type your bKash number (01XXXXXXXXX) first.'); return; }
+    setMpBusy(true);
+    try {
+      await saveStoreSettings({ ...settings, manualPayEnabled: next, manualbKash: num }, staff);
+      setMpOn(next);
+      setMpNote(next ? 'Manual bKash is ON. Customers see "Send Money to bKash" at checkout.' : 'Manual bKash is OFF. Customers do not see it at checkout.');
+    } catch (err) {
+      console.error(err);
+      setMpNote('Error: could not change it (' + (err.code === 'permission-denied' ? 'only the Owner can do this' : err.message) + ').');
+    }
+    setMpBusy(false);
+  };
+
   const toggleMaintenance = async () => {
     const next = !maintOn;
     const ask = next
@@ -236,16 +256,22 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
           'Manual bKash Payment (Send Money)',
           'Customers send money to YOUR personal bKash, then type their own number and the TrxID at checkout (the whole order, or only the delivery charge on Cash on Delivery). Check the TrxID and amount in your bKash app, then press "Mark payment received" (or "Delivery charge received") on the order. Only you (Owner) can do that. The option shows at checkout only when it is ON and a number is saved.',
           <>
-            <label className="flex items-center gap-2 text-sm mb-3 cursor-pointer">
-              <input type="checkbox" checked={mpOn} onChange={(e) => setMpOn(e.target.checked)} className="accent-indigo-600" />
-              <span>Offer manual bKash (Send Money) at checkout</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-4 mb-4">
+              <span className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold tracking-widest uppercase ${mpOn ? 'bg-emerald-500/15 text-emerald-500' : 'bg-gray-500/15 text-gray-500'}`}>
+                <span className={`w-2 h-2 rounded-full ${mpOn ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                {mpOn ? 'Manual bKash ON' : 'Manual bKash OFF'}
+              </span>
+              <button type="button" onClick={toggleManual} disabled={mpBusy} className={mpOn ? outlineBtn : primaryBtn}>
+                {mpBusy ? 'Please wait...' : mpOn ? 'Turn OFF' : 'Turn ON'}
+              </button>
+            </div>
             <div className="max-w-xs">
               <label className={label}>Your personal bKash number</label>
               <input inputMode="numeric" maxLength={14} value={mpB} onChange={(e) => setMpB(e.target.value.replace(/[^0-9]/g, ''))} className={input} placeholder="01XXXXXXXXX" />
             </div>
             <p className={`text-[11px] mt-2 ${muted}`}>Check every TrxID yourself and never accept the same TrxID on two orders. Heavy business use of a personal number can get it limited by bKash.</p>
-            <div className="mt-4">{saveButton('manual')}</div>
+            <p className={`text-[11px] mt-1 ${muted}`}>Changed the number? Press "Turn ON" again (or Save Settings) to save it.</p>
+            {mpNote && <p className={`mt-3 ${msgClass(mpNote)}`}>{mpNote}</p>}
             {msg && msgAt === 'manual' && <p className={`mt-3 ${msgClass(msg)}`}>{msg}</p>}
           </>
         )}
