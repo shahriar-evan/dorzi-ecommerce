@@ -941,6 +941,24 @@ export default function App() {
       if (checkoutForm.paymentMethod !== 'Online Payment' && !(deliveryCharge > 0)) return setCheckoutError('Nothing to pay now for this order. Please press Place Order.');
       if (!/^01[3-9][0-9]{8}$/.test(manualSender.replace(/^\+?88/, ''))) return setCheckoutError('Enter the bKash number you sent the money from (01XXXXXXXXX). (যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি দিন)');
       if (!isBkashTrxId(manualTrx)) return setCheckoutError('TrxID is wrong: it has 10 letters and numbers (e.g. 9H7K2LM3QA). Copy it from your bKash SMS. (বিকাশ SMS থেকে ১০ অক্ষরের সঠিক TrxID দিন)');
+      // the Owner's phone forwards bKash's "You have received" SMS: the TrxID must be there, unused, for the amount due
+      const due = checkoutForm.paymentMethod === 'Online Payment' ? grandTotal : deliveryCharge;
+      setPlacingOrder(true);
+      let chk = null;
+      try {
+        const r = await fetch('/api/plan?action=bkash-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trxId: manualTrx, amount: due }) });
+        chk = await r.json();
+      } catch (e) { chk = null; }
+      setPlacingOrder(false);
+      if (!chk || !chk.ok) {
+        const why = chk && chk.reason;
+        return setCheckoutError(
+          why === 'used' ? 'This TrxID was already used for another order. (এই TrxID দিয়ে আগেই একটি অর্ডার হয়েছে)'
+          : why === 'low' ? `The money received for this TrxID is less than ${formatPrice(due)}. Send the rest, or contact us on WhatsApp. (এই TrxID-তে টাকা কম এসেছে)`
+          : why === 'old' ? 'This TrxID is too old. Please contact us on WhatsApp. (TrxID অনেক পুরনো, WhatsApp-এ যোগাযোগ করুন)'
+          : why === 'too-fast' ? 'Too many tries. Please wait a minute and try again. (১ মিনিট পর আবার চেষ্টা করুন)'
+          : 'We have not received this TrxID yet. Check the TrxID in your bKash SMS, wait 1 minute and press again. (এই TrxID-তে টাকা এখনো পাইনি। SMS থেকে TrxID মিলিয়ে ১ মিনিট পর আবার চাপুন)');
+      }
     }
     const manualFull = manual && checkoutForm.paymentMethod === 'Online Payment';
     const orderMethod = manualFull ? MANUAL_METHOD : checkoutForm.paymentMethod;

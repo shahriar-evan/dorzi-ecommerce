@@ -1060,6 +1060,18 @@ service cloud.firestore {
         return !exists(path) || get(path).data.get('maintenanceMode', false) != true;
       }
 
+      // bKash Send Money (Evan 13 Dec 2026): the Owner's phone forwarded the "You have received" SMS with this TrxID
+      // (bkashSms/{TrxID}, server only) in the last 2 days, for at least the amount due now (delivery charge on Cash on
+      // Delivery, else the whole order), and the same write creates bkashClaims/{TrxID} for this order (create-only, so a
+      // TrxID pays one order only).
+      function smsPaid(d) {
+        let sms = /databases/$(database)/documents/bkashSms/$(d.manualPay.trxId);
+        return d.manualPay.wallet == 'bKash'
+          && exists(sms)
+          && get(sms).data.at > request.time - duration.value(2, 'd')
+          && get(sms).data.amount >= (d.paymentMethod == 'Cash on Delivery' ? d.shipping : d.total)
+          && getAfter(/databases/$(database)/documents/bkashClaims/$(d.manualPay.trxId)).data.order == orderId;
+      }
       function validNewOrder() {
         let d = request.resource.data;
         let c = d.customer;
@@ -1107,7 +1119,8 @@ service cloud.firestore {
                     && d.manualPay.keys().hasAll(['wallet', 'sender', 'trxId'])
                     && d.manualPay.wallet in ['bKash', 'Nagad']
                     && d.manualPay.sender is string && d.manualPay.sender.matches('^[+]?[0-9]{7,15}$')
-                    && d.manualPay.trxId is string && d.manualPay.trxId.matches('^[A-Za-z0-9]{6,20}$'))
+                    && d.manualPay.trxId is string && d.manualPay.trxId.matches('^[A-Z0-9]{8,12}$')
+                    && smsPaid(d))
                 : !('manualPay' in d))
           && couponOk(d)
           && lookOffOk(d)
@@ -1239,6 +1252,20 @@ service cloud.firestore {
       // Also an unpaid order the customer abandoned at the payment page (nothing was paid, nothing confirmed)
       allow delete: if isOwner() && (resource.data.status in ['Delivered', 'Cancelled']
         || (resource.data.status == 'Pending' && resource.data.get('paymentStatus', '') != 'Paid' && resource.data.get('advancePaid', 0) == 0));
+    }
+
+    // bKash "You have received" SMS forwarded by the Owner's phone (api/_plan/bkashsms.js). Server only: the order
+    // rules read it with get(), nobody else reads or writes it.
+    match /bkashSms/{trxId} {
+      allow read, write: if false;
+    }
+    // One TrxID pays one order: created with the order in one write (create-only, never changed); the Owner may read.
+    match /bkashClaims/{trxId} {
+      allow create: if request.resource.data.keys().hasOnly(['order', 'at'])
+        && request.resource.data.at == request.time
+        && request.resource.data.order is string
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.order)).data.get('manualPay', {}).get('trxId', '') == trxId;
+      allow read: if isOwner();
     }
 
     match /{document=**} {
