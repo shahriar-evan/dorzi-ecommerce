@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 import { watchMyShop, watchMyShops, watchAllShops, watchShopOwners, createShop, saveShopItems, saveShopName, shopNameTaken, setShopActive, isPendingShop, acceptShop, rejectShop, shopLinkKey, cleanHandle, HANDLE_RE, handleTaken, setShopHandle, nextHandleChange, setMyShopLive } from '../shops';
 import { askConfirm } from './AlertCenter';
 import { WHATSAPP_NUMBER } from '../data/shopConfig';
-import { maxMarkupFor, shopPriceClamp, SHOP_COLLECTIONS, productInCollection } from '../data/shopConfig';
+import { maxMarkupFor, shopPriceClamp, SHOP_COLLECTIONS, productInCollection, suggestedPriceFor } from '../data/shopConfig';
 import { flatSubCategories, subLabel } from '../data/catalog';
 import { watchPlans, watchMySubscription } from '../storeSettings';
 import { normalizePlans, toMillis, SHOP_MAX_ITEMS, effectiveTier, TIER_LABEL, basicCharging, basicDue, basicPrice, planPrice, visibleShopIds } from '../data/priceCheck';
@@ -731,7 +731,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
                         {p.image && <Img src={p.image} w={60} loading="lazy" alt="" className="w-12 h-12 object-cover rounded-lg border shrink-0" />}
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold line-clamp-2 sm:truncate">{locked && <span className="mr-1" title="Locked: customers do not see it on the Basic plan">🔒</span>}{p.name}</p>
-                          <p className="text-gray-500">Store price {formatPrice(p.price)} · highest you can sell for {formatPrice(max)}</p>
+                          <p className="text-gray-500">Store price {formatPrice(p.price)} · suggested price {formatPrice(suggestedPriceFor(p))}</p>
                           {locked && <p className="mt-1 flex flex-wrap items-center gap-2 text-[#B8921F] font-semibold">Locked · customers cannot see it on Basic {upgradeBtn('Unlock')}</p>}
                         </div>
                         {on && (

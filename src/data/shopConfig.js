@@ -1,4 +1,5 @@
 import { photoSupplier } from './catalog.js';
+import { shopPriceClamp as clampShopPrice } from './priceCheck.js';
 // ---------------------------------------------------------------------------
 // Delivery + payment settings (amounts are in BDT)
 // NOTE: the same delivery charges are checked in firestore.rules. If you change a charge
@@ -268,6 +269,12 @@ export const productInCollection = (p, name) =>
   (name === 'Men' || name === 'Women' || name === 'Winter')
     ? String(p.gender === 'Jackets' ? 'Winter' : p.gender || '').toLowerCase() === name.toLowerCase()
     : (p.category === name || p.gender === name);
+
+// Suggested selling price shown to sellers (Evan 14 Dec 2026): store price + ৳200 for clothing and the rest,
+// + ৳300 for Saree / Bags, + ৳500 for Shoes; never above the allowed maximum (shopPriceClamp). Display only.
+export const suggestedAddFor = (p) =>
+  productInCollection(p, 'Shoes') ? 500 : /saree|sari|bags?\b/i.test(String(p.category || '')) ? 300 : 200;
+export const suggestedPriceFor = (p) => clampShopPrice(p.price, (Number(p.price) || 0) + suggestedAddFor(p));
 
 // bKash TrxID: exactly 10 capital letters / digits, with at least one letter and one digit (e.g. 9H7K2LM3QA).
 // A personal-number Send Money cannot be checked by a machine: the Owner still matches it in the bKash app.
