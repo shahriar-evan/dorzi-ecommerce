@@ -13,7 +13,7 @@ import { SHOP_COLLECTIONS, productInCollection } from '../data/shopConfig';
 import { watchPlans } from '../storeSettings';
 import { normalizePlans, effectiveTier, TIER_LABEL, planPrice, planDays, shopLimitFor, toMillis, basicCharging, basicDue, basicPrice } from '../data/priceCheck';
 import SellerStats from './SellerStats';
-import SellPricing from './SellPricing';
+import SellPricing, { SELLER_GUIDE_URL } from './SellPricing';
 import { watchMySubscription } from '../storeSettings';
 import BkashNumberBox from './BkashNumberBox';
 import { saveShopItems, watchShop, watchMyShops, cleanHandle, HANDLE_RE, handleTaken, prettyHandle, shopLinkKey } from '../shops';
@@ -785,6 +785,11 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
     before = (
       <>
         {title('Support')}
+        <div className={card}>
+          <p className="text-sm font-bold">Seller guide <span className="font-normal text-gray-500">· সেলার গাইড</span></p>
+          <p className="text-xs text-gray-500">Step by step with pictures: open your shop, set prices, get paid. English + বাংলা.</p>
+          <a href={SELLER_GUIDE_URL} target="_blank" rel="noopener noreferrer" className={`${OUTLINE_BTN} inline-flex w-fit items-center gap-2 text-xs`}>Open guide (PDF)</a>
+        </div>
         {feat.prioritySupport ? (
           <div className={`${card} border-[#D4AF37]/60`}>
             <h3 className="text-lg font-bold flex items-center gap-2">Priority support <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4AF37] text-black font-bold uppercase">Premium</span></h3>
