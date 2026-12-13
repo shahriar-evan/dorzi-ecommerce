@@ -1075,7 +1075,7 @@ service cloud.firestore {
       function validNewOrder() {
         let d = request.resource.data;
         let c = d.customer;
-        return d.keys().hasOnly(['orderNumber', 'createdAt', 'customer', 'items', 'subtotal', 'discount', 'discountLabel', 'deliveryArea', 'shipping', 'total', 'paymentMethod', 'paymentStatus', 'status', 'uid', 'email', 'manualPay', 'shop', 'soldBy', 'coupon', 'lookOff'])
+        return d.keys().hasOnly(['orderNumber', 'createdAt', 'customer', 'items', 'subtotal', 'discount', 'discountLabel', 'deliveryArea', 'shipping', 'total', 'paymentMethod', 'paymentStatus', 'status', 'uid', 'email', 'manualPay', 'shop', 'soldBy', 'coupon', 'lookOff', 'advancePaid', 'advancePaidAt', 'advanceChannel', 'paidAt', 'paymentAmount'])
           && d.keys().hasAll(['orderNumber', 'createdAt', 'customer', 'items', 'subtotal', 'discount', 'discountLabel', 'deliveryArea', 'shipping', 'total', 'paymentMethod', 'paymentStatus', 'status'])
           && (siteOpen() || isStaff())
           // signed in: the order must carry the customer's own uid + email. Guest (not signed in): no uid / email at all.
@@ -1110,7 +1110,7 @@ service cloud.firestore {
           && (
                (d.paymentMethod == 'Online Payment' && d.paymentStatus == 'Awaiting payment')
             || (d.paymentMethod == 'Cash on Delivery' && d.paymentStatus == 'Cash on Delivery')
-            || (d.paymentMethod == 'Manual bKash / Nagad' && d.paymentStatus == 'Awaiting verification')
+            || (d.paymentMethod == 'Manual bKash / Nagad' && d.paymentStatus == 'Paid')
              )
           // manualPay: the whole order (Manual bKash / Nagad) or, on Cash on Delivery, only the delivery charge (Evan 13 Dec 2026)
           && (d.paymentMethod == 'Manual bKash / Nagad' || (d.paymentMethod == 'Cash on Delivery' && 'manualPay' in d && d.shipping > 0)
@@ -1120,8 +1120,13 @@ service cloud.firestore {
                     && d.manualPay.wallet in ['bKash', 'Nagad']
                     && d.manualPay.sender is string && d.manualPay.sender.matches('^[+]?[0-9]{7,15}$')
                     && d.manualPay.trxId is string && d.manualPay.trxId.matches('^[A-Z0-9]{8,12}$')
-                    && smsPaid(d))
-                : !('manualPay' in d))
+                    && smsPaid(d)
+                    // the SMS proves the money came: saved as received at once (delivery charge on COD, else Paid)
+                    && (d.paymentMethod == 'Cash on Delivery'
+                          ? d.advancePaid == d.shipping && d.advancePaidAt == request.time
+                              && d.advanceChannel is string && d.advanceChannel.size() <= 200 && !('paidAt' in d)
+                          : d.paidAt == request.time && d.paymentAmount == d.total && !('advancePaid' in d)))
+                : !('manualPay' in d) && !d.keys().hasAny(['advancePaid', 'advancePaidAt', 'advanceChannel', 'paidAt', 'paymentAmount']))
           && couponOk(d)
           && lookOffOk(d)
           && d.total == d.subtotal - d.discount - d.get('coupon', {'amount': 0}).amount - d.get('lookOff', {'amount': 0}).amount + d.shipping;
