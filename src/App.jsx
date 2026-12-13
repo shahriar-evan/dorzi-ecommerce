@@ -920,6 +920,7 @@ export default function App() {
     if (!/^[+]?[0-9]{7,15}$/.test(phone)) return setCheckoutError('Please enter a valid phone number. (সঠিক ফোন নম্বর দিন)');
     if (!checkoutForm.district) return setCheckoutError('Please select your city / district. (জেলা নির্বাচন করুন)');
     if (!checkoutForm.upazila) return setCheckoutError('Please select your zone / thana. (থানা বা উপজেলা নির্বাচন করুন)');
+    if (!String(checkoutForm.area || '').trim()) return setCheckoutError('Please select or type your area. (এলাকা / ইউনিয়ন দিন)');
     if (street.length < 5) return setCheckoutError('Please enter your house / road / village. (বাড়ি, রাস্তা বা গ্রামের নাম লিখুন)');
     if (!DELIVERY_AREAS.includes(checkoutForm.deliveryArea)) return setCheckoutError('Please select your city / district again.');
     // address saved on separate labelled lines: house/road, area, zone (thana/upazila), city (district)

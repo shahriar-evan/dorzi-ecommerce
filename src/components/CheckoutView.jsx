@@ -84,6 +84,7 @@ export default function CheckoutView({
     !/^(\+?88)?01[3-9][0-9]{8}$/.test(String(checkoutForm.phone || '').replace(/[\s()-]/g, '')) && 'Phone (সঠিক ফোন নম্বর)',
     !checkoutForm.district && 'City (জেলা)',
     !checkoutForm.upazila && 'Zone (থানা / উপজেলা)',
+    !String(checkoutForm.area || '').trim() && 'Area (এলাকা / ইউনিয়ন)',
     String(checkoutForm.address || '').trim().length < 5 && 'House / Road / Village (বাড়ি, রাস্তা, গ্রামের নাম)',
     !checkoutForm.agree && 'Terms & Conditions-এ টিক দিন',
   ].filter(Boolean);
@@ -219,12 +220,12 @@ export default function CheckoutView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Area (এলাকা / ইউনিয়ন)</label>
+                <label className="block text-xs font-semibold mb-1">Area (এলাকা / ইউনিয়ন) *</label>
                 {upazilaObj && upazilaObj.a.length === 0 ? (
-                  <input type="text" maxLength={60} value={checkoutForm.area} onChange={(e) => set('area', e.target.value)} placeholder="Type your area (optional)" className={input} />
+                  <input type="text" maxLength={60} value={checkoutForm.area} onChange={(e) => set('area', e.target.value)} placeholder="Type your area" className={input} />
                 ) : (
                   <select disabled={!upazilaObj} value={checkoutForm.area} onChange={(e) => set('area', e.target.value)} className={`${input} disabled:opacity-60`}>
-                    <option value="">{!upazilaObj ? 'Select zone first' : 'Select Area (optional)'}</option>
+                    <option value="">{!upazilaObj ? 'Select zone first' : 'Select Area'}</option>
                     {upazilaObj && upazilaObj.a.map((a, i) => <option key={a[0] + i} value={a[0]}>{a[0]}{a[1] ? ` (PO: ${a[1]}${a[2] ? ', ' + a[2] : ''})` : ''}</option>)}
                   </select>
                 )}
