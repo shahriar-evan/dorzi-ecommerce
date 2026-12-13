@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import MyShop from './MyShop';
 import PayoutForm from './PayoutForm';
 import PayoutRequest from './PayoutRequest';
@@ -105,6 +105,19 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
   useEffect(() => (approved && email ? watchPayouts(false, email, setPayouts, () => {}) : undefined), [approved, email]);
   const refresh = () => { setEarnErr(''); loadSellerEarnings(customerUser, ro ? viewAs.uid : '').then(setEarn).catch((e) => setEarnErr(e.message)); };
   useEffect(() => { if (approved && customerUser) refresh(); }, [approved, seller && seller.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  // new orders / payments show by themselves: every 2 minutes while the page is on screen, and at once when the seller
+  // comes back to the tab (at most once in 20 s). A hidden tab asks nothing (Firestore read quota).
+  const lastLoad = useRef(0);
+  useEffect(() => {
+    if (!approved || !customerUser) return undefined;
+    const quiet = () => { lastLoad.current = Date.now(); loadSellerEarnings(customerUser, ro ? viewAs.uid : '').then((j) => { setEarn(j); setEarnErr(''); }).catch(() => {}); };
+    lastLoad.current = Date.now();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') quiet(); }, 120000);
+    const back = () => { if (document.visibilityState === 'visible' && Date.now() - lastLoad.current > 20000) quiet(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
+  }, [approved, customerUser, seller && seller.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   // a rejected seller applies again with their last details filled in
   useEffect(() => {
     if (seller && status !== 'approved') setCats((c) => (c.length ? c : (Array.isArray(seller.categories) ? seller.categories : [])));
@@ -456,12 +469,17 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
       </div>
     </div>
   );
+  // how the customer pays for the order (from the server: no amounts, no customer details)
+  const payBadge = (o) => {
+    const b = { paid: ['Paid', 'bg-green-600/15 text-green-600'], advance: ['COD · delivery paid', 'bg-sky-600/15 text-sky-600'], cod: ['Cash on Delivery', 'bg-gray-500/15 text-gray-500'], unpaid: ['Not paid yet', 'bg-amber-500/15 text-amber-600'] }[o.pay];
+    return b ? <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${b[1]}`}>{b[0]}</span> : null;
+  };
   const orderRows = earn && (earn.orders.length === 0 ? <p className="text-sm text-gray-500">No orders from your shop yet.</p> : (
     <div className="divide-y divide-gray-500/15 text-xs">
       {earn.orders.map((o) => (
         <div key={o.orderNumber} className="py-2.5 flex flex-wrap justify-between gap-x-4 gap-y-1">
           <span><strong className="text-[#D4AF37]">{o.orderNumber}</strong>{earn.shops && earn.shops.length > 1 && o.shop ? <span className="ml-1 px-1.5 py-0.5 rounded bg-gray-500/15 text-[10px] font-semibold">{(() => { const x = myShops.find((m) => m.slug === o.shop); return x ? (x.handle || x.slug) : o.shop; })()}</span> : null} · {formatDateTime(o.createdAt)} · {o.items.map((it) => `${it.name} ×${it.quantity}`).join(', ')}</span>
-          <span>{o.returned ? 'Returned' : o.status} · markup <strong className={o.earned > 0 ? 'text-green-600' : 'text-gray-500'}>{formatPrice(o.markup)}</strong></span>
+          <span>{o.returned ? 'Returned' : o.status}{payBadge(o)} · markup <strong className={o.earned > 0 ? 'text-green-600' : 'text-gray-500'}>{formatPrice(o.markup)}</strong></span>
         </div>
       ))}
     </div>
@@ -602,7 +620,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
               {earn.orders.slice(0, 5).map((o) => (
                 <div key={o.orderNumber} className="py-2 flex flex-wrap justify-between gap-2">
                   <span><strong className="text-[#D4AF37]">{o.orderNumber}</strong> · {formatDateTime(o.createdAt)}</span>
-                  <span>{o.returned ? 'Returned' : o.status} · <strong className={o.earned > 0 ? 'text-green-600' : 'text-gray-500'}>{formatPrice(o.markup)}</strong></span>
+                  <span>{o.returned ? 'Returned' : o.status}{payBadge(o)} · <strong className={o.earned > 0 ? 'text-green-600' : 'text-gray-500'}>{formatPrice(o.markup)}</strong></span>
                 </div>
               ))}
             </div>
