@@ -77,7 +77,29 @@ export default function CheckoutView({
   const [manualOpen, setManualOpen] = useState(() => !!readSendMoneyDraft());
   const manualRef = React.useRef(null);
   const deskRef = React.useRef(null);
-  const openManual = () => { setManualOpen(true); setTimeout(() => { try { const el = window.innerWidth >= 1024 ? deskRef.current : manualRef.current; el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 50); };
+  // The box opens only after the delivery details above are filled; until then a red list says what is missing
+  const [manualTried, setManualTried] = useState(false);
+  const manualMissing = [
+    String(checkoutForm.fullName || '').trim().length < 2 && 'Your Name (আপনার নাম)',
+    !/^(\+?88)?01[3-9][0-9]{8}$/.test(String(checkoutForm.phone || '').replace(/[\s()-]/g, '')) && 'Phone (সঠিক ফোন নম্বর)',
+    !checkoutForm.district && 'City (জেলা)',
+    !checkoutForm.upazila && 'Zone (থানা / উপজেলা)',
+    String(checkoutForm.address || '').trim().length < 5 && 'House / Road / Village (বাড়ি, রাস্তা, গ্রামের নাম)',
+    !checkoutForm.agree && 'Terms & Conditions-এ টিক দিন',
+  ].filter(Boolean);
+  const showMissing = manualTried && !manualOpen && manualMissing.length > 0;
+  const missingBox = (
+    <div className="text-xs p-3 rounded border border-red-500/50 text-red-600 bg-red-500/10">
+      <p className="font-bold mb-1">আগে এগুলো পূরণ করুন, তারপর সেন্ড মানি করুন: / Fill these first:</p>
+      <ul className="list-disc pl-4 space-y-0.5">{manualMissing.map((m) => <li key={m}>{m}</li>)}</ul>
+    </div>
+  );
+  const scrollTo = () => setTimeout(() => { try { const el = window.innerWidth >= 1024 ? deskRef.current : manualRef.current; el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 50);
+  const openManual = () => {
+    setManualTried(true);
+    if (manualMissing.length) { scrollTo(); return; }
+    setManualOpen(true); scrollTo();
+  };
   const closeManual = () => { setManualOpen(false); clearSendMoneyDraft(); };
   // back from bKash: put the saved fields back once (only the ones still empty)
   useEffect(() => {
@@ -324,7 +346,7 @@ export default function CheckoutView({
               ))}
             </div>
 
-            {showManual && manualOpen && <div ref={manualRef} className="lg:hidden">{manualPanel}</div>}
+            {showManual && (manualOpen || showMissing) && <div ref={manualRef} className="lg:hidden">{manualOpen ? manualPanel : missingBox}</div>}
 
             <label className="flex items-start gap-2 text-xs cursor-pointer">
               <input type="checkbox" checked={checkoutForm.agree} onChange={(e) => set('agree', e.target.checked)} className="mt-0.5 accent-[#D4AF37]" />
@@ -342,7 +364,7 @@ export default function CheckoutView({
                 {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="w-full flex items-center justify-center gap-2 border-2 border-[#E2136E] text-[#E2136E] font-bold py-3.5 rounded text-sm tracking-wider hover:bg-[#E2136E]/10 transition disabled:opacity-50">
                   {manualBtnLabel} <span className="font-normal text-xs">(সেন্ড মানি)</span>
                 </button>}
-                {showManual && manualOpen && <div ref={deskRef}>{manualPanel}</div>}
+                {showManual && (manualOpen || showMissing) && <div ref={deskRef}>{manualOpen ? manualPanel : missingBox}</div>}
                 <button type="submit" name="payvia" value="bkash" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#E2136E] text-white font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
                   {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL} (Online)${payAmt}`}
                 </button>
