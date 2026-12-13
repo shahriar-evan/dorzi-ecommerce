@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Clock, X, Truck, ShoppingBag, Copy, MessageCircle } from 'lucide-react';
 import { startOnlinePayment } from '../payment';
-import { WHATSAPP_NUMBER, toBanglaDigits, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, manualBkash } from '../data/shopConfig';
+import { WHATSAPP_NUMBER, toBanglaDigits, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, manualBkash, isBkashTrxId } from '../data/shopConfig';
 
 // Shown when the customer comes back from the SSLCommerz payment page (?pay=ok|fail|cancel|check&order=...)
 export default function PaymentResult({ result, isDarkMode, setCurrentView, storeSettings = null }) {
@@ -120,9 +120,9 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView, stor
               <p className="text-xs text-gray-500">পার্সোনাল নম্বর, তাই "Send Money" করুন (Payment বা Cash Out নয়)।</p>
               <p className="font-semibold">২) তারপর নিচে লিখে WhatsApp-এ পাঠান:</p>
               <input inputMode="numeric" maxLength={14} value={mSender} onChange={(e) => setMSender(e.target.value.replace(/[^0-9+]/g, ''))} placeholder="যে বিকাশ নম্বর থেকে পাঠিয়েছেন" className={`w-full border p-3 text-sm rounded ${dark ? 'bg-[#121212] border-gray-700' : 'bg-white border-gray-300'}`} />
-              <input maxLength={20} value={mTrx} onChange={(e) => setMTrx(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="TrxID (যেমন 9H7K2LM3QA)" className={`w-full border p-3 text-sm rounded ${dark ? 'bg-[#121212] border-gray-700' : 'bg-white border-gray-300'}`} />
+              <input maxLength={10} value={mTrx} onChange={(e) => setMTrx(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="TrxID (যেমন 9H7K2LM3QA)" className={`w-full border p-3 text-sm rounded ${dark ? 'bg-[#121212] border-gray-700' : 'bg-white border-gray-300'}`} />
               {(() => {
-                const okIn = /^(\+?88)?01[3-9][0-9]{8}$/.test(mSender) && /^[A-Z0-9]{6,20}$/.test(mTrx);
+                const okIn = /^(\+?88)?01[3-9][0-9]{8}$/.test(mSender) && isBkashTrxId(mTrx);
                 const text = `Dorzi order ${order}: bKash Send Money ৳${amount}${adv ? ' (delivery charge)' : ''}\nFrom: ${mSender}\nTrxID: ${mTrx}`;
                 return okIn
                   ? <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="block w-full text-center bg-green-500 hover:bg-green-600 text-white text-xs font-bold py-3.5 tracking-widest uppercase rounded">WhatsApp-এ TrxID পাঠান</a>

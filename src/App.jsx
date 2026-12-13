@@ -24,7 +24,7 @@ import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, co
 import { themePreviewFromUrl, cleanTheme, cleanMode } from './data/themes';
 import { watchSiteTheme } from './themeStore';
 import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, contactLabel, effectiveFeatures, FEATURES, shopDisplayName } from './data/shopBrand';
-import { cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
+import { isBkashTrxId, cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
 import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize } from './data/catalog';
@@ -939,7 +939,7 @@ export default function App() {
       if (!manualBkash(storeSettings)) return setCheckoutError('Manual bKash payment is not available right now. Please choose another way to pay.');
       if (checkoutForm.paymentMethod !== 'Online Payment' && !(deliveryCharge > 0)) return setCheckoutError('Nothing to pay now for this order. Please press Place Order.');
       if (!/^01[3-9][0-9]{8}$/.test(manualSender.replace(/^\+?88/, ''))) return setCheckoutError('Enter the bKash number you sent the money from (01XXXXXXXXX). (যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি দিন)');
-      if (!/^[A-Z0-9]{6,20}$/.test(manualTrx)) return setCheckoutError('Enter the correct TrxID from your bKash SMS. (পেমেন্টের TrxID দিন)');
+      if (!isBkashTrxId(manualTrx)) return setCheckoutError('TrxID is wrong: it has 10 letters and numbers (e.g. 9H7K2LM3QA). Copy it from your bKash SMS. (বিকাশ SMS থেকে ১০ অক্ষরের সঠিক TrxID দিন)');
     }
     const manualFull = manual && checkoutForm.paymentMethod === 'Online Payment';
     const orderMethod = manualFull ? MANUAL_METHOD : checkoutForm.paymentMethod;

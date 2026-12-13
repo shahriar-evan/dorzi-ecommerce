@@ -268,3 +268,7 @@ export const productInCollection = (p, name) =>
   (name === 'Men' || name === 'Women' || name === 'Winter')
     ? String(p.gender === 'Jackets' ? 'Winter' : p.gender || '').toLowerCase() === name.toLowerCase()
     : (p.category === name || p.gender === name);
+
+// bKash TrxID: exactly 10 capital letters / digits, with at least one letter and one digit (e.g. 9H7K2LM3QA).
+// A personal-number Send Money cannot be checked by a machine: the Owner still matches it in the bKash app.
+export const isBkashTrxId = (t) => /^[A-Z0-9]{10}$/.test(String(t || '')) && /[A-Z]/.test(t) && /[0-9]/.test(t);
