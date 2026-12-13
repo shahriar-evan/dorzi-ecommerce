@@ -22,7 +22,16 @@ export async function placeOrder(order) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const orderNumber = makeOrderNumber();
     try {
-      await setDoc(doc(db, "orders", orderNumber), { ...order, orderNumber, createdAt: serverTimestamp() });
+      // bKash Send Money: the order and bkashClaims/{TrxID} go in one write (rules: the TrxID's SMS must be in
+      // bkashSms, and the claim can be made only once, so one TrxID pays one order)
+      if (order.manualPay && order.manualPay.trxId) {
+        const b = writeBatch(db);
+        b.set(doc(db, "orders", orderNumber), { ...order, orderNumber, createdAt: serverTimestamp() });
+        b.set(doc(db, "bkashClaims", order.manualPay.trxId), { order: orderNumber, at: serverTimestamp() });
+        await b.commit();
+      } else {
+        await setDoc(doc(db, "orders", orderNumber), { ...order, orderNumber, createdAt: serverTimestamp() });
+      }
       return { orderNumber };
     } catch (err) {
       lastError = err;
