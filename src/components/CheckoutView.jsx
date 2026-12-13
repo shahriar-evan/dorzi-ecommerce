@@ -322,14 +322,14 @@ export default function CheckoutView({
 
             {showPayBtn ? (
               <div className="hidden lg:flex flex-col gap-3">
+                {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="w-full flex items-center justify-center gap-2 border-2 border-[#E2136E] text-[#E2136E] font-bold py-3.5 rounded text-sm tracking-wider hover:bg-[#E2136E]/10 transition disabled:opacity-50">
+                  {manualBtnLabel} <span className="font-normal text-xs">(সেন্ড মানি)</span>
+                </button>}
                 <button type="submit" name="payvia" value="bkash" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#E2136E] text-white font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
-                  {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL}${payAmt}`}
+                  {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL} (Online)${payAmt}`}
                 </button>
                 {showCard && <button type="submit" name="payvia" value="card" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
                   {placingOrder ? 'Placing order...' : cardLabel}
-                </button>}
-                {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="w-full flex items-center justify-center gap-2 border-2 border-[#E2136E] text-[#E2136E] font-bold py-3.5 rounded text-sm tracking-wider hover:bg-[#E2136E]/10 transition disabled:opacity-50">
-                  {manualBtnLabel} <span className="font-normal text-xs">(সেন্ড মানি)</span>
                 </button>}
                 {PAY_PROVIDER === 'shadhinpay' && <p className="text-center text-[11px] text-gray-500">Payments secured by ShadhinPay &middot; Empowered by Xeronce Pvt. Ltd.</p>}
               </div>
@@ -407,14 +407,14 @@ export default function CheckoutView({
           )}
           {showPayBtn ? (
             <div className="flex-1 flex flex-col gap-1.5">
+              {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="h-9 rounded-lg border-2 border-[#E2136E] text-[#E2136E] font-bold text-xs tracking-wide active:scale-95 transition disabled:opacity-50">
+                {manualBtnLabel}
+              </button>}
               <button type="submit" name="payvia" value="bkash" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-[#E2136E] text-white font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
-                {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL}${payAmt}`}
+                {placingOrder ? 'Placing order...' : `Pay with ${MFS_LABEL} (Online)${payAmt}`}
               </button>
               {showCard && <button type="submit" name="payvia" value="card" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
                 {placingOrder ? 'Placing order...' : cardLabel}
-              </button>}
-              {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="h-9 rounded-lg border-2 border-[#E2136E] text-[#E2136E] font-bold text-xs tracking-wide active:scale-95 transition disabled:opacity-50">
-                {manualBtnLabel}
               </button>}
             </div>
           ) : (
