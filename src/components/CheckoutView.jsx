@@ -114,7 +114,7 @@ export default function CheckoutView({
           <p className="text-xs text-gray-500">পার্সোনাল নম্বর, তাই "Send Money" করুন (Payment বা Cash Out নয়)। ঠিক {formatPrice(payNow)} পাঠান।</p>
           <p className="font-semibold">২) টাকা পাঠানোর পর নিচে লিখুন:</p>
           <input className={input} inputMode="numeric" maxLength={14} placeholder="যে বিকাশ নম্বর থেকে পাঠিয়েছেন (01XXXXXXXXX)" value={checkoutForm.manualSender || ''} onChange={(e) => set('manualSender', e.target.value.replace(/[^0-9+]/g, ''))} />
-          <input className={input} maxLength={20} placeholder="TrxID (যেমন 9H7K2LM3QA)" value={checkoutForm.manualTrx || ''} onChange={(e) => set('manualTrx', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+          <input className={input} maxLength={10} placeholder="TrxID (যেমন 9H7K2LM3QA)" value={checkoutForm.manualTrx || ''} onChange={(e) => set('manualTrx', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
           <p className="text-xs text-gray-500">আমরা TrxID আর টাকার পরিমাণ মিলিয়ে অর্ডার কনফার্ম করব। ভুল TrxID দিলে অর্ডার দেরি হবে।</p>
           <button type="submit" name="payvia" value="manual" disabled={placingOrder} className="w-full bg-[#E2136E] text-white font-bold py-3.5 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
             {placingOrder ? 'Placing order...' : 'টাকা পাঠিয়েছি · Place Order'}
