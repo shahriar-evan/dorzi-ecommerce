@@ -493,6 +493,15 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
         )}
       </div>
   ) : null;
+  // "Edit price" on the product page: open that product's category and scroll to its price box (kept above the early returns: a hook after them crashed the seller Products page, React #310)
+  const [focused, setFocused] = useState('');
+  useEffect(() => {
+    if (!focusId || focused === focusId || !cats.length) return;
+    const c = cats.find((x) => x.items.some((p) => String(p.id) === String(focusId)));
+    if (!c) return;
+    setOpenCat(c.name); setOpenSub('*'); setFocused(focusId);
+    setTimeout(() => { const el = document.getElementById(`myshop-p-${focusId}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = el.querySelector('input[type=number]'); if (i) i.focus(); } }, 350);
+  }, [focusId, cats, focused]); // eslint-disable-line react-hooks/exhaustive-deps
   if (adminRole === 'admin' && !canCreateShop) return links;
   if (view === 'none') return null;
   // read-only: a disabled fieldset switches off every button and field (the shop switcher above it still works)
@@ -520,15 +529,6 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
 
   const count = Object.keys(draft).length;
   const open = cats.find((c) => c.name === openCat) || null;
-  // "Edit price" on the product page: open that product's category and scroll to its price box
-  const [focused, setFocused] = useState('');
-  useEffect(() => {
-    if (!focusId || focused === focusId || !cats.length) return;
-    const c = cats.find((x) => x.items.some((p) => String(p.id) === String(focusId)));
-    if (!c) return;
-    setOpenCat(c.name); setOpenSub('*'); setFocused(focusId);
-    setTimeout(() => { const el = document.getElementById(`myshop-p-${focusId}`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = el.querySelector('input[type=number]'); if (i) i.focus(); } }, 350);
-  }, [focusId, cats, focused]); // eslint-disable-line react-hooks/exhaustive-deps
   // a thin gold line on top of each section and a gold section title (same look as the plan cards)
   const goldLine = <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#B8921F] via-[#E9CB6B] to-[#B8921F]" />;
   const section = `${card} relative overflow-hidden`;
