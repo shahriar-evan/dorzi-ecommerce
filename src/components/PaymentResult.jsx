@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
 import { Check, Clock, X, Truck, ShoppingBag, Copy, MessageCircle } from 'lucide-react';
 import { startOnlinePayment } from '../payment';
-import { WHATSAPP_NUMBER, toBanglaDigits, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL } from '../data/shopConfig';
+import { WHATSAPP_NUMBER, toBanglaDigits, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, manualBkash } from '../data/shopConfig';
 
 // Shown when the customer comes back from the SSLCommerz payment page (?pay=ok|fail|cancel|check&order=...)
-export default function PaymentResult({ result, isDarkMode, setCurrentView }) {
+export default function PaymentResult({ result, isDarkMode, setCurrentView, storeSettings = null }) {
   const { status, order, kind, amount } = result || {};
   const adv = kind === 'advance';
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
+  // bKash Send Money to the Owner's personal number (the order is already saved, so the customer sends the TrxID on WhatsApp)
+  const manualNo = manualBkash(storeSettings);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [mSender, setMSender] = useState('');
+  const [mTrx, setMTrx] = useState('');
   const ok = status === 'ok';
   const check = status === 'check';
   const due = status === 'due'; // from a reminder (phone / email): the order waits for payment
@@ -90,6 +95,11 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView }) {
                 {busy ? 'Please wait...' : due ? 'Pay now (Card)' : 'Pay again (Card)'}
               </button>
             )}
+            {!ok && !check && order && manualNo && amount > 0 && (
+              <button type="button" onClick={() => setManualOpen((v) => !v)} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg border-2 border-[#E2136E] text-[#E2136E] hover:bg-[#E2136E]/10 transition">
+                Send Money to bKash ৳{amount}
+              </button>
+            )}
             {order && (
               <button type="button" onClick={() => setCurrentView('tracking')} className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg hover:-translate-y-0.5 transition ${ok ? 'text-black shadow-lg shadow-[#D4AF37]/25 hover:shadow-xl' : 'border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10'}`} style={ok ? { background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' } : undefined}>
                 <Truck size={16} /> Track Order
@@ -99,6 +109,27 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView }) {
               <ShoppingBag size={16} /> Continue Shopping
             </button>
           </div>
+
+          {!ok && !check && order && manualNo && amount > 0 && manualOpen && (
+            <div className={`max-w-md mx-auto text-left rounded-xl border-2 p-4 space-y-2.5 text-sm ${dark ? 'border-[#E2136E]/60 bg-[#0f0f0f]' : 'border-[#E2136E]/50 bg-white'}`}>
+              <p className="font-semibold">১) এই নম্বরে <span className="text-[#E2136E]">Send Money</span> করুন: ৳{toBanglaDigits(String(amount))}</p>
+              <div className="flex items-center gap-3">
+                <span className="text-2xl font-bold tracking-wider select-all">{manualNo}</span>
+                <button type="button" onClick={() => { try { navigator.clipboard.writeText(manualNo); } catch (e) { /* ignore */ } }} className="text-xs underline">Copy</button>
+              </div>
+              <p className="text-xs text-gray-500">পার্সোনাল নম্বর, তাই "Send Money" করুন (Payment বা Cash Out নয়)।</p>
+              <p className="font-semibold">২) তারপর নিচে লিখে WhatsApp-এ পাঠান:</p>
+              <input inputMode="numeric" maxLength={14} value={mSender} onChange={(e) => setMSender(e.target.value.replace(/[^0-9+]/g, ''))} placeholder="যে বিকাশ নম্বর থেকে পাঠিয়েছেন" className={`w-full border p-3 text-sm rounded ${dark ? 'bg-[#121212] border-gray-700' : 'bg-white border-gray-300'}`} />
+              <input maxLength={20} value={mTrx} onChange={(e) => setMTrx(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="TrxID (যেমন 9H7K2LM3QA)" className={`w-full border p-3 text-sm rounded ${dark ? 'bg-[#121212] border-gray-700' : 'bg-white border-gray-300'}`} />
+              {(() => {
+                const okIn = /^(\+?88)?01[3-9][0-9]{8}$/.test(mSender) && /^[A-Z0-9]{6,20}$/.test(mTrx);
+                const text = `Dorzi order ${order}: bKash Send Money ৳${amount}${adv ? ' (delivery charge)' : ''}\nFrom: ${mSender}\nTrxID: ${mTrx}`;
+                return okIn
+                  ? <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="block w-full text-center bg-green-500 hover:bg-green-600 text-white text-xs font-bold py-3.5 tracking-widest uppercase rounded">WhatsApp-এ TrxID পাঠান</a>
+                  : <p className="text-xs text-gray-500">নম্বর আর TrxID লিখলে WhatsApp বাটন আসবে। আমরা TrxID মিলিয়ে অর্ডার কনফার্ম করব।</p>;
+              })()}
+            </div>
+          )}
 
           {!ok && (
             <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-[#D4AF37] underline underline-offset-2">

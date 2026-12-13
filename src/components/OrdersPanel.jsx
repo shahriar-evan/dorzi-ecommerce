@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Img from './Img';
 import { askConfirm, askInput } from './AlertCenter';
 import { ORDER_STATUSES, DELIVERY_AREA_BN, parcelGroups, splitByParcel, toBanglaDigits } from '../data/shopConfig';
-import { requestDelivered, confirmDelivered, rejectDelivered } from '../orders';
+import { requestDelivered, confirmDelivered, rejectDelivered, markDeliveryReceived } from '../orders';
 import { updateOrderStatus, isPaidOrder, requestCancelOrder, declineCancelRequest, markOrderPaid, markOrderReturned, deleteOrders, watchOrderSupply, markSupplierOrdered, unmarkSupplierOrdered, supplierKey } from '../orders';
 import { formatDateTime, toDate } from '../utils/dates';
 import { phoneKey, emailKey } from '../data/shopConfig';
@@ -161,7 +161,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
     list.forEach((g) => { g.delivery = supplierDelivery(o, g.units); });
     const delivery = list.reduce((a, g) => a + g.delivery, 0);
     const total = Number(o.total) || 0;
-    const online = o.paymentMethod === 'Online Payment';
+    const online = o.paymentMethod === 'Online Payment' || o.paymentMethod === 'Manual bKash / Nagad';
     const sellTotal = list.reduce((a, g) => a + g.sell, 0) || 1;
     const adv = !online && (!!advance[o.id] || Number(o.advancePaid) > 0);
     const shipping = Number(o.shipping) || 0;
@@ -270,8 +270,21 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   // Orders where the customer went to the payment page but has not paid (cancelled / closed the page): kept out of the normal list
   // (only orders placed since online payment started on 3 Nov 2026 count; older ones always show)
   const GATE = new Date('2026-11-03T00:00:00+08:00');
+  // bKash Send Money (manualPay) whose TrxID the Owner has not checked yet: stays in the list, but cannot be confirmed
+  const needsVerify = (o) => !!o.manualPay && o.paymentStatus !== 'Paid'
+    && (o.paymentMethod !== 'Cash on Delivery' || !(Number(o.advancePaid) > 0));
+  // what the customer still has to pay before the order can go on: { kind, amount } or null
+  const payDue = (o) => {
+    if (o.status !== 'Pending' || o.paymentStatus === 'Paid' || o.manualPay) return null;
+    if (o.paymentMethod === 'Online Payment') return { kind: 'full', amount: Number(o.total) || 0 };
+    if (o.paymentMethod === 'Cash on Delivery' && Number(o.shipping) > 0 && !(Number(o.advancePaid) > 0)) return { kind: 'advance', amount: Number(o.shipping) || 0 };
+    return null;
+  };
+  // the page where the customer pays an order that is already saved (bKash / card / Send Money)
+  const payLink = (o) => { const d = payDue(o); return d ? `https://www.dorzi.store/?pay=due&order=${encodeURIComponent(o.orderNumber)}&kind=${d.kind}&amt=${Math.round(d.amount)}` : ''; };
   const isUnpaid = (o) => {
     if (o.status !== 'Pending') return false;
+    if (o.manualPay) return false; // Send Money: shown in the list for the Owner to check
     const d = toDate(o.createdAt);
     if (!d || d < GATE) return false;
     if (o.paymentMethod === 'Online Payment') return o.paymentStatus !== 'Paid';
@@ -389,7 +402,8 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   const customerWaText = (o) => {
     const tk = (n) => `৳${Number(n || 0).toLocaleString('en-US')}`;
     const items = o.items || [];
-    const lines = [`আসসালামু আলাইকুম ${o.customer?.name || ''},`, `Dorzi (দর্জি) তে আপনার অর্ডার ${o.orderNumber} কনফার্ম হয়েছে। ধন্যবাদ!`, '', 'পণ্য:'];
+    const dueNow = payDue(o);
+    const lines = [`আসসালামু আলাইকুম ${o.customer?.name || ''},`, dueNow ? `Dorzi (দর্জি) তে আপনার অর্ডার ${o.orderNumber} নেওয়া হয়েছে। পেমেন্ট হলেই অর্ডার কনফার্ম হবে।` : `Dorzi (দর্জি) তে আপনার অর্ডার ${o.orderNumber} কনফার্ম হয়েছে। ধন্যবাদ!`, '', 'পণ্য:'];
     items.forEach((it, i) => {
       const noSize = productsById[String(it.id)] && sizeFree(productsById[String(it.id)]); // Three Piece / Saree / Bags: size hidden
       const bits = [it.color, it.size && it.size !== 'Standard' && !noSize ? `Size ${it.size}` : ''].filter(Boolean).join(', ');
@@ -399,7 +413,9 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
     const paid = o.paymentStatus === 'Paid';
     const adv = Number(o.advancePaid) || 0;
     const due = paid ? 0 : Math.max(0, (Number(o.total) || 0) - adv);
-    if (paid) lines.push('পুরো টাকা অনলাইনে পরিশোধ হয়েছে। পণ্য হাতে পেলে আর কিছু দিতে হবে না।');
+    if (dueNow) {
+      lines.push('', dueNow.kind === 'full' ? `এখন ${tk(dueNow.amount)} পেমেন্ট করুন এই লিংকে (বিকাশ, কার্ড বা বিকাশে সেন্ড মানি):` : `আগে ডেলিভারি চার্জ ${tk(dueNow.amount)} পেমেন্ট করুন এই লিংকে (বিকাশ, কার্ড বা বিকাশে সেন্ড মানি), বাকি ${tk(due - dueNow.amount)} পণ্য হাতে পেয়ে দিবেন:`, payLink(o));
+    } else if (paid) lines.push('পুরো টাকা অনলাইনে পরিশোধ হয়েছে। পণ্য হাতে পেলে আর কিছু দিতে হবে না।');
     else if (adv > 0) lines.push(`ডেলিভারি চার্জ ${tk(adv)} পরিশোধ হয়েছে। বাকি ${tk(due)} পণ্য হাতে পেয়ে দিবেন।`);
     else lines.push(`পণ্য হাতে পেয়ে ${tk(due)} দিবেন।`);
     const groups = parcelGroups(items, productsById);
@@ -650,7 +666,15 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                     )}
                   </div>
                 )}
-                {o.paymentMethod !== 'Online Payment' && Number(o.shipping) > 0 && <p>Delivery charge advance: <strong className={Number(o.advancePaid) > 0 ? 'text-green-600' : 'text-red-600'}>{Number(o.advancePaid) > 0 ? `Paid ${formatPrice(o.advancePaid)}` : 'Not paid'}</strong></p>}
+                {o.manualPay && (
+                  <div className={`my-1 rounded border p-2 text-xs ${needsVerify(o) ? 'border-orange-400/60 bg-orange-500/10' : 'border-green-500/50 bg-green-500/10'}`}>
+                    <p className="font-bold">bKash Send Money: {formatPrice(o.paymentMethod === 'Cash on Delivery' ? o.shipping : o.total)}{o.paymentMethod === 'Cash on Delivery' ? ' (delivery charge)' : ' (full order)'}{needsVerify(o) ? ' · not checked yet' : ' · checked ✓'}</p>
+                    <p>From number: <strong className="select-all">{o.manualPay.sender}</strong></p>
+                    <p>TrxID: <strong className="select-all">{o.manualPay.trxId}</strong></p>
+                    {needsVerify(o) && <p className="text-gray-500">{isOwner ? 'Check this exact TrxID and amount in your bKash app, then press the received button below.' : 'The Owner checks the TrxID in their bKash app.'}{orders.some((x) => x.id !== o.id && x.manualPay && x.manualPay.trxId === o.manualPay.trxId) ? ' ⚠️ The same TrxID is on another order!' : ''}</p>}
+                  </div>
+                )}
+                {o.paymentMethod !== 'Online Payment' && o.paymentMethod !== 'Manual bKash / Nagad' && Number(o.shipping) > 0 && <p>Delivery charge advance: <strong className={Number(o.advancePaid) > 0 ? 'text-green-600' : 'text-red-600'}>{Number(o.advancePaid) > 0 ? `Paid ${formatPrice(o.advancePaid)}` : 'Not paid'}</strong></p>}
                 <p>Subtotal: {formatPrice(o.subtotal)}</p>
                 {o.discount > 0 && <p className="text-green-600">Discount{o.discountLabel ? ` (${o.discountLabel})` : ''}: - {formatPrice(o.discount)}</p>}
                 {o.lookOff && o.lookOff.amount > 0 && <p className="text-green-600">Full look 10% off: - {formatPrice(o.lookOff.amount)}</p>}
@@ -834,6 +858,12 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
               <button type="button" onClick={() => copyOrder(o)} className={`${btn} ${copiedId === o.id ? 'bg-green-600 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
                 {copiedId === o.id ? 'Copied ✓' : 'Copy order details'}
               </button>
+              {payLink(o) && (
+                <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(payLink(o)); setCopiedId(`pay-${o.id}`); setTimeout(() => setCopiedId(''), 2000); } catch (e) { /* ignore */ } }} title="The customer opens this link and pays this order: bKash, card or bKash Send Money"
+                  className={`${btn} ${copiedId === `pay-${o.id}` ? 'bg-green-600 text-white' : 'border border-[#E2136E] text-[#E2136E] hover:bg-[#E2136E]/10'}`}>
+                  {copiedId === `pay-${o.id}` ? 'Link copied ✓' : `Copy payment link (${formatPrice(payDue(o).amount)})`}
+                </button>
+              )}
               {customerWaLink(o) && (
                 <a href={customerWaLink(o)} target="_blank" rel="noopener noreferrer" title="Opens WhatsApp with the order message for this customer (parcels and amounts included). Edit it there if needed, then Send."
                   className={`${btn} bg-[#25D366] text-white hover:opacity-90 inline-flex items-center`}>WhatsApp customer</a>
@@ -844,7 +874,10 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                   {priceCheck(o).problems.map((t, i) => <p key={i}>• {t}</p>)}
                 </div>
               )}
-              {o.status === 'Pending' && !isUnpaid(o) && (
+              {o.status === 'Pending' && needsVerify(o) && (
+                <span className="self-center text-[11px] font-semibold text-orange-600">Waiting for the Owner to check the bKash TrxID, then it can be confirmed.</span>
+              )}
+              {o.status === 'Pending' && !isUnpaid(o) && !needsVerify(o) && (
                 <button disabled={busy} onClick={() => setStatus(o, 'Processing', priceCheck(o).ok ? '' : `The prices in order ${o.orderNumber} do not match the store:\n\n${priceCheck(o).problems.join('\n')}\n\nConfirm it anyway?`)} className={`${btn} bg-green-600 text-white hover:opacity-90`}>Confirm &amp; start processing</button>
               )}
               {o.status === 'Processing' && (
@@ -876,6 +909,19 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
               {o.returned && <span className="text-[11px] text-red-500 self-center font-semibold">Returned{o.returned.loss > 0 ? ` · loss ${formatPrice(o.returned.loss)}` : ''}{o.returned.note ? ` · ${o.returned.note}` : ''}. No commission or markup is paid on it.</span>}
               {/* also on Cash on Delivery: a WhatsApp customer who paid before delivery (Owner only). Hidden when the customer
                   already paid the delivery charge online (bKash): the rest is cash on delivery, finished by marking it Delivered. */}
+              {o.paymentMethod === 'Cash on Delivery' && Number(o.shipping) > 0 && !(Number(o.advancePaid) > 0) && o.paymentStatus !== 'Paid' && !['Cancelled', 'Delivered'].includes(o.status) && isOwner && (
+                <button disabled={busy} onClick={async () => {
+                  const rest = formatPrice((Number(o.total) || 0) - (Number(o.shipping) || 0));
+                  if (o.manualPay) {
+                    if (await askConfirm(`Did ${formatPrice(o.shipping)} really come into your bKash?\n\nTrxID: ${o.manualPay.trxId}\nFrom: ${o.manualPay.sender}\n\nCheck it in your bKash app first. The rest (${rest}) is collected on delivery.`)) run(o.id, () => markDeliveryReceived(o, staff));
+                    return;
+                  }
+                  const t = await askInput(`Delivery charge ${formatPrice(o.shipping)} came into your bKash (Send Money)?\n\nType the TrxID from your bKash app (the customer's WhatsApp message). The rest (${rest}) is collected on delivery.`, { placeholder: 'TrxID, e.g. 9H7K2LM3QA' });
+                  if (t === null || t === undefined) return;
+                  if (!/^[A-Za-z0-9]{6,20}$/.test(String(t).trim())) { await askConfirm('That does not look like a TrxID (6-20 letters / numbers). Nothing was changed.'); return; }
+                  run(o.id, () => markDeliveryReceived(o, staff, String(t).trim()));
+                }} className={`${btn} bg-[#E2136E] text-white hover:opacity-90`}>Delivery charge received</button>
+              )}
               {(o.paymentStatus === 'Awaiting payment' || o.paymentStatus === 'Awaiting verification' || (o.paymentStatus === 'Cash on Delivery' && o.status !== 'Delivered' && !(Number(o.advancePaid) > 0))) && o.status !== 'Cancelled' && isOwner && (
                 <button disabled={busy} onClick={() => run(o.id, () => markOrderPaid(o.id, staff))} className={`${btn} bg-[#D4AF37] text-black hover:opacity-90`}>Mark payment received</button>
               )}

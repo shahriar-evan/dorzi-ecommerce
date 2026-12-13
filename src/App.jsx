@@ -23,7 +23,7 @@ import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, co
 import { themePreviewFromUrl, cleanTheme, cleanMode } from './data/themes';
 import { watchSiteTheme } from './themeStore';
 import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, contactLabel, effectiveFeatures, FEATURES, shopDisplayName } from './data/shopBrand';
-import { cleanPhone, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
+import { cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
 import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize } from './data/catalog';
@@ -82,7 +82,7 @@ const PageLoading = () => <div className="flex-1 min-h-[50vh] flex items-center 
 
 const EMPTY_CHECKOUT = {
   fullName: '', phone: '', address: '', notes: '',
-  district: '', upazila: '', area: '', deliveryArea: '', paymentMethod: 'Cash on Delivery', agree: false
+  district: '', upazila: '', area: '', deliveryArea: '', paymentMethod: 'Cash on Delivery', manualSender: '', manualTrx: '', agree: false
 };
 
 const LAST_SHOP_KEY = 'dorzi_last_supplier_shop';
@@ -929,6 +929,18 @@ export default function App() {
     ].filter(Boolean).join('\n');
     if (!ONLINE_PAY_ON && checkoutForm.paymentMethod === 'Online Payment') return setCheckoutError('Online payment is not available right now. Please choose another payment method.');
     if (!checkoutForm.agree) return setCheckoutError('Please accept the Terms & Conditions, Privacy Policy and Return & Refund Policy to continue.');
+    // "Send Money" to the Owner's personal bKash: the whole order (Online Payment) or the delivery charge (Cash on Delivery)
+    const manual = payVia === 'manual';
+    const manualSender = cleanPhone(String(checkoutForm.manualSender || '').trim());
+    const manualTrx = String(checkoutForm.manualTrx || '').trim().toUpperCase();
+    if (manual) {
+      if (!manualBkash(storeSettings)) return setCheckoutError('Manual bKash payment is not available right now. Please choose another way to pay.');
+      if (checkoutForm.paymentMethod !== 'Online Payment' && !(deliveryCharge > 0)) return setCheckoutError('Nothing to pay now for this order. Please press Place Order.');
+      if (!/^01[3-9][0-9]{8}$/.test(manualSender.replace(/^\+?88/, ''))) return setCheckoutError('Enter the bKash number you sent the money from (01XXXXXXXXX). (যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি দিন)');
+      if (!/^[A-Z0-9]{6,20}$/.test(manualTrx)) return setCheckoutError('Enter the correct TrxID from your bKash SMS. (পেমেন্টের TrxID দিন)');
+    }
+    const manualFull = manual && checkoutForm.paymentMethod === 'Online Payment';
+    const orderMethod = manualFull ? MANUAL_METHOD : checkoutForm.paymentMethod;
 
     // Make sure everything in the cart is still in stock
     for (const item of cart) {
@@ -977,8 +989,9 @@ export default function App() {
       deliveryArea: checkoutForm.deliveryArea,
       shipping: deliveryCharge,
       total: grandTotal,
-      paymentMethod: checkoutForm.paymentMethod,
-      paymentStatus: paymentStatusFor(checkoutForm.paymentMethod),
+      paymentMethod: orderMethod,
+      paymentStatus: paymentStatusFor(orderMethod),
+      ...(manual ? { manualPay: { wallet: 'bKash', sender: manualSender.replace(/^\+?88/, ''), trxId: manualTrx } } : {}),
       status: 'Pending',
       ...(shopCtx ? { shop: shopSlug } : {}),
       // an Admin who places the order while selling: the commission goes to this person
@@ -995,14 +1008,14 @@ export default function App() {
       if (order.shop) { try { fetch('/api/shop-request-notify?action=order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderNumber }) }).catch(() => {}); } catch (e) { /* ignore */ } }
       setOrderCompleteData({ ...order, orderNumber, date: new Date().toISOString() });
       trackPurchase({ ...order, orderNumber });
-      const goesOnline = ONLINE_PAY_ON && (order.paymentMethod === 'Online Payment' || (Number(order.shipping) || 0) > 0);
+      const goesOnline = !manual && ONLINE_PAY_ON && (order.paymentMethod === 'Online Payment' || (Number(order.shipping) || 0) > 0);
       // Going to the payment page: keep the cart until the payment is done, so a cancelled payment can be tried again
       if (!goesOnline) { setCart([]); setCheckoutForm(EMPTY_CHECKOUT); }
       // Online Payment: the whole total is paid now. Cash on Delivery: the delivery charge is paid now, the rest at delivery.
       // Either way the customer goes straight to the bKash / card payment page.
       // If the payment page cannot be opened, the order is still saved and the thank-you page lets them pay again.
       setPayNotice('');
-      if (ONLINE_PAY_ON && (order.paymentMethod === 'Online Payment' || (Number(order.shipping) || 0) > 0)) {
+      if (goesOnline) {
         try {
           const url = await getPaymentUrl(orderNumber, payVia);
           window.location.href = url;
@@ -1786,7 +1799,7 @@ export default function App() {
 
       {/* ORDER CONFIRMATION */}
       {['privacy', 'terms', 'refund'].includes(currentView) && <PolicyPages page={currentView} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
-      {currentView === 'payment-result' && payResult && <PaymentResult result={payResult} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
+      {currentView === 'payment-result' && payResult && <PaymentResult result={payResult} isDarkMode={isDarkMode} setCurrentView={setCurrentView} storeSettings={storeSettings} />}
       {currentView === 'order-success' && <OrderSuccess payNotice={payNotice} order={orderCompleteData} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
 
       {/* ADMIN PORTAL VIEW (GOOGLE SIGN-IN, WHITELISTED EMAILS ONLY) */}

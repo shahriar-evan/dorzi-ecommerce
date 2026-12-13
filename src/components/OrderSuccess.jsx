@@ -12,7 +12,7 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
       </div>
     );
   }
-  const online = order.paymentMethod === 'Online Payment';
+  const online = order.paymentMethod === 'Online Payment' || order.paymentMethod === 'Manual bKash / Nagad';
   const [payBusy, setPayBusy] = useState(false);
   const [payErr, setPayErr] = useState('');
   const payNow = async () => { setPayBusy(true); setPayErr(''); try { await startOnlinePayment(order.orderNumber); } catch (e) { setPayErr(e.message); setPayBusy(false); } };
@@ -36,7 +36,14 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
         )}
       </div>
 
-      {ONLINE_PAY_ON && (online || Number(order.shipping) > 0) && order.paymentStatus !== 'Paid' && (
+      {order.manualPay && (
+        <div className={`${panel} text-center space-y-1`}>
+          <p className="text-sm font-semibold">আপনার বিকাশ সেন্ড মানির তথ্য পেয়েছি। আমরা TrxID মিলিয়ে অর্ডার কনফার্ম করব। / We got your bKash Send Money details and will check the TrxID before confirming.</p>
+          <p className="text-xs text-gray-500">TrxID: {order.manualPay.trxId} · {formatPrice(order.paymentMethod === 'Cash on Delivery' ? order.shipping : order.total)}{order.paymentMethod === 'Cash on Delivery' ? ` (delivery charge, the rest ${formatPrice(order.total - order.shipping)} on delivery)` : ''}</p>
+        </div>
+      )}
+
+      {!order.manualPay && ONLINE_PAY_ON && (online || Number(order.shipping) > 0) && order.paymentStatus !== 'Paid' && (
         <div className={`${panel} text-center space-y-3`}>
           <p className="text-sm font-semibold">
             {online
@@ -55,7 +62,7 @@ export default function OrderSuccess({ payNotice = '', order, formatPrice, isDar
           <p><span className="text-gray-500">Phone:</span> {order.customer.phone}</p>
           <p className="whitespace-pre-line"><span className="text-gray-500">Address:</span>{'\n'}{order.customer.address}</p>
           <p><span className="text-gray-500">Delivery area:</span> {order.deliveryArea} ({DELIVERY_AREA_BN[order.deliveryArea]})</p>
-          <p><span className="text-gray-500">Payment:</span> {order.paymentMethod}</p>
+          <p><span className="text-gray-500">Payment:</span> {order.paymentMethod === 'Manual bKash / Nagad' ? 'bKash Send Money (full)' : order.paymentMethod}{order.manualPay && order.paymentMethod === 'Cash on Delivery' ? ' · delivery charge by bKash Send Money' : ''}</p>
         </div>
 
         <div className="divide-y text-sm">

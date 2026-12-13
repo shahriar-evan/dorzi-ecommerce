@@ -1100,7 +1100,8 @@ service cloud.firestore {
             || (d.paymentMethod == 'Cash on Delivery' && d.paymentStatus == 'Cash on Delivery')
             || (d.paymentMethod == 'Manual bKash / Nagad' && d.paymentStatus == 'Awaiting verification')
              )
-          && (d.paymentMethod == 'Manual bKash / Nagad'
+          // manualPay: the whole order (Manual bKash / Nagad) or, on Cash on Delivery, only the delivery charge (Evan 13 Dec 2026)
+          && (d.paymentMethod == 'Manual bKash / Nagad' || (d.paymentMethod == 'Cash on Delivery' && 'manualPay' in d && d.shipping > 0)
                 ? (d.get('manualPay', null) is map
                     && d.manualPay.keys().hasOnly(['wallet', 'sender', 'trxId'])
                     && d.manualPay.keys().hasAll(['wallet', 'sender', 'trxId'])
@@ -1153,7 +1154,14 @@ service cloud.firestore {
       // Manager / Admin can only SEND a cancel request (cancelRequest, status 'pending'); the Owner approves or declines it.
       allow update: if isStaff()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'paymentStatus', 'history', 'updatedAt', 'confirmedBy', 'confirmedByName', 'stockDeducted', 'cancelRequest', 'returned', 'deliveredRequest', 'deliveredReject'])
+             .hasOnly(['status', 'paymentStatus', 'history', 'updatedAt', 'confirmedBy', 'confirmedByName', 'stockDeducted', 'cancelRequest', 'returned', 'deliveredRequest', 'deliveredReject', 'advancePaid', 'advancePaidAt', 'advanceChannel'])
+        // "Delivery charge received" (bKash Send Money, Cash on Delivery): only the Owner, once, exactly the delivery charge
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['advancePaid', 'advancePaidAt', 'advanceChannel'])
+            || (isOwner() && resource.data.get('advancePaid', 0) == 0
+                && resource.data.paymentMethod == 'Cash on Delivery' && resource.data.shipping > 0
+                && request.resource.data.advancePaid == resource.data.shipping
+                && request.resource.data.advancePaidAt == request.time
+                && request.resource.data.advanceChannel is string && request.resource.data.advanceChannel.size() <= 200))
         // "Request delivered": an Admin cannot mark an order Delivered, they ask the Owner / a Manager instead.
         //  - the Admin who sold (soldBy) or confirmed (confirmedBy) the order sets deliveredRequest {at, by, byName},
         //    only on a Confirmed / Shipped order, only when no request is waiting, without changing the status;

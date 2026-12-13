@@ -209,6 +209,19 @@ export async function markOrderPaid(orderId, staff) {
   });
 }
 
+// Owner: the delivery charge of a Cash on Delivery order came in by bKash Send Money (manualPay; TrxID checked by hand)
+// trxId: typed by the Owner when the customer sent it on WhatsApp (payment link page), else the one on the order
+export async function markDeliveryReceived(order, staff, trxId = '') {
+  const t = String(trxId || (order.manualPay && order.manualPay.trxId) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20).toUpperCase();
+  await updateDoc(doc(db, "orders", order.id), {
+    advancePaid: Number(order.shipping) || 0,
+    advancePaidAt: serverTimestamp(),
+    advanceChannel: `bKash Send Money${t ? ` ${t}` : ''}`,
+    updatedAt: serverTimestamp(),
+    history: arrayUnion(historyEntry("Delivery charge received (bKash Send Money)", staff)),
+  });
+}
+
 // ---- "Request delivered": an Admin cannot mark an order Delivered; they ask, the Owner or a Manager answers ----
 // (Firestore rules: only the Admin who sold or confirmed the order, on a Confirmed / Shipped order, one waiting request)
 export async function requestDelivered(orderId, staff) {

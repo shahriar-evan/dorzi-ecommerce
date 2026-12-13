@@ -4,7 +4,7 @@ import SearchSelect from './SearchSelect';
 import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { cardAllowed, cardFeeFor, CARD_FEE_PCT, CARD_MIN_TOTAL } from '../data/cardFee';
 import { Trash2 } from 'lucide-react';
-import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings, splitByParcel } from '../data/shopConfig';
+import { deliveryAreaFor, DELIVERY_AREAS, DELIVERY_AREA_BN, PAYMENT_METHODS, PAYMENT_METHOD_BN, ONLINE_PAY_ON, manualBkash, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, MFS_BN, toBanglaDigits, deliveryNote, freeDeliveryApplies, freeDeliveryMissing, normalizeSettings, splitByParcel } from '../data/shopConfig';
 import { sizeFree } from '../data/catalog';
 
 // promo code box: type a code, Apply (or Remove the applied one)
@@ -67,6 +67,14 @@ export default function CheckoutView({
   const cardFee = spCard && showCard && areaChosen ? cardFeeFor(payNow) : 0;
   const cardLabel = spCard ? (areaChosen ? `Pay with Card ${formatPrice(payNow + cardFee)}`: 'Pay with Card') : 'Pay with Card';
   const placeLabel = placingOrder ? 'Placing order...' : (payNow > 0 ? `Place Order & Pay ${formatPrice(payNow)}` : 'Place Order');
+  // 3rd way to pay (Evan 13 Dec 2026): "Send Money" to the Owner's personal bKash, then the customer's number + TrxID.
+  // Online Payment = the whole total, Cash on Delivery = only the delivery charge. The Owner checks the TrxID by hand.
+  const manualNo = manualBkash(storeSettings);
+  const showManual = !!manualNo && showPayBtn;
+  const [manualOpen, setManualOpen] = useState(false);
+  const manualRef = React.useRef(null);
+  const openManual = () => { setManualOpen(true); setTimeout(() => { try { manualRef.current && manualRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* ignore */ } }, 50); };
+  const manualBtnLabel = `Send Money to bKash${payAmt}`;
 
   const panel = `rounded-lg border p-5 sm:p-7 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-gray-50 border-gray-200'}`;
   const input = `w-full border p-3 text-sm rounded focus:outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-white border-gray-300 text-black'}`;
@@ -272,6 +280,35 @@ export default function CheckoutView({
               ))}
             </div>
 
+            {showManual && manualOpen && (
+              <div ref={manualRef} className={`rounded border-2 p-4 space-y-3 text-sm ${isDarkMode ? 'bg-[#121212] border-[#E2136E]/60' : 'bg-white border-[#E2136E]/50'}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-bold">বিকাশে সেন্ড মানি করে পেমেন্ট / Pay by bKash Send Money</p>
+                  <button type="button" onClick={() => setManualOpen(false)} className="text-xs text-gray-500 underline shrink-0">Close</button>
+                </div>
+                {!areaChosen ? (
+                  <p className="text-xs font-semibold text-red-500">আগে উপরে জেলা ও থানা বাছাই করুন, তাহলে কত টাকা পাঠাতে হবে দেখাবে। / Select your city and zone first.</p>
+                ) : (
+                  <>
+                    <p className="font-semibold">১) এই নম্বরে <span className="text-[#E2136E]">Send Money</span> করুন: {formatPrice(payNow)}{!online && <span className="font-normal text-xs"> (শুধু ডেলিভারি চার্জ, বাকি {formatPrice(grandTotal - payNow)} পণ্য হাতে পেয়ে দিবেন)</span>}</p>
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl font-bold tracking-wider select-all">{manualNo}</span>
+                      <button type="button" onClick={() => { try { navigator.clipboard.writeText(manualNo); } catch (e) { /* ignore */ } }} className="text-xs underline">Copy</button>
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-[#E2136E]/10 text-[#E2136E] font-semibold">bKash Personal</span>
+                    </div>
+                    <p className="text-xs text-gray-500">পার্সোনাল নম্বর, তাই "Send Money" করুন (Payment বা Cash Out নয়)। ঠিক {formatPrice(payNow)} পাঠান।</p>
+                    <p className="font-semibold">২) টাকা পাঠানোর পর নিচে লিখুন:</p>
+                    <input className={input} inputMode="numeric" maxLength={14} placeholder="যে বিকাশ নম্বর থেকে পাঠিয়েছেন (01XXXXXXXXX)" value={checkoutForm.manualSender || ''} onChange={(e) => set('manualSender', e.target.value.replace(/[^0-9+]/g, ''))} />
+                    <input className={input} maxLength={20} placeholder="TrxID (যেমন 9H7K2LM3QA)" value={checkoutForm.manualTrx || ''} onChange={(e) => set('manualTrx', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+                    <p className="text-xs text-gray-500">আমরা TrxID আর টাকার পরিমাণ মিলিয়ে অর্ডার কনফার্ম করব। ভুল TrxID দিলে অর্ডার দেরি হবে।</p>
+                    <button type="submit" name="payvia" value="manual" disabled={placingOrder} className="w-full bg-[#E2136E] text-white font-bold py-3.5 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
+                      {placingOrder ? 'Placing order...' : 'টাকা পাঠিয়েছি · Place Order'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
             <label className="flex items-start gap-2 text-xs cursor-pointer">
               <input type="checkbox" checked={checkoutForm.agree} onChange={(e) => set('agree', e.target.checked)} className="mt-0.5 accent-[#D4AF37]" />
               <span>I agree to the{' '}
@@ -290,6 +327,9 @@ export default function CheckoutView({
                 </button>
                 {showCard && <button type="submit" name="payvia" value="card" disabled={placingOrder} className="w-full flex items-center justify-center gap-2 bg-[#D4AF37] text-black font-bold py-4 rounded text-sm tracking-wider hover:opacity-90 transition disabled:opacity-50">
                   {placingOrder ? 'Placing order...' : cardLabel}
+                </button>}
+                {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="w-full flex items-center justify-center gap-2 border-2 border-[#E2136E] text-[#E2136E] font-bold py-3.5 rounded text-sm tracking-wider hover:bg-[#E2136E]/10 transition disabled:opacity-50">
+                  {manualBtnLabel} <span className="font-normal text-xs">(সেন্ড মানি)</span>
                 </button>}
                 {PAY_PROVIDER === 'shadhinpay' && <p className="text-center text-[11px] text-gray-500">Payments secured by ShadhinPay &middot; Empowered by Xeronce Pvt. Ltd.</p>}
               </div>
@@ -372,6 +412,9 @@ export default function CheckoutView({
               </button>
               {showCard && <button type="submit" name="payvia" value="card" form="dorzi-checkout-form" disabled={placingOrder} className="h-10 rounded-lg bg-gradient-to-b from-[#E9CB6B] via-[#D4AF37] to-[#B8921F] text-black font-bold text-xs tracking-wide shadow active:scale-95 transition disabled:opacity-50">
                 {placingOrder ? 'Placing order...' : cardLabel}
+              </button>}
+              {showManual && <button type="button" onClick={openManual} disabled={placingOrder} className="h-9 rounded-lg border-2 border-[#E2136E] text-[#E2136E] font-bold text-xs tracking-wide active:scale-95 transition disabled:opacity-50">
+                {manualBtnLabel}
               </button>}
             </div>
           ) : (
