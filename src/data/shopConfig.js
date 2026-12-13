@@ -39,6 +39,14 @@ export const MFS_LABEL = PAY_PROVIDER === 'uddokta' ? 'bKash / Nagad' : 'bKash';
 export const MFS_BN = PAY_PROVIDER === 'uddokta' ? 'বিকাশ বা নগদ' : 'বিকাশ';
 export const PAYMENT_METHODS = ['Cash on Delivery', 'Online Payment'];
 export const PAYMENT_METHOD_BN = { 'Cash on Delivery': 'ক্যাশ অন ডেলিভারি', 'Online Payment': 'অনলাইন পেমেন্ট' };
+// Manual bKash (Evan 13 Dec 2026): the customer sends money to the Owner's personal bKash ("Send Money") and types their
+// number + the TrxID at checkout. Full payment = this method on the order; Cash on Delivery keeps its method and only the
+// delivery charge goes this way (order.manualPay). The Owner checks the TrxID and presses Mark payment received.
+export const MANUAL_METHOD = 'Manual bKash / Nagad';
+export const manualBkash = (settings) => {
+  const s = normalizeSettings(settings);
+  return s.manualPayEnabled && s.manualbKash ? s.manualbKash : '';
+};
 
 export const ORDER_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
 
@@ -48,7 +56,7 @@ export const freeDeliveryApplies = (netTotal, method, settings) => {
   if (!s.freeDeliveryEnabled) return false;
   if (!(netTotal >= s.freeDeliveryMin)) return false;
   if (s.freeDeliveryFor === 'both') return true;
-  return s.freeDeliveryFor === 'online' ? method === 'Online Payment' : method === 'Cash on Delivery';
+  return s.freeDeliveryFor === 'online' ? (method === 'Online Payment' || method === MANUAL_METHOD) : method === 'Cash on Delivery';
 };
 
 // Delivery charge for the order. 0 until the customer has chosen the delivery area (checkout shows "Select city & zone").
@@ -122,7 +130,7 @@ export const freeDeliveryMissing = (netTotal, settings) => {
 };
 
 export const paymentStatusFor = (method) =>
-  method === 'Online Payment' ? 'Awaiting payment' : 'Cash on Delivery';
+  method === 'Online Payment' ? 'Awaiting payment' : method === MANUAL_METHOD ? 'Awaiting verification' : 'Cash on Delivery';
 
 export const toBanglaDigits = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
 
@@ -138,6 +146,8 @@ export const DEFAULT_STORE_SETTINGS = {
   ...DEFAULT_DELIVERY,
   maintenanceMode: false, // true = visitors see the "under maintenance" page; team members still see the real website
   maintenanceMessage: '',
+  manualPayEnabled: false, // manual bKash "Send Money" option at checkout
+  manualbKash: '',
 };
 
 const num = (v) => {
@@ -175,6 +185,8 @@ export function normalizeSettings(raw) {
     freeDeliveryFor: FREE_DELIVERY_FOR.includes(raw.freeDeliveryFor) ? raw.freeDeliveryFor : DEFAULT_DELIVERY.freeDeliveryFor,
     maintenanceMode: raw.maintenanceMode === true,
     maintenanceMessage: typeof raw.maintenanceMessage === 'string' ? raw.maintenanceMessage.slice(0, 300) : '',
+    manualPayEnabled: raw.manualPayEnabled === true,
+    manualbKash: typeof raw.manualbKash === 'string' && /^01[3-9][0-9]{8}$/.test(raw.manualbKash.replace(/[^0-9]/g, '')) ? raw.manualbKash.replace(/[^0-9]/g, '') : '',
   };
 }
 

@@ -21,6 +21,8 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   const [maintOn, setMaintOn] = useState(settings.maintenanceMode);
   const [maintMsg, setMaintMsg] = useState(settings.maintenanceMessage || '');
   const [maintBusy, setMaintBusy] = useState(false);
+  const [mpOn, setMpOn] = useState(!!settings.manualPayEnabled);
+  const [mpB, setMpB] = useState(settings.manualbKash || '');
   const [maintNote, setMaintNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -55,6 +57,8 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   // Pick up changes saved from another device
   useEffect(() => {
     setText(settings.announcementText);
+    setMpOn(!!settings.manualPayEnabled);
+    setMpB(settings.manualbKash || '');
     setSpeed(settings.bannerSpeed || 100);
     setEnabled(settings.discountEnabled);
     setRules(settings.discountRules.map((r) => ({ ...r })));
@@ -80,7 +84,7 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
   const linkBtn = `text-xs font-medium underline underline-offset-4 decoration-indigo-400/60 hover:decoration-indigo-400 ${accentText}`;
   const subBox = `rounded-xl border p-4 ${isDarkMode ? 'border-white/10 bg-[#0e0e13]' : 'border-slate-200 bg-slate-50'}`;
 
-  const draft = normalizeSettings({ announcementText: text, bannerSpeed: speed, discountEnabled: enabled, discountRules: rules, deliveryInside: dIn === '' ? 0 : dIn, deliveryOutside: dOut === '' ? 0 : dOut, deliveryExtraPerItem: dExtra === '' ? 0 : dExtra, deliveryIncludedItems: dIncl === '' ? 1 : dIncl, freeDeliveryEnabled: freeOn, freeDeliveryMin: freeMin === '' ? 0 : freeMin, freeDeliveryFor: freeFor, maintenanceMode: maintOn, maintenanceMessage: maintMsg });
+  const draft = normalizeSettings({ announcementText: text, bannerSpeed: speed, discountEnabled: enabled, discountRules: rules, deliveryInside: dIn === '' ? 0 : dIn, deliveryOutside: dOut === '' ? 0 : dOut, deliveryExtraPerItem: dExtra === '' ? 0 : dExtra, deliveryIncludedItems: dIncl === '' ? 1 : dIncl, freeDeliveryEnabled: freeOn, freeDeliveryMin: freeMin === '' ? 0 : freeMin, freeDeliveryFor: freeFor, maintenanceMode: maintOn, maintenanceMessage: maintMsg, manualPayEnabled: mpOn, manualbKash: mpB });
   const t = Number(testTotal) || 0;
   const hit = bestDiscount(t, draft);
   const next = nextReward(t, draft);
@@ -147,6 +151,7 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
     if (dIn === '' || dOut === '' || dExtra === '' || !(Number(dIncl) >= 1) || !(Number(dExtra) >= 0) || !(Number(dIn) >= 0) || !(Number(dOut) >= 0)) { setMsg('Error: type both delivery charges (0 or more).'); return; }
     if (freeOn && !(Number(freeMin) > 0)) { setMsg('Error: type the minimum order amount for free delivery (above 0), or switch free delivery OFF.'); return; }
     if (rules.some((r) => r.type === 'percent' && Number(r.value) > 100)) { setMsg('Error: a percent discount cannot be more than 100.'); return; }
+    if (mpOn && !draft.manualbKash) { setMsg('Error: type your bKash number (01XXXXXXXXX) for manual payment, or switch it OFF.'); return; }
     setSaving(true);
     try {
       await saveStoreSettings(draft, staff);
@@ -224,6 +229,24 @@ export default function StoreSettings({ products = [], settings, isDarkMode, sta
               <p className={`text-[11px] mt-1 ${muted}`}>The message is saved when you press the button above, or with "Save Settings".</p>
             </div>
             {maintNote && <p className={`mt-3 ${msgClass(maintNote)}`}>{maintNote}</p>}
+          </>
+        )}
+
+        {section(
+          'Manual bKash Payment (Send Money)',
+          'Customers send money to YOUR personal bKash, then type their own number and the TrxID at checkout (the whole order, or only the delivery charge on Cash on Delivery). Check the TrxID and amount in your bKash app, then press "Mark payment received" (or "Delivery charge received") on the order. Only you (Owner) can do that. The option shows at checkout only when it is ON and a number is saved.',
+          <>
+            <label className="flex items-center gap-2 text-sm mb-3 cursor-pointer">
+              <input type="checkbox" checked={mpOn} onChange={(e) => setMpOn(e.target.checked)} className="accent-indigo-600" />
+              <span>Offer manual bKash (Send Money) at checkout</span>
+            </label>
+            <div className="max-w-xs">
+              <label className={label}>Your personal bKash number</label>
+              <input inputMode="numeric" maxLength={14} value={mpB} onChange={(e) => setMpB(e.target.value.replace(/[^0-9]/g, ''))} className={input} placeholder="01XXXXXXXXX" />
+            </div>
+            <p className={`text-[11px] mt-2 ${muted}`}>Check every TrxID yourself and never accept the same TrxID on two orders. Heavy business use of a personal number can get it limited by bKash.</p>
+            <div className="mt-4">{saveButton('manual')}</div>
+            {msg && msgAt === 'manual' && <p className={`mt-3 ${msgClass(msg)}`}>{msg}</p>}
           </>
         )}
 

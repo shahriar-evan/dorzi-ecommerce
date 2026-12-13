@@ -33,6 +33,7 @@ const eq = (field, value) => ({ fieldFilter: { field: { fieldPath: field }, op: 
 // what is still to pay on an order: { kind: 'full' | 'advance', amount } or null (nothing the customer must pay online)
 export function unpaidPart(o) {
   if (!o || o.status !== 'Pending' || o.paymentStatus === 'Paid') return null;
+  if (o.manualPay) return null; // sent by bKash Send Money: the Owner checks the TrxID, no reminder / auto-cancel
   if (o.paymentMethod === 'Online Payment') return { kind: 'full', amount: Number(o.total) || 0 };
   if (o.paymentMethod === 'Cash on Delivery' && ONLINE_ON && (Number(o.shipping) || 0) > 0 && !(Number(o.advancePaid) > 0)) {
     return { kind: 'advance', amount: Number(o.shipping) || 0 };

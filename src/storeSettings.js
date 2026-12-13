@@ -43,6 +43,8 @@ export async function saveStoreSettings(settings, staff) {
     freeDeliveryFor: clean.freeDeliveryFor,
     maintenanceMode: clean.maintenanceMode,
     maintenanceMessage: clean.maintenanceMessage.trim().slice(0, 300),
+    manualPayEnabled: clean.manualPayEnabled,
+    manualbKash: clean.manualbKash,
     ...discountLimits(clean),
     updatedAt: serverTimestamp(),
     updatedByName: (staff && (staff.name || staff.email)) || "",
