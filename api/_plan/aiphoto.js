@@ -4,7 +4,7 @@
 // the team member decides to use it or not (nothing is saved here).
 //
 // view 'look' (Shop the Look, OpenAI): see ./ailook.js.
-// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe' | 'bag' | 'saree',
+// Body: { source: 'https://…' or 'data:image/…;base64,…', view: 'front' | 'side' | 'clean' (only remove the background), kind: 'garment' | 'shoe' | 'bag' | 'saree' | 'long' | 'panjabi',
 //         bg: 'green' | 'magenta' | 'blue' | 'white' (the flat background colour to ask for; the browser removes it) }
 // Answer: { image: 'data:image/png;base64,…', model } or { error, code } with code
 //   'no-key' (GEMINI_API_KEY missing), 'bad-key', 'no-credit' (quota / billing finished), 'daily-limit', 'no-image', 'bad-source'.
@@ -41,6 +41,13 @@ const keep = (bg) => 'Keep the exact same product: same colours, fabric, pattern
   + 'and that colour must not appear on the product or as a colour cast on it. '
   + 'Show the whole product centred with empty space around it, sharp focus, soft even studio light, photorealistic e-commerce product photo.';
 const NO_RAIL = 'Only the hanger and its hook: no clothing rail, rod, bar, pipe, rope or line above or behind the hanger (the shop draws its own rail). ';
+const LONG = 'The garment hangs straight down under its own weight and is shown at its FULL length: the shoulders on the hanger at the top, '
+  + 'the whole body falling down to the bottom hem, which is completely inside the picture. Do not crop, shorten, fold, tuck or bunch up any part. '
+  + 'Sleeves hang down along the sides. If the set has a matching scarf / hijab / niqab, drape it over the hanger and shoulders as in the photo, hanging naturally, '
+  + 'never floating, never shaped like a head or a face. Keep every print, border, embroidery and trim crisp and clearly visible, high detail. ';
+const PANJABI = 'It has a short stand-up band collar (mandarin collar) with the button placket below it, a long straight body down to the knees and long sleeves. '
+  + 'It has NO hood, no lapels, no turned-down shirt collar, no cowl and no zip: it is not a hoodie, sweater or jacket. '
+  + 'Keep the same fabric texture and pattern all over, including the top. ';
 const prompts = (bg) => ({
   garment: {
     clean: 'Keep this exact same garment exactly as it is in the photo: same angle, same shape, same colours, print, logos and details. '
@@ -50,6 +57,23 @@ const prompts = (bg) => ({
     side: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
       + 'so only one sleeve and the side seam face the camera. '
       + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. ' + NO_RAIL + keep(bg),
+  },
+  // borka / abaya / gown (Evan 14 Dec 2026): the whole long garment hangs straight down, full length to the hem, sharp
+  long: {
+    front: 'Show this exact same long garment (borka / abaya / long gown) hanging on a simple wooden clothes hanger, seen straight from the front. '
+      + LONG + NO_RAIL + keep(bg),
+    side: 'Show this exact same long garment (borka / abaya / long gown) hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
+      + 'so only one sleeve and the side seam face the camera, the front edge pointing to the RIGHT side of the picture. '
+      + LONG + NO_RAIL + keep(bg),
+  },
+  // panjabi / kurta (Evan 14 Dec 2026): the side view kept turning the top into a hooded sweater
+  panjabi: {
+    front: 'Show this exact same panjabi (long South Asian kurta) hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly and not folded. '
+      + PANJABI + NO_RAIL + keep(bg),
+    side: 'Show this exact same panjabi (long South Asian kurta) hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
+      + 'so only one sleeve and the side seam face the camera, the front placket edge pointing to the RIGHT side of the picture. '
+      + PANJABI + 'At the top of the side view show only the slim band collar standing up around the neck and the shoulder line on the hanger. '
+      + NO_RAIL + keep(bg),
   },
   // bags hang on the rail by their own strap / handle from a metal hook (the shop draws the hook)
   bag: {
@@ -315,7 +339,7 @@ export default async function aiPhoto(req, res) {
 
   const body = body0;
   const view = ['front', 'side', 'clean'].includes(body.view) ? body.view : 'front';
-  const kind = ['shoe', 'bag', 'saree'].includes(body.kind) ? body.kind : 'garment';
+  const kind = ['shoe', 'bag', 'saree', 'long', 'panjabi'].includes(body.kind) ? body.kind : 'garment';
   const bg = BACKGROUNDS[body.bg] || BACKGROUNDS.green;
   const prompt = prompts(bg)[kind][view];
   const info = await readSourceInfo(body.source);

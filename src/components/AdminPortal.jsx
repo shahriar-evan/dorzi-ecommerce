@@ -33,7 +33,7 @@ import ThemePicker from './ThemePicker';
 import { watchSiteTheme, saveSiteTheme } from '../themeStore';
 import SellersPanel from './SellersPanel';
 import PlanMembers from './PlanMembers';
-import ShowcasePhotoField, { addAutoShowcase } from './ShowcasePhotoField';
+import ShowcasePhotoField, { addAutoShowcase, aiKind } from './ShowcasePhotoField';
 import { COLLECTION_LABELS, SUB_CATEGORIES, allPlaces, hasColorStock, hasSizeStock, hasSubCategories, orderedSizes, stockForSize, subLabel, supplierOutFor, totalStock, isLowStock, isNoStock, LOW_STOCK_ADMIN } from '../data/catalog';
 
 // Owner: the main site's theme (settings/theme), every theme allowed
@@ -977,7 +977,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                     {isCloud && (
                       <div className="sm:col-span-2">
                         <ShowcasePhotoField productId={editingProductId} value={newProductForm.showcaseEdit || null} isDarkMode={isDarkMode}
-                          kind={newProductForm.gender === 'Shoes' || newProductForm.category === 'Shoes' ? 'shoe' : newProductForm.category === 'Bags' ? 'bag' : newProductForm.category === 'Saree' ? 'saree' : 'garment'}
+                          kind={aiKind(newProductForm)}
                           sourceNames={Object.fromEntries([
                             ...Object.entries(newProductForm.colorImages || {}).map(([c, u]) => [u, c]),
                             ...Object.entries(newProductForm.colorGallery || {}).flatMap(([c, list]) => (list || []).map((u) => [u, c])),

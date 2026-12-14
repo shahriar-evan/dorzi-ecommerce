@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getShowcase } from '../showcaseStore';
 import { prepareShowcaseImage, urlToShowcaseImage, keyBgToShowcase, pickKeyColour, mirrorShowcaseImage } from '../utils/showcaseImage';
 import { makeAiPhoto } from '../aiPhoto';
+import { thumb } from './Img';
 import { CUTOUTS, cutoutSrc, cutoutSideSrc } from '../data/cutouts';
 
 // Admin product form: the background-free "home page photo" of a product (hanging rail / shoe wheel)
@@ -53,6 +54,18 @@ const A = ({ href, children }) => <a href={href} target="_blank" rel="noopener n
 // sources = the product's photos in the form (main, colour, more); kind = 'garment' | 'shoe' | 'bag' | 'saree'
 // sourceNames = { photo url: colour name } (helps pick the AI background colour when a photo cannot be read)
 // color + onAiForColor (Hanger Look): an AI photo made from another colour's photo is saved as that colour's own piece
+// which AI prompt a product uses: shoe, bag, saree, long (borka / abaya / gown: full length), panjabi (band collar, no hood), else garment
+export function aiKind(p = {}, shoes = false) {
+  const cat = String(p.category || '');
+  const name = String(p.name || '');
+  if (shoes || p.gender === 'Shoes' || cat === 'Shoes') return 'shoe';
+  if (cat === 'Bags') return 'bag';
+  if (/^(Saree|Sharee)$/i.test(cat)) return 'saree';
+  if (/^Borkh?a$/i.test(cat) || /\b(borkh?a|burqa|abaya|abhaya|gown)\b/i.test(name)) return 'long';
+  if (/^Punjabi$/i.test(cat) || /\b(panjabi|punjabi|kurta)\b/i.test(name)) return 'panjabi';
+  return 'garment';
+}
+
 export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment', color = null, onAiForColor = null }) {
   const [saved, setSaved] = useState(null); // the Firestore entry of this product
   const [zoom, setZoom] = useState(''); // double-click a photo: shown big on top of the page (Esc / click closes)
@@ -336,7 +349,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
             {sources.slice(0, 10).map((u, i) => (
               <button key={u.slice(0, 80) + i} type="button" disabled={!!aiBusy} onClick={() => setSrcPick(i)} onDoubleClick={() => setZoom(u)} title="Click to pick · double-click to see it big" aria-label={`Use photo ${i + 1}`}
                 className={`relative h-16 w-16 overflow-hidden rounded bg-white transition ${i === srcPick ? 'border-[3px] border-red-600 ring-2 ring-red-600/30 scale-105' : 'border-2 border-transparent opacity-80 hover:opacity-100'}`}>
-                <img src={u} alt="" className="h-full w-full object-cover" />
+                <img src={thumb(u, 160)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 {i === srcPick && <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">✓</span>}
               </button>
             ))}
