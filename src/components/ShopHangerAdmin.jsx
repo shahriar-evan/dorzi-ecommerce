@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
-import ShowcasePhotoField from './ShowcasePhotoField';
+import ShowcasePhotoField, { aiKind } from './ShowcasePhotoField';
 import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
 import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide } from '../showcaseStore';
 import { totalStock, productColors, colorOfPhoto } from '../data/catalog';
@@ -319,7 +319,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
               </div>
             )}
             <ShowcasePhotoField key={edit.color || 'main'} productId={edit.color ? colorKey(edit.product.id, edit.color) : String(edit.product.id)} value={edit.value} isDarkMode={isDarkMode}
-              kind={tab === 'Shoes' ? 'shoe' : edit.product.category === 'Bags' ? 'bag' : edit.product.category === 'Saree' ? 'saree' : 'garment'} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
+              kind={aiKind(edit.product, tab === 'Shoes')} sources={photosFor(edit.product, edit.color)} sourceNames={namesOf(edit.product)}
               onChange={(v) => setEdit((x) => ({ ...x, value: v }))}
               color={edit.color || colorOfPhoto(edit.product, edit.product.image) || null}
               onAiForColor={tab === 'Shoes' ? null : edit.color || (uploaded[String(edit.product.id)] || {}).image ? (c, view, image) => saveForColor(edit.product, c, view, image) : null} />
