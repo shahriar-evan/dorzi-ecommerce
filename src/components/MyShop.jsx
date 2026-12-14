@@ -140,6 +140,8 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
 
   // unsaved = the ticks, prices or extras differ from what is saved in Firestore (the name has its own Save button)
   const savedItems = (shop && shop.items) || {};
+  // products the main site took off (out of stock): kept on shops/{slug}.held by the server (api/_plan/stock.js)
+  const heldList = Object.values((shop && shop.held) || {});
   const dirty = !!shop && (
     JSON.stringify(extras) !== JSON.stringify(shopExtrasOf(shop))
     || Object.keys(draft).length !== Object.keys(savedItems).length
@@ -666,6 +668,12 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
           <div className="rounded-xl border border-[#D4AF37]/50 bg-[#D4AF37]/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <span><strong>🔒 {lockedCount} product{lockedCount === 1 ? ' is' : 's are'} locked.</strong> Your plan is Basic now, so customers see only your {plans.freeLimit} best sellers. The locked ones are kept (marked 🔒 below). <span className="opacity-80">· প্ল্যান Basic হওয়ায় {lockedCount}টি পণ্য লক আছে; আপগ্রেড করলে আবার দেখাবে।</span></span>
             {upgradeBtn()}
+          </div>
+        )}
+        {heldList.length > 0 && (
+          <div className="rounded-xl border border-gray-300/60 bg-gray-500/5 p-3 text-xs">
+            <strong>📦 {heldList.length} product{heldList.length === 1 ? ' is' : 's are'} out of stock</strong> and taken off your shop, the same as on the main site. They do not count toward your product limit. When back in stock they come back by themselves at your price.
+            <span className="opacity-80"> · {heldList.length}টি পণ্যের স্টক শেষ, তাই মূল সাইটের মতো আপনার শপ থেকেও সরানো আছে; লিমিটে গোনা হয় না। স্টক এলে নিজে থেকেই আপনার দামে ফিরে আসবে।</span>
           </div>
         )}
         {cats.length === 0 ? <p className="text-sm text-gray-500">No live products yet.</p> : (
