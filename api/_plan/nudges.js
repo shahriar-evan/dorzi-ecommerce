@@ -42,7 +42,7 @@ export function unpaidPart(o) {
 }
 
 // phone / browser notification to every device of one signed-in customer. Returns how many were sent.
-async function pushToUid(token, project, uid, title, body, link) {
+export async function pushToUid(token, project, uid, title, body, link) {
   if (!uid) return 0;
   const docs = await runQuery(token, { from: [{ collectionId: 'pushTokens' }], where: eq('uid', { stringValue: uid }), limit: 10 });
   let sent = 0;

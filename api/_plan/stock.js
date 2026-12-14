@@ -17,9 +17,11 @@
 //   ShopBase  needs a reseller login: Vercel env SHOPBASE_USERNAME (phone) + SHOPBASE_PASSWORD, set by the Owner.
 //             Without them ShopBase links are skipped (nothing changes for those colours).
 // A link that cannot be read counts as "in stock", so a supplier hiccup never takes products down.
-import { FS, accessToken, val, quotaMsg } from '../_sslc.js';
+import { FS, PROJECT, SITE, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails, emailOwners } from '../_owners.js';
+import { pushToUid } from './nudges.js';
 import { totalStock } from '../../src/data/catalog.js';
+import { normalizePlans, shopIsPaid, shopPriceClamp } from '../../src/data/priceCheck.js';
 
 // the Admin button calls again until done, so 45 s a call; the nightly cron runs once, so it gets 4 min (plan.js maxDuration 300)
 const TIME_BUDGET_MS = 45000;
@@ -157,6 +159,111 @@ export function linksFor(cost, colour) {
   return [own, ...alt, ...extra].filter((u) => /^https:\/\//i.test(String(u)));
 }
 
+// ---------- shops: products taken off the website (Evan 15 Dec 2026) ----------
+// A product that is hidden on the main site (stock check or Hide) leaves every shop's `items` and waits in
+// shops/{slug}.held {id: {price, at}}: not shown and not counted toward the Basic limit. Nothing is added in its place;
+// the shop's owner gets an email + phone notification ("out of stock"). When the product is approved again it comes
+// back at the old price (on Basic only while there is room, else the owner is told it is back and can add it).
+const forSale = (p) => p && (p.status || 'approved') === 'approved' && totalStock(p) > 0 && !(p.supplierOut && p.supplierOut['*']);
+const escH = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function notifyShopOwners(token, list) {
+  // list: [{shop, out: [names], back: [names], full: [names]}] grouped by owner
+  const byOwner = {};
+  list.forEach((x) => { const k = x.shop.ownerUid || `slug:${x.shop.id}`; (byOwner[k] = byOwner[k] || []).push(x); });
+  for (const [owner, rows] of Object.entries(byOwner)) {
+    try {
+      const shop0 = rows[0].shop;
+      let email = '';
+      if (shop0.kind === 'seller' && shop0.ownerUid) email = String(((await readOne(token, `sellers/${shop0.ownerUid}`)) || {}).email || '');
+      else email = String(((await readOne(token, `shopOwners/${shop0.id}`)) || {}).email || '');
+      email = email.toLowerCase();
+      const out = rows.flatMap((r) => r.out.map((n) => `${n} (${r.shop.name || r.shop.id})`));
+      const back = rows.flatMap((r) => r.back.map((n) => `${n} (${r.shop.name || r.shop.id})`));
+      const full = rows.flatMap((r) => r.full.map((n) => `${n} (${r.shop.name || r.shop.id})`));
+      const partsBn = [
+        out.length ? `স্টক শেষ, তাই আপনার শপ থেকে সরানো হয়েছে (লিমিটে গোনা হবে না, স্টক এলে নিজে থেকে ফিরবে):\n- ${out.join('\n- ')}` : '',
+        back.length ? `আবার স্টকে এসেছে, আপনার শপে ফিরে এসেছে:\n- ${back.join('\n- ')}` : '',
+        full.length ? `আবার স্টকে এসেছে, কিন্তু আপনার প্ল্যানের লিমিট ভরা, তাই যোগ হয়নি (চাইলে Products থেকে যোগ করুন):\n- ${full.join('\n- ')}` : '',
+      ].filter(Boolean);
+      const partsEn = [
+        out.length ? `Out of stock, taken off your shop (not counted in your limit, comes back by itself when in stock):\n- ${out.join('\n- ')}` : '',
+        back.length ? `Back in stock and back in your shop:\n- ${back.join('\n- ')}` : '',
+        full.length ? `Back in stock, but your plan's product limit is full, so it was not added (add it from Products if you like):\n- ${full.join('\n- ')}` : '',
+      ].filter(Boolean);
+      const text = `${partsBn.join('\n\n')}\n\n${partsEn.join('\n\n')}\n\n${SITE}`;
+      const subject = out.length ? `Dorzi: ${out.length} product${out.length === 1 ? '' : 's'} in your shop out of stock` : 'Dorzi: products back in stock in your shop';
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        const html = `<!doctype html><html><body style="margin:0;background:#f3f3f3;font-family:Arial,Helvetica,sans-serif;color:#111"><div style="max-width:560px;margin:0 auto;background:#fff">
+  <div style="background:#0b0b0b;padding:20px 24px;color:#D4AF37;font-size:20px;letter-spacing:3px;font-weight:bold">DORZI</div>
+  <div style="padding:24px;font-size:15px;line-height:1.7;white-space:pre-wrap">${escH(partsBn.join('\n\n'))}\n\n${escH(partsEn.join('\n\n'))}</div>
+  <div style="padding:0 24px 24px"><a href="${escH(SITE)}" style="display:inline-block;background:#D4AF37;color:#000;padding:10px 18px;text-decoration:none;font-weight:bold;border-radius:4px">Open my shop</a></div></div></body></html>`;
+        await emailOwners([email], subject, html, text);
+      }
+      if (shop0.ownerUid) {
+        const title = out.length ? `${out.length} product${out.length === 1 ? '' : 's'} out of stock` : 'Back in stock';
+        const body = out.length ? `স্টক শেষ: ${out.slice(0, 3).join(', ')}${out.length > 3 ? ' …' : ''}` : `আবার স্টকে: ${[...back, ...full].slice(0, 3).join(', ')}`;
+        await pushToUid(token, PROJECT, shop0.ownerUid, title, body, SITE);
+      }
+    } catch (e) { console.error('shop stock notice', owner, e); }
+  }
+}
+
+export async function syncShopHolds(token, products) {
+  const [shops, plansDoc] = await Promise.all([listAll(token, 'shops'), readOne(token, 'settings/plans').catch(() => null)]);
+  const plans = normalizePlans(plansDoc || {});
+  const byId = Object.fromEntries(products.map((p) => [String(p.id), p]));
+  const limited = (shop) => {
+    const f = shop.features || {};
+    const all = typeof f.allProducts === 'boolean' ? f.allProducts : shopIsPaid(shop);
+    return plans.enabled && shop.planExempt !== true && !all;
+  };
+  // Basic counts across all of a seller's shops
+  const perOwner = {};
+  shops.forEach((sh) => { if (sh.ownerUid) perOwner[sh.ownerUid] = (perOwner[sh.ownerUid] || 0) + Object.keys(sh.items || {}).length; });
+  const writes = [];
+  const notices = [];
+  let moved = 0, back = 0;
+  for (const shop of shops) {
+    if (shop.removed) continue;
+    const items = { ...(shop.items || {}) };
+    const held = { ...(shop.held || {}) };
+    const note = { shop, out: [], back: [], full: [] };
+    let changed = false;
+    // 1. hidden on the main site: out of the shop (nothing added in its place)
+    for (const id of Object.keys(items)) {
+      const p = byId[id];
+      if (!p || (p.status || 'approved') !== 'hidden') continue;
+      held[id] = { price: Number(items[id]) || p.price, at: new Date().toISOString() };
+      delete items[id];
+      if (shop.ownerUid) perOwner[shop.ownerUid] = Math.max(0, (perOwner[shop.ownerUid] || 0) - 1);
+      note.out.push(p.name || id);
+      moved += 1;
+      changed = true;
+    }
+    // 2. approved again: back at the old price while there is room
+    for (const [id, h] of Object.entries(held)) {
+      const p = byId[id];
+      if (!p) { delete held[id]; changed = true; continue; }
+      if (!forSale(p)) continue;
+      if (!limited(shop) || (perOwner[shop.ownerUid] || 0) < plans.freeLimit) {
+        items[id] = shopPriceClamp(p.price, Number(h && h.price) || p.price);
+        if (shop.ownerUid) perOwner[shop.ownerUid] = (perOwner[shop.ownerUid] || 0) + 1;
+        note.back.push(p.name || id);
+        back += 1;
+      } else note.full.push(p.name || id);
+      delete held[id];
+      changed = true;
+    }
+    if (changed) writes.push(patch(`shops/${shop.id}`, { items, held }));
+    // the Owner's own shop: the Owner already gets the stock email
+    if (shop.planExempt !== true && (note.out.length || note.back.length || note.full.length)) notices.push(note);
+  }
+  for (let i = 0; i < writes.length; i += 400) await commit(token, writes.slice(i, i + 400));
+  await notifyShopOwners(token, notices);
+  return { moved, back, notified: notices.length };
+}
+
 // ---------- the check ----------
 async function runCheck(token, { manual = false } = {}) {
   const started = Date.now();
@@ -229,6 +336,11 @@ async function runCheck(token, { manual = false } = {}) {
     ...(finished ? { lastFullRunAt: new Date().toISOString(), shopbase: sb ? 'ok' : (process.env.SHOPBASE_USERNAME ? 'login failed' : 'not set') } : {}),
   }, false));
   await commit(token, writes);
+  // shops follow the main site: hidden products leave them, products approved again come back
+  let shopsSync = null;
+  if (finished) {
+    try { shopsSync = await syncShopHolds(token, await listAll(token, 'products')); } catch (e) { console.error('shop holds', e); }
+  }
   // one email per full round, only when something changed (the Admin page shows the same list)
   if (finished && allChanges.length && !manual) {
     try {
@@ -241,7 +353,7 @@ async function runCheck(token, { manual = false } = {}) {
       await emailOwners(owners, `Dorzi supplier stock: ${outs.length} out, ${backs.length} back${hid.length ? `, ${hid.length} hidden` : ''}`, `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${text.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</pre>`, text);
     } catch (e) { console.error('stock email', e); }
   }
-  return { done: finished, checked: done, left: finished ? 0 : todo.length - done, total: queue.length, changes, shopbase: sb ? 'ok' : (process.env.SHOPBASE_USERNAME ? 'login failed' : 'not set') };
+  return { shops: shopsSync, done: finished, checked: done, left: finished ? 0 : todo.length - done, total: queue.length, changes, shopbase: sb ? 'ok' : (process.env.SHOPBASE_USERNAME ? 'login failed' : 'not set') };
 }
 
 export default async function stock(req, res) {
@@ -275,6 +387,7 @@ export default async function stock(req, res) {
     if (op === 'hide') {
       if ((p.status || 'approved') !== 'approved') return res.status(409).json({ error: 'This product is not on the website.' });
       await commit(token, [patch(`products/${id}`, { status: 'hidden', hiddenBy: me.email, hiddenByName: me.name, hiddenAt: now })]);
+      try { await syncShopHolds(token, await listAll(token, 'products')); } catch (e) { console.error('shop holds', e); }
       return res.status(200).json({ ok: true, status: 'hidden' });
     }
     if (op === 'approve') {
@@ -284,6 +397,7 @@ export default async function stock(req, res) {
       const data = { supplierOut: out, backInStock: {} };
       if ((p.status || 'approved') === 'hidden') Object.assign(data, { status: 'approved', approvedBy: me.email, approvedByName: me.name, approvedAt: now });
       await commit(token, [patch(`products/${id}`, data)]);
+      try { await syncShopHolds(token, await listAll(token, 'products')); } catch (e) { console.error('shop holds', e); }
       return res.status(200).json({ ok: true, status: data.status || p.status || 'approved', stillOut: Object.keys(out) });
     }
     return res.status(400).json({ error: 'Unknown request.' });

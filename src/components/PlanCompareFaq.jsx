@@ -3,7 +3,7 @@ import { Check, Minus, Clock, Plus } from 'lucide-react';
 import { PLAN_TEXT, COMPARE, fill } from '../data/planText';
 
 // Under the plan cards: "Compare Plans" (tier defaults, not a shop's overrides) and the FAQ. Texts in src/data/planText.js.
-export function PlanCompare({ lang = 'en', isDarkMode, freeLimit = 50, freeCategoryLimit = 5, shopLimits = { free: 1, pro: 2, premium: 3 } }) {
+export function PlanCompare({ lang = 'en', isDarkMode, freeLimit = 100, freeCategoryLimit = 5, shopLimits = { free: 1, pro: 2, premium: 3 } }) {
   const T = PLAN_TEXT[lang] || PLAN_TEXT.en;
   const line = isDarkMode ? 'border-gray-800' : 'border-gray-200';
   const proCol = isDarkMode ? 'bg-[#D4AF37]/[0.07]' : 'bg-[#D4AF37]/[0.08]';
