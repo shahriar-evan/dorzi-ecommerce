@@ -6,7 +6,7 @@ import ShoeOrbit from './ShoeOrbit';
 import RailQuickView from './RailQuickView';
 import ShopTheLook from './ShopTheLook';
 import { CUTOUTS, cutoutSrc, cutoutSideSrc } from '../data/cutouts';
-import { loadShowcase, showcaseNow, bagSideOn } from '../showcaseStore';
+import { loadShowcase, showcaseNow, bagSideOn, colorKey, MAX_HANG_COLOURS } from '../showcaseStore';
 
 // start reading the uploaded photos as soon as the app loads (the rails wait for them)
 loadShowcase().catch(() => {});
@@ -70,13 +70,16 @@ const pinOf = (p, uploaded) => Number((uploaded[String(p.pieceKey || p.id)] || {
 // A colour of a product can hang as its own piece (Hanger Look → Photo → pick the colour): showcase doc id
 // "<productId>~c~<colour>" holds that colour's photo / pin / off. The piece keeps the real product id (cart, links)
 // and opens on that colour; pieceKey tells the pieces apart.
-export const colorKey = (pid, color) => `${pid}~c~${encodeURIComponent(color)}`;
+// At most MAX_HANG_COLOURS hangers per product: the main piece (when it has a photo) + colour pieces, in colour order.
+export { colorKey };
+const BUILT_IN = new Set([...(CUTOUTS.men || []), ...(CUTOUTS.women || [])].map((c) => String(c.id)));
+const mainHangs = (p, uploaded) => { const up = uploaded && uploaded[String(p.id)]; return !(up && up.off) && !!((up && up.image) || BUILT_IN.has(String(p.id))); };
 const colorPieces = (p, uploaded, bag = false) => productColors(p).flatMap((c) => {
   const k = colorKey(p.id, c);
   const up = uploaded && uploaded[k];
   if (!up || !up.image || up.off || stockForColor(p, c) <= 0) return [];
   return [{ ...p, pieceKey: k, cutout: up.image, cutoutHanger: bag ? true : !!up.hanger, cutoutColor: c, cutoutExtra: up.extra || [], cutoutSide: up.side || null }];
-});
+}).slice(0, Math.max(0, MAX_HANG_COLOURS - (mainHangs(p, uploaded) ? 1 : 0)));
 const byPin = (list, uploaded) => list.map((p, i) => [p, i]).sort(([a, i], [b, j]) => {
   const pa = pinOf(a, uploaded) || 1000;
   const pb = pinOf(b, uploaded) || 1000;

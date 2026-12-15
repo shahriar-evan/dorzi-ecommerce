@@ -59,6 +59,39 @@ export async function applyShowcaseChange(id, change, by = "") {
   await setDoc(ref, data);
 }
 
+// A colour of a product can hang as its own piece: showcase doc "<productId>~c~<colour>" (photo / pin / off).
+// One product hangs in at most MAX_HANG_COLOURS colours on the Men / Women / Bags rails (Evan 15 Dec 2026):
+// the main piece counts as one when it has a photo (uploaded or built-in).
+export const colorKey = (pid, color) => `${pid}~c~${encodeURIComponent(color)}`;
+export const MAX_HANG_COLOURS = 2;
+const COLOUR_FULL = `One product hangs in at most ${MAX_HANG_COLOURS} colours. Take a colour off the rail first (Shop the Look → Hanger Look, ×).`;
+// colours of a product that hang as their own piece (photo saved, not taken off)
+export const hangingColours = (pid, uploaded) => {
+  const pre = `${pid}~c~`;
+  return Object.keys(uploaded || {}).filter((k) => k.startsWith(pre) && uploaded[k].image && !uploaded[k].off).map((k) => decodeURIComponent(k.slice(pre.length)));
+};
+// may this colour get its own piece? (already one = yes; else main + other colours must leave room)
+export const colourRoom = (pid, color, uploaded, mainHangs) => {
+  const others = hangingColours(pid, uploaded).filter((c) => c !== color);
+  if (others.length < hangingColours(pid, uploaded).length) return true;
+  return (mainHangs ? 1 : 0) + others.length < MAX_HANG_COLOURS;
+};
+// save an AI / moved photo as a colour's own piece (front, or side once it has a front); the old photo goes to its More photos
+export async function saveColourPiece(pid, color, view, image, uploaded, by = "", { mainHangs = true, pin = 0 } = {}) {
+  const docId = colorKey(pid, color);
+  const cur = (uploaded || {})[docId] || {};
+  if (view === 'side' && !cur.image) throw new Error(`Make the ${color} front photo first, then its side.`);
+  if (!cur.image && !colourRoom(pid, color, uploaded, mainHangs)) throw new Error(COLOUR_FULL);
+  const old = view === 'side' ? cur.side : cur.image;
+  const extra = [...(cur.extra || [])];
+  if (old && old !== image && !extra.includes(old) && extra.length < 3) extra.push(old);
+  const next = view === 'side'
+    ? { image: cur.image, side: image, hanger: cur.hanger !== false, extra, pin: Number(cur.pin) || 0 }
+    : { image, side: cur.side || null, hanger: true, extra, pin: Number(cur.pin) || pin };
+  await applyShowcaseChange(docId, next, by);
+}
+export const colourFullMsg = COLOUR_FULL;
+
 // Admin → Shop Hanger Look: place on the rail (pin 1.., 0 = none) and removed-from-rail (off), merged so the photos stay
 export async function setRailPins(pins, by = "") {
   const at = new Date().toISOString();
