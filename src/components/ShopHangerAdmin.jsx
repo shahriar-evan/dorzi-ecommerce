@@ -3,7 +3,7 @@ import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
 import ShowcasePhotoField, { aiKind } from './ShowcasePhotoField';
 import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
-import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide } from '../showcaseStore';
+import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide, saveColourPiece, colourRoom, colourFullMsg } from '../showcaseStore';
 import { totalStock, productColors, colorOfPhoto } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
@@ -105,13 +105,16 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     const cur = uploaded[docId] || {};
     if (view === 'side' && !cur.image) throw new Error(`Make the ${color} front photo first, then its side.`);
     if (!cur.image && list.length >= max) throw new Error(`This rail is full (${max} pieces). Take one off first (×), then confirm again.`);
-    const old = view === 'side' ? cur.side : cur.image;
-    const extra = [...(cur.extra || [])];
-    if (old && old !== image && !extra.includes(old) && extra.length < 3) extra.push(old);
-    const next = view === 'side'
-      ? { image: cur.image, side: image, hanger: cur.hanger !== false, extra, pin: Number(cur.pin) || 0 }
-      : { image, side: cur.side || null, hanger: true, extra, pin: Number(cur.pin) || (cur.image ? 0 : list.length + 1) };
-    await applyShowcaseChange(docId, next, by);
+    if (docId === String(product.id)) {
+      const old = view === 'side' ? cur.side : cur.image;
+      const extra = [...(cur.extra || [])];
+      if (old && old !== image && !extra.includes(old) && extra.length < 3) extra.push(old);
+      await applyShowcaseChange(docId, view === 'side'
+        ? { image: cur.image, side: image, hanger: cur.hanger !== false, extra, pin: Number(cur.pin) || 0 }
+        : { image, side: cur.side || null, hanger: true, extra, pin: Number(cur.pin) || (cur.image ? 0 : list.length + 1) }, by);
+    } else {
+      await saveColourPiece(product.id, color, view, image, uploaded, by, { mainHangs: !!(uploaded[String(product.id)] || {}).image, pin: list.length + 1 });
+    }
     await reload();
     setNotice(`Saved as the ${color} piece ✓`);
   };
@@ -129,6 +132,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
     const docId = color ? colorKey(product.id, color) : String(product.id);
     const isNew = !(uploaded[docId] || {}).image;
     if ((adding || (color && isNew)) && value.image && list.length >= max) { alert(`This rail is full (${max} pieces). Take one off first (×).`); return; }
+    if (color && isNew && value.image && !colourRoom(product.id, color, uploaded, !!(uploaded[String(product.id)] || {}).image)) { alert(colourFullMsg); return; }
     setBusy(true);
     try {
       const pin = Number(value.pin) || Number((uploaded[docId] || {}).pin) || (adding || (color && isNew) ? list.length + 1 : 0);

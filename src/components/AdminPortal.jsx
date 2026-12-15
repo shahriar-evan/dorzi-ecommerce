@@ -34,7 +34,8 @@ import { watchSiteTheme, saveSiteTheme } from '../themeStore';
 import SellersPanel from './SellersPanel';
 import PlanMembers from './PlanMembers';
 import ShowcasePhotoField, { addAutoShowcase, aiKind } from './ShowcasePhotoField';
-import { COLLECTION_LABELS, SUB_CATEGORIES, allPlaces, hasColorStock, hasSizeStock, hasSubCategories, orderedSizes, stockForSize, subLabel, supplierOutFor, totalStock, isLowStock, isNoStock, LOW_STOCK_ADMIN } from '../data/catalog';
+import { loadShowcase, saveColourPiece } from '../showcaseStore';
+import { COLLECTION_LABELS, SUB_CATEGORIES, allPlaces, hasColorStock, hasSizeStock, hasSubCategories, orderedSizes, stockForSize, subLabel, supplierOutFor, totalStock, isLowStock, isNoStock, LOW_STOCK_ADMIN, colorOfPhoto } from '../data/catalog';
 
 // Owner: the main site's theme (settings/theme), every theme allowed
 // Products row buttons: on a computer, hovering a button shows what it will do (a small box, fixed so the table never
@@ -984,7 +985,15 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                           ].filter(([u]) => typeof u === 'string' && u))}
                           sources={[...new Set([newProductForm.image, ...Object.values(newProductForm.colorImages || {}), ...(newProductForm.extraImages || []),
                             ...Object.values(newProductForm.colorGallery || {}).flat()].filter((u) => typeof u === 'string' && u))]}
-                          onChange={(v) => setNewProductForm((f) => ({ ...f, showcaseEdit: v }))} />
+                          onChange={(v) => setNewProductForm((f) => ({ ...f, showcaseEdit: v }))}
+                          // a photo made from another colour hangs as that colour's own piece (max 2 colours a product; Men / Women / Bags)
+                          color={editingProductId && aiKind(newProductForm) !== 'shoe' ? (colorOfPhoto(newProductForm, newProductForm.image) || null) : null}
+                          onAiForColor={editingProductId && aiKind(newProductForm) !== 'shoe' ? async (c, view, image) => {
+                            const up = await loadShowcase(true);
+                            await saveColourPiece(editingProductId, c, view, image, up, loggedInUserEmail || adminName || '');
+                            await loadShowcase(true);
+                            alert(`Saved ✓ the ${c} ${view} photo now hangs as its own piece on the home rail.`);
+                          } : null} />
                       </div>
                     )}
                     <div className="sm:col-span-2">
