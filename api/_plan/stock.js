@@ -247,7 +247,7 @@ export async function syncShopHolds(token, products) {
       if (!p) { delete held[id]; changed = true; continue; }
       if (!forSale(p)) continue;
       if (!limited(shop) || (perOwner[shop.ownerUid] || 0) < plans.freeLimit) {
-        items[id] = shopPriceClamp(p.price, Number(h && h.price) || p.price);
+        items[id] = shopPriceClamp(p.price, Number(h && h.price) || p.price, p);
         if (shop.ownerUid) perOwner[shop.ownerUid] = (perOwner[shop.ownerUid] || 0) + 1;
         note.back.push(p.name || id);
         back += 1;

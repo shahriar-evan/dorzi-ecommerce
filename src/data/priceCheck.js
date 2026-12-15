@@ -2,28 +2,17 @@
 // in the website (Orders panel) and on the server (api/ payment functions).
 
 // ---------------------------------------------------------------------------
-// Admin shops ("?shop=name" links): the highest price an admin may sell a product for, by the Owner's (base) price.
-// 100 -> 149, 300 -> 399, 400 -> 549, 1200 -> 1450. To change the limits, change the numbers below.
+// Shop prices: no highest price any more (Evan 15 Dec 2026). A seller sets any price at or above the store (base) price;
+// above Dorzi's suggested price (suggestedPriceFor in shopConfig.js) My Shop only shows a warning.
+// maxMarkupFor stays so callers keep working; it always says "no limit".
 // ---------------------------------------------------------------------------
-export const SHOP_MARKUP_BANDS = [
-  { upTo: 199, add: 49 },
-  { upTo: 399, add: 99 },
-  { upTo: 799, add: 149 },
-  { upTo: 1999, add: 250 },
-  { upTo: 4999, add: 350 },
-  { upTo: Infinity, add: 500 },
-];
-export const maxMarkupFor = (base) => {
-  const b = Number(base) || 0;
-  const band = SHOP_MARKUP_BANDS.find((x) => b <= x.upTo);
-  return band ? band.add : 0;
-};
-// The price a shop may really use: never below the base price, never above base + the allowed markup
-export const shopPriceClamp = (base, wanted) => {
+export const maxMarkupFor = () => Infinity;
+// The price a shop may really use: never below the base price (product: optional, unused now)
+export const shopPriceClamp = (base, wanted, product) => {
   const b = Number(base) || 0;
   const w = Number(wanted);
   if (!isFinite(w)) return b;
-  return Math.max(b, Math.min(Math.round(w), b + maxMarkupFor(b)));
+  return Math.max(b, Math.round(w));
 };
 
 // ---------------------------------------------------------------------------
@@ -277,7 +266,7 @@ export function checkOrderPrices(order, productsById, shop, visible = null, prom
         if (!(lookPieces && lookPieces.has(String(it.id)))) { problems.push(`${name}: not in this shop`); continue; }
       } else {
         if (visible && !visible.has(String(it.id))) { problems.push(`${name}: hidden in this shop (its plan ran out)`); continue; }
-        expected = shopPriceClamp(base, wanted);
+        expected = shopPriceClamp(base, wanted, p);
       }
     }
     if (Number(it.price) !== expected) problems.push(`${name}: price ${it.price}, should be ${expected}`);

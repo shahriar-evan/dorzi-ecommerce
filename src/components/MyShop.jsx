@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 import { watchMyShop, watchMyShops, watchAllShops, watchShopOwners, createShop, saveShopItems, saveShopName, shopNameTaken, setShopActive, isPendingShop, acceptShop, rejectShop, shopLinkKey, cleanHandle, HANDLE_RE, handleTaken, setShopHandle, nextHandleChange, setMyShopLive } from '../shops';
 import { askConfirm } from './AlertCenter';
 import { WHATSAPP_NUMBER } from '../data/shopConfig';
-import { maxMarkupFor, shopPriceClamp, SHOP_COLLECTIONS, productInCollection, suggestedPriceFor } from '../data/shopConfig';
+import { shopPriceClamp, SHOP_COLLECTIONS, productInCollection, suggestedPriceFor } from '../data/shopConfig';
 import { flatSubCategories, subLabel } from '../data/catalog';
 import { watchPlans, watchMySubscription } from '../storeSettings';
 import { normalizePlans, toMillis, SHOP_MAX_ITEMS, effectiveTier, TIER_LABEL, basicCharging, basicDue, basicPrice, planPrice, visibleShopIds } from '../data/priceCheck';
@@ -297,8 +297,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
       const w = Number(txt);
       if (!isFinite(w) || w <= 0) { setMsg({ type: 'err', text: `Type a price for "${p.name}".` }); return; }
       if (w < p.price) { setMsg({ type: 'err', text: `"${p.name}": the price cannot be lower than ${formatPrice(p.price)}.` }); return; }
-      if (w > p.price + maxMarkupFor(p.price)) { setMsg({ type: 'err', text: `"${p.name}": the highest price allowed is ${formatPrice(p.price + maxMarkupFor(p.price))}.` }); return; }
-      items[String(p.id)] = shopPriceClamp(p.price, w);
+      items[String(p.id)] = shopPriceClamp(p.price, w, p);
     }
     if (Object.keys(items).length > cap) { limitMsg(); return; }
     if (!catsOk(Object.keys(items)) && catsOf(Object.keys(items)).size > catsOf(Object.keys(savedItems)).size) { catMsg(); return; }
@@ -730,7 +729,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
                 <div className="divide-y divide-gray-500/15 text-xs">
                   {g.items.map((p) => {
                     const on = draft[p.id] !== undefined;
-                    const max = p.price + maxMarkupFor(p.price);
+                    const sug = suggestedPriceFor(p);
                     const val = Number(draft[p.id]);
                     const locked = isLocked(p.id);
                     return (
@@ -745,7 +744,8 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
                         {on && (
                           <div className="w-full sm:w-auto sm:text-right pl-8 sm:pl-0">
                             <input type="number" inputMode="numeric" className={`${inputCls} w-full sm:w-28 sm:text-right !text-sm !rounded-lg`} value={draft[p.id]} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))} aria-label={`Your price for ${p.name}`} />
-                            <p className={`mt-1 ${val > max || val < p.price ? 'text-red-500' : 'text-green-600'}`}>{val > max ? `Too high (max ${formatPrice(max)})` : val < p.price ? 'Below store price' : `Your earning ${formatPrice(Math.max(0, val - p.price))} per piece`}</p>
+                            <p className={`mt-1 ${val < p.price ? 'text-red-500' : 'text-green-600'}`}>{val < p.price ? 'Below store price' : `Your earning ${formatPrice(Math.max(0, val - p.price))} per piece`}</p>
+                            {val > sug && <p className="mt-1 sm:max-w-[16rem] sm:ml-auto text-left sm:text-right text-amber-600 leading-snug">⚠ Above Dorzi's suggested price. Sell at {formatPrice(sug)} ({formatPrice(sug - p.price)} profit): more sales and easier marketing.<br /><span lang="bn">⚠ সাজেস্টেড দামের বেশি। {formatPrice(sug)}-এ ({formatPrice(sug - p.price)} লাভ রেখে) বিক্রি করুন: বিক্রিও বাড়বে, মার্কেটিংও ভালো হবে।</span></p>}
                           </div>
                         )}
                       </div>
