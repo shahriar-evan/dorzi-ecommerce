@@ -33,9 +33,9 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
   };
   const tiers = [
     { key: 'free', name: T.free, icon: Zap, blurb: T.blurbFree, features: [shopsLine('free'), ...T.featFree.map((f) => fill(f, plans.freeLimit, lang, plans.freeCategoryLimit))] },
-    { key: 'pro', name: T.pro, icon: Rocket, blurb: T.blurbPro, badge: T.mostPopular, features: [shopsLine('pro'), ...T.featPro] },
+    { key: 'pro', name: T.pro, icon: Rocket, blurb: T.blurbPro, badge: T.mostPopular, features: [T.incPro, shopsLine('pro'), ...T.featPro] },
     // "Coming soon" items are shown only in the Compare Plans table (keeps the cards short)
-    { key: 'premium', name: T.premium, icon: Gem, blurb: T.blurbPremium, badge: T.bestValue, features: [shopsLine('premium'), ...T.featPremium] },
+    { key: 'premium', name: T.premium, icon: Gem, blurb: T.blurbPremium, badge: T.bestValue, features: [T.incPremium, shopsLine('premium'), ...T.featPremium] },
   ];
 
   const button = (t) => {
@@ -56,7 +56,7 @@ export default function PlanCards({ plans: rawPlans, formatPrice, isDarkMode, mo
   // hover (or keyboard focus) on a card: it comes forward, the other two step back. All three are the same size otherwise.
   const [hot, setHot] = useState('');
   // Premium's long list: shown up to "Create Website Name", the rest behind a "+ N more features" button
-  const PREMIUM_SHOWN = 1 + T.featPremium.findIndex((f) => /Create Website Name|ওয়েবসাইটের নাম তৈরি/.test(f)) + 1;
+  const PREMIUM_SHOWN = 2 + T.featPremium.findIndex((f) => /Create Website Name|ওয়েবসাইটের নাম তৈরি/.test(f)) + 1;
   const [allPremium, setAllPremium] = useState(false);
 
   return (
