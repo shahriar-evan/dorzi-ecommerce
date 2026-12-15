@@ -28,7 +28,8 @@ import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, c
 import { isBkashTrxId, cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
-import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize } from './data/catalog';
+import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize, shopLookPieceIds } from './data/catalog';
+import { watchLooks } from './looks';
 import QuickAdd from './components/QuickAdd';
 import FeaturedShops from './components/FeaturedShops';
 import heroBannerImg from './assets/hero-banner.webp';
@@ -204,6 +205,18 @@ export default function App() {
         return { ...p, price, basePrice: p.price, originalPrice: p.originalPrice > price ? p.originalPrice : 0 };
       })
     : shopProducts;
+  // Shop the Look on a shop link: Premium (feature "looks") shows Dorzi's looks; pieces the shop did not add are sold at the
+  // Dorzi price (no markup; the server accepts them in checkOrderPrices). Other plans: no looks on the shop page.
+  const shopLooksOn = !!shopCtx && !!shopFeat.looks;
+  const [shopLooks, setShopLooks] = useState([]);
+  useEffect(() => (shopLooksOn ? watchLooks(setShopLooks) : undefined), [shopLooksOn]);
+  const lookExtras = useMemo(() => {
+    if (!shopLooksOn || !shopLooks.length) return [];
+    const byId = Object.fromEntries(shopProducts.map((p) => [String(p.id), p]));
+    const own = new Set(storefrontProducts.map((p) => String(p.id)));
+    return [...shopLookPieceIds(shopLooks, byId)].filter((id) => byId[id] && !own.has(id)).map((id) => ({ ...byId[id], basePrice: byId[id].price, lookOnly: true }));
+  }, [shopLooksOn, shopLooks, shopProducts, storefrontProducts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lookProducts = !shopCtx ? undefined : shopLooksOn ? [...storefrontProducts, ...lookExtras] : null;
   // menu entries: a shop link always shows the 5 main ones like Dorzi (Men's, Women's, Shoes, Wallets, Watches);
   // WINTER only when the shop sells winter products
   const navHas = (name) => !shopCtx || name !== 'Winter' || storefrontProducts.some((p) => productInCollection(p, name));
@@ -212,7 +225,8 @@ export default function App() {
     const live = products.find((x) => x.id === p.id) || p;
     if (!shopCtx) return live;
     const sp = storefrontProducts.find((x) => x.id === live.id);
-    return sp ? { ...live, price: sp.price, originalPrice: sp.originalPrice, basePrice: live.price } : null;
+    if (sp) return { ...live, price: sp.price, originalPrice: sp.originalPrice, basePrice: live.price };
+    return lookExtras.some((x) => x.id === live.id) ? { ...live, basePrice: live.price } : null;
   };
 
   const [cart, setCart] = useState(() => {
@@ -1785,7 +1799,7 @@ export default function App() {
           <span className="h-[2px] w-24 overflow-hidden rounded bg-black/10 dark:bg-white/10"><span className="block h-full w-1/2 animate-[dorziLoad_1.1s_ease-in-out_infinite] bg-[#D4AF37]" /></span>
         </div>
       )}
-      {productsReady && currentView === 'home' && !pathNotFound && <HomeView lookBundle={!shopCtx} onEditLook={isAdminLoggedIn && adminRole === 'owner' && !shopCtx ? (id) => { setOpenLookId(id); setAdminTab('looks'); setCurrentView('admin'); window.scrollTo(0, 0); } : null} theme={activeTheme.theme} brandName={shopBrand ? shopBrand.name : 'Dorzi'} requestAdd={requestAdd} addToCart={addToCart} banners={banners} calculateDiscountPercent={calculateDiscountPercent} currentBannerIndex={currentBannerIndex} formatPrice={formatPrice} isDarkMode={isDarkMode} products={storefrontProducts} hideEmptyCategories={!!shopCtx} setCurrentBannerIndex={setCurrentBannerIndex} setCurrentView={setCurrentView} setSelectedCategory={selectCategory} setSelectedProduct={setSelectedProduct} savedIds={savedIds} toggleSaved={toggleSaved} openCollection={(c, sub) => { setSelectedCategory(c); setSelectedSubCategory(sub || null); setCurrentView('shop'); }} />}
+      {productsReady && currentView === 'home' && !pathNotFound && <HomeView lookBundle={!shopCtx} lookProducts={lookProducts} onEditLook={isAdminLoggedIn && adminRole === 'owner' && !shopCtx ? (id) => { setOpenLookId(id); setAdminTab('looks'); setCurrentView('admin'); window.scrollTo(0, 0); } : null} theme={activeTheme.theme} brandName={shopBrand ? shopBrand.name : 'Dorzi'} requestAdd={requestAdd} addToCart={addToCart} banners={banners} calculateDiscountPercent={calculateDiscountPercent} currentBannerIndex={currentBannerIndex} formatPrice={formatPrice} isDarkMode={isDarkMode} products={storefrontProducts} hideEmptyCategories={!!shopCtx} setCurrentBannerIndex={setCurrentBannerIndex} setCurrentView={setCurrentView} setSelectedCategory={selectCategory} setSelectedProduct={setSelectedProduct} savedIds={savedIds} toggleSaved={toggleSaved} openCollection={(c, sub) => { setSelectedCategory(c); setSelectedSubCategory(sub || null); setCurrentView('shop'); }} />}
 
       {/* SHOP CATALOG VIEW */}
       {productsReady && currentView === 'shop' && <ShopView selectedSubCategory={selectedSubCategory} setSelectedSubCategory={setSelectedSubCategory} requestAdd={requestAdd} addToCart={addToCart} filteredProducts={filteredProducts} formatPrice={formatPrice} isDarkMode={isDarkMode} products={storefrontProducts} searchQuery={searchQuery} selectedCategory={selectedCategory} setCurrentView={setCurrentView} setSearchQuery={setSearchQuery} setSelectedCategory={selectCategory} setSelectedProduct={setSelectedProduct} setSortBy={setSortBy} sortBy={sortBy} savedIds={savedIds} toggleSaved={toggleSaved} />}

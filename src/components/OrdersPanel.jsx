@@ -7,10 +7,11 @@ import { updateOrderStatus, isPaidOrder, requestCancelOrder, declineCancelReques
 import { formatDateTime, toDate } from '../utils/dates';
 import { phoneKey, emailKey } from '../data/shopConfig';
 import { watchBlocked, blockPhone, blockEmail, unblockPhone, unblockEmail } from '../blocklist';
-import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent } from '../data/priceCheck';
+import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent, effectiveTier } from '../data/priceCheck';
+import { effectiveFeatures } from '../data/shopBrand';
 import { watchPlans, watchPromos } from '../storeSettings';
 import { watchLooks } from '../looks';
-import { lookSellIds, sizeFree } from '../data/catalog';
+import { lookSellIds, sizeFree, shopLookPieceIds } from '../data/catalog';
 import { watchAllShops } from '../shops';
 import { courierVerdict, checkCourierMany } from '../courierCheck';
 
@@ -71,10 +72,11 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   useEffect(() => watchPlans(setPlans), []);
   const [promos, setPromos] = useState(null);
   useEffect(() => watchPromos(setPromos), []);
-  // the looks (only when a Pending order has a full-look discount)
+  // the looks (when a Pending order has a full-look discount, or comes from a shop: Premium shops sell look pieces)
   const [lookItems, setLookItems] = useState(null);
-  const needLooks = orders.some((o) => o.status === 'Pending' && o.lookOff);
-  useEffect(() => (needLooks ? watchLooks((l) => setLookItems(Object.fromEntries(l.map((x) => [x.id, { items: x.items || [], pct: lookOffPercent(x.who) }])))) : undefined), [needLooks]);
+  const [lookDocs, setLookDocs] = useState([]);
+  const needLooks = orders.some((o) => o.status === 'Pending' && (o.lookOff || o.shop));
+  useEffect(() => (needLooks ? watchLooks((l) => { setLookDocs(l); setLookItems(Object.fromEntries(l.map((x) => [x.id, { items: x.items || [], pct: lookOffPercent(x.who) }]))); }) : undefined), [needLooks]);
   // Courier history badge (BD Courier, api/plan.js?action=courier-check) on open orders of the last 7 days.
   // Saved answers are reused (30 days); new numbers use the team's daily check limit, at most 10 per open.
   const [courier, setCourier] = useState({});
@@ -114,8 +116,10 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   const priceCheck = (o) => {
     if (o.status !== 'Pending' || !products.length) return { ok: true, problems: [] };
     const shop = o.shop ? shops[o.shop] : null;
+    const looksOn = !!shop && (shop.planExempt || !!effectiveFeatures(shop, effectiveTier(shop), (plans || {}).tierFeatures).looks);
     return checkOrderPrices(o, productsById, shop, orderVisibleIds(o, shop, productsById, plans), promos,
-      lookItems && Object.fromEntries(Object.entries(lookItems).map(([k, v]) => [k, { ids: lookSellIds(v.items, productsById), pct: v.pct }])));
+      lookItems && Object.fromEntries(Object.entries(lookItems).map(([k, v]) => [k, { ids: lookSellIds(v.items, productsById), pct: v.pct }])),
+      looksOn ? shopLookPieceIds(lookDocs, productsById) : null);
   };
 
   // ---- Dropshipping: cost, profit and the text to paste into the supplier's site ----

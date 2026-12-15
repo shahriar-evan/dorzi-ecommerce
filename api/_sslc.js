@@ -10,8 +10,9 @@
 //   SITE_URL                   optional, default https://www.dorzi.store (dorzi.store redirects there; a payment callback must not be redirected)
 
 import crypto from 'node:crypto';
-import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue, lookOffPercent } from '../src/data/priceCheck.js';
-import { lookSellIds } from '../src/data/catalog.js';
+import { checkOrderPrices, normalizePlans, orderVisibleIds, shopIsPaid, basicDue, lookOffPercent, effectiveTier } from '../src/data/priceCheck.js';
+import { lookSellIds, shopLookPieceIds } from '../src/data/catalog.js';
+import { effectiveFeatures } from '../src/data/shopBrand.js';
 
 export const PROJECT = process.env.FIREBASE_PROJECT_ID || 'kyvro-admin-auth';
 export const SITE = (process.env.SITE_URL || 'https://www.dorzi.store').replace(/\/$/, '');
@@ -139,7 +140,28 @@ export async function verifyOrderPrices(order) {
     lookItems = Object.fromEntries(ids.map((id, i) => [id, docs[i] && docs[i].active !== false
       ? { ids: lookSellIds(docs[i].items || [], all), pct: lookOffPercent(docs[i].who) } : { ids: [], pct: 10 }]));
   }
-  return checkOrderPrices(order, productsById, shop, visible, promos, lookItems);
+  // a Premium shop (feature "looks") also sells the pieces of Dorzi's looks it did not add, at the Dorzi price
+  let lookPieces = null;
+  if (shop && ids.some((id) => !(shop.items && shop.items[id] !== undefined))) {
+    const plans = normalizePlans(await getDocument('settings/plans'));
+    const tier = shop.planExempt ? 'premium' : effectiveTier(shop);
+    if (shop.planExempt || effectiveFeatures(shop, tier, plans.tierFeatures).looks) {
+      const looks = await listLooks();
+      const need = [...new Set(looks.flatMap((l) => (l.items || []).map((it) => String(it.id))))].filter((id) => !productsById[id] && /^[A-Za-z0-9_-]{1,60}$/.test(id));
+      const got = await Promise.all(need.map((id) => getDocument(`products/${id}`)));
+      lookPieces = shopLookPieceIds(looks, { ...productsById, ...Object.fromEntries(need.map((id, i) => [id, got[i]]).filter(([, p]) => p)) });
+    }
+  }
+  return checkOrderPrices(order, productsById, shop, visible, promos, lookItems, lookPieces);
+}
+
+// Every Shop the Look document (a small collection, LOOK_MAX per side)
+async function listLooks() {
+  const token = await accessToken();
+  const r = await fetch(`${FS}/documents/looks?pageSize=100`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error('Could not read the looks.');
+  const d = await r.json();
+  return (d.documents || []).map((doc) => Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, val(v)])));
 }
 
 // Writes the payment result into the order (+ a line in the activity trail). Only called after SSLCommerz confirmed it.

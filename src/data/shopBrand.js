@@ -83,6 +83,9 @@ export const FEATURES = [
   { key: 'featured', label: 'Featured on Dorzi', pro: false, paid: true },
   { key: 'coupons', label: 'Promo codes', pro: false, paid: true },
   { key: 'orderEmail', label: 'Order email notification', pro: false, paid: true },
+  // Dorzi's Shop the Look models on the shop's home page; pieces the shop does not sell are sold at the Dorzi price
+  // (Evan 15 Dec 2026, Premium only). Server: checkOrderPrices(..., lookPieces) via verifyOrderPrices.
+  { key: 'looks', label: 'Shop the Look (Dorzi looks)', pro: false, paid: true },
 ];
 // the built-in default of a tier (used when the Owner did not switch the feature for that plan)
 export const builtInDefault = (key, tier) => tier === 'premium' || (tier === 'pro' && !!(FEATURES.find((f) => f.key === key) || {}).pro);

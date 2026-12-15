@@ -106,6 +106,7 @@ Per-member toggles on `admins/{email}` (default OFF): `addProducts`, `editAll`, 
 | Website Name, logo, banner (live at once on upload, no approval since 20 Nov 2026) | never | off (Owner can switch on) | ✓ |
 | Storefront themes (feature `themes`, `paid`) | Classic only (+ light/dark) | all | all |
 | Featured on Kyvro (`featured`), Promo codes (`coupons`), Order email (`orderEmail`) — all `paid` | – | – | ✓ |
+| Shop the Look with Dorzi's looks (`looks`, `paid`, Evan 15 Dec 2026): every ON look on the shop's home page; pieces the shop did not add are sold at the **Dorzi price** (no markup, no full-look discount; `lookExtras` / `retail` in `App.jsx`, `shopLookPieceIds` in `catalog.js`, `checkOrderPrices(..., lookPieces)` server + Orders panel). Without it a shop link shows no looks | – | – | ✓ |
 | Landing pages, Custom domain | – | – | Soon |
 
 ### Shop links and names

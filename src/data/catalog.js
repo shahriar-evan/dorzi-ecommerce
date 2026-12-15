@@ -229,6 +229,8 @@ export const photoSupplier = (p) => {
 };
 export const lookExtraPiece = (p) => !!p && /\b(shoes|watches|wallets)\b/i.test(`${p.gender || ''} ${p.category || ''}`);
 // the ids of a look's items that are sold with it (byId: product id -> product)
+// every product sold through an ON look (a Premium shop sells these at the Dorzi price even when it did not add them)
+export const shopLookPieceIds = (looks, byId) => new Set((looks || []).filter((l) => l && l.active).flatMap((l) => lookSellIds(l.items || [], byId)));
 export function lookSellIds(items, byId) {
   const list = (items || []).map((it) => String(it.id));
   const count = {};

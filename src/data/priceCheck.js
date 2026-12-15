@@ -255,7 +255,8 @@ export function orderVisibleIds(order, shop, productsById, plans, now = Date.now
 //   productsById: { [id]: product }   shop: the shops/{slug} document, or null / undefined when it does not exist
 //   visible: the shop's visibleShopIds() (null = no limit): a product hidden by an expired plan cannot be bought
 // Returns { ok, problems: [text], subtotal } (subtotal = what the items really cost)
-export function checkOrderPrices(order, productsById, shop, visible = null, promos = null, lookItems = null) {
+// lookPieces: Set of product ids a Premium shop sells through Dorzi's looks (Dorzi price, no markup), or null
+export function checkOrderPrices(order, productsById, shop, visible = null, promos = null, lookItems = null, lookPieces = null) {
   const problems = [];
   let subtotal = 0;
   const inShop = !!order.shop;
@@ -272,9 +273,12 @@ export function checkOrderPrices(order, productsById, shop, visible = null, prom
     let expected = base;
     if (inShop && shop) {
       const wanted = shop.items && shop.items[String(it.id)];
-      if (wanted === undefined) { problems.push(`${name}: not in this shop`); continue; }
-      if (visible && !visible.has(String(it.id))) { problems.push(`${name}: hidden in this shop (its plan ran out)`); continue; }
-      expected = shopPriceClamp(base, wanted);
+      if (wanted === undefined) {
+        if (!(lookPieces && lookPieces.has(String(it.id)))) { problems.push(`${name}: not in this shop`); continue; }
+      } else {
+        if (visible && !visible.has(String(it.id))) { problems.push(`${name}: hidden in this shop (its plan ran out)`); continue; }
+        expected = shopPriceClamp(base, wanted);
+      }
     }
     if (Number(it.price) !== expected) problems.push(`${name}: price ${it.price}, should be ${expected}`);
     if (it.basePrice !== undefined && Number(it.basePrice) !== base) problems.push(`${name}: store price ${it.basePrice}, should be ${base}`);

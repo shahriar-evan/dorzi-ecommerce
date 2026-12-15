@@ -193,7 +193,9 @@ export function CollectionRail({ products, collection, sub, formatPrice, addToCa
   );
 }
 
-export default function HomeShowcase({ products, formatPrice, addToCart, openProduct, openCollection, lookBundle = true, onEditLook = null }) {
+// lookProducts: what Shop the Look may sell (default = products; a Premium shop adds Dorzi's look pieces; null = no looks)
+export default function HomeShowcase({ products, formatPrice, addToCart, openProduct, openCollection, lookBundle = true, onEditLook = null, lookProducts }) {
+  const lookList = lookProducts === undefined ? products : lookProducts;
   const showcase = useShowcase();
   const uploaded = showcase || EMPTY;
   const menCut = useMemo(() => cutoutsFor(products, 'men', uploaded), [products, uploaded]);
@@ -231,7 +233,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           tagline={['Shirts, tees and jackets.', 'Picked for everyday style.']} variant="curve" tone="grey"
           filters={menSections} filter={menSub} onFilter={setMenSub} />
       )}
-      <ShopTheLook who="men" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
+      {lookList && <ShopTheLook who="men" products={lookList} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />}
       {/* the shoes wheel right after the looks (finish the outfit), then Women and Accessories */}
       {shoes.length >= MIN && (
         <ShoeOrbit products={shoes} formatPrice={formatPrice} onOpen={open(shoes, false)} addToCart={addToCart} onShopAll={() => openCollection('Shoes')} />
@@ -242,7 +244,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           filters={womenSections} filter={womenSub} onFilter={setWomenSub} />
       )}
       {/* women's looks (a woman holding her bag out) right after the Women rail, before the Bags / Accessories rail */}
-      <ShopTheLook who="women" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
+      {lookList && <ShopTheLook who="women" products={lookList} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />}
       {acc && (
         <HangerRail label="FINISH THE LOOK" title="Bags" products={acc.items} formatPrice={formatPrice} onOpen={open(acc.items)}
           onShopAll={() => openCollection(...acc.open)} tagline={['Bags that finish the look.', 'The last detail counts.']}
@@ -250,7 +252,7 @@ export default function HomeShowcase({ products, formatPrice, addToCart, openPro
           tone="blue" card="square" tabs={accTabs.length > 1 ? accTabs : null} activeTab={acc.key} onTab={setAccKey} />
       )}
       {/* couple looks (him + her, 15% off) in their own section below Bags; Men's / Women's looks link down here */}
-      <ShopTheLook who="couple" products={products} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />
+      {lookList && <ShopTheLook who="couple" products={lookList} formatPrice={formatPrice} addToCart={addToCart} openProduct={openProduct} bundle={lookBundle} onEdit={onEditLook} />}
 
       {view && (
         <RailQuickView items={view.items} index={view.index} hanging={view.hanging} setIndex={(i) => setView((v) => ({ ...v, index: i }))}

@@ -507,7 +507,7 @@ service cloud.firestore {
             // shops. Not their own shop (no self-upgrade), and never switching on a killed or a waiting (pending) shop.
             || (isManager() && resource.data.ownerUid != request.auth.uid
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['features', 'logo', 'logoPending', 'logoPendingAt', 'logoReject', 'logoRequest', 'banner', 'bannerPending', 'bannerPendingAt', 'bannerReject', 'active', 'updatedAt'])
-                && request.resource.data.get('features', {}) is map && request.resource.data.get('features', {}).keys().hasOnly(['allProducts', 'priorityApproval', 'tagline', 'social', 'about', 'shareKit', 'brandColor', 'announcement', 'pinned', 'verified', 'weeklyPayout', 'prioritySupport', 'shopName', 'logo', 'banner', 'salesStats', 'earningsCsv', 'themes', 'featured', 'coupons', 'orderEmail'])
+                && request.resource.data.get('features', {}) is map && request.resource.data.get('features', {}).keys().hasOnly(['allProducts', 'priorityApproval', 'tagline', 'social', 'about', 'shareKit', 'brandColor', 'announcement', 'pinned', 'verified', 'weeklyPayout', 'prioritySupport', 'shopName', 'logo', 'banner', 'salesStats', 'earningsCsv', 'themes', 'featured', 'coupons', 'orderEmail', 'looks'])
                 && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['logo'])
                     || request.resource.data.get('logo', '') == '' || request.resource.data.get('logo', '') == resource.data.get('logoPending', ''))
                 && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['banner'])
