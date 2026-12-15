@@ -254,7 +254,7 @@ export const phoneKey = (p) => cleanPhone(p).replace(/^[+]/, '').replace(/^880/,
 export const emailKey = (e) => String(e || '').trim().toLowerCase();
 
 // Admin shops: the markup limits live in ./priceCheck.js (the server uses them too)
-export { SHOP_MARKUP_BANDS, maxMarkupFor, shopPriceClamp } from './priceCheck.js';
+export { maxMarkupFor, shopPriceClamp } from './priceCheck.js';
 
 // Which collection a product belongs to (same rule as the home page cards and the menu)
 export const SHOP_COLLECTIONS = [
@@ -271,10 +271,10 @@ export const productInCollection = (p, name) =>
     : (p.category === name || p.gender === name);
 
 // Suggested selling price shown to sellers (Evan 14 Dec 2026): store price + ৳200 for clothing and the rest,
-// + ৳300 for Saree / Bags, + ৳500 for Shoes; never above the allowed maximum (shopPriceClamp). Display only.
+// + ৳300 for Saree / Bags, + ৳500 for Shoes. Display only; above it My Shop shows a warning (no highest price).
 export const suggestedAddFor = (p) =>
   productInCollection(p, 'Shoes') ? 500 : /saree|sari|bags?\b/i.test(String(p.category || '')) ? 300 : 200;
-export const suggestedPriceFor = (p) => clampShopPrice(p.price, (Number(p.price) || 0) + suggestedAddFor(p));
+export const suggestedPriceFor = (p) => clampShopPrice(p.price, (Number(p.price) || 0) + suggestedAddFor(p), p);
 
 // bKash TrxID: exactly 10 capital letters / digits, with at least one letter and one digit (e.g. 9H7K2LM3QA).
 // A personal-number Send Money cannot be checked by a machine: the Owner still matches it in the bKash app.
