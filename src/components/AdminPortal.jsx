@@ -602,7 +602,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                     <tbody className="divide-y">
                       {shownProducts.map(p => (
                         <React.Fragment key={p.id}>
-                        <tr className={`hover:bg-gray-100 dark:hover:bg-[#1a1a1a] ${p.deleteRequested ? 'bg-red-500/10' : ''}`}>
+                        <tr id={`prod-row-${p.id}`} className={`hover:bg-gray-100 dark:hover:bg-[#1a1a1a] ${p.deleteRequested ? 'bg-red-500/10' : ''}`}>
                           <td className="p-4 flex items-center gap-3">
                             {stockFilter === 'out' && canHide(p) && (
                               <input type="checkbox" checked={!!hidePick[String(p.id)]} onChange={(e) => setHidePick((h) => ({ ...h, [String(p.id)]: e.target.checked }))} aria-label={`Select ${p.name} to hide`} className="w-4 h-4 accent-red-600 shrink-0" />
