@@ -41,10 +41,11 @@ export function askInput(message, opts = {}) {
   });
 }
 
-export function showAlert(message) {
+// onClose (optional): runs once the message goes away (OK, Enter / Esc, or the auto close)
+export function showAlert(message, onClose) {
   const text = String(message == null ? '' : message);
-  if (!text.trim()) return;
-  queue.push({ id: nextId++, text, kind: kindOf(text) });
+  if (!text.trim()) { if (onClose) onClose(); return; }
+  queue.push({ id: nextId++, text, kind: kindOf(text), onClose });
   emit();
 }
 
@@ -94,7 +95,7 @@ export default function AlertCenter({ isDarkMode }) {
   }, [ask && ask.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = items[0];
-  const close = () => { queue = queue.slice(1); emit(); };
+  const close = () => { const done = queue[0]; queue = queue.slice(1); emit(); if (done && done.onClose) { try { done.onClose(); } catch (e) { console.error(e); } } };
 
   useEffect(() => {
     if (!cur || (cur.kind !== 'success' && cur.kind !== 'maint')) return undefined;

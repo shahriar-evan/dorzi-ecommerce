@@ -1,7 +1,7 @@
 import { applyShowcaseChange } from './showcaseStore';
 import { isFoldedPhoto } from './data/photoShape';
 import React, { useState, useEffect, useRef, useMemo, Suspense, lazy as reactLazy } from 'react';
-import { askConfirm, showMaintenance } from './components/AlertCenter';
+import { askConfirm, showAlert, showMaintenance } from './components/AlertCenter';
 import { waOrderText, waCartLines, setWaShop } from './whatsappOrder';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { googleSignIn, cameForGoogle, autoGoogleFromLink } from "./googleSignIn";
@@ -1444,7 +1444,7 @@ export default function App() {
       }
       setEditingProductId(null);
       setNewProductForm(freshProductForm());
-      alert(sent ? 'Change sent. The Owner or a Manager will see what you changed and accept it; until then customers see the product as before.' : 'Nothing was changed.');
+      showAlert(sent ? 'Change sent. The Owner or a Manager will see what you changed and accept it; until then customers see the product as before.' : 'Nothing was changed.', () => backToProductList(productData.id));
       return;
     }
 
@@ -1489,16 +1489,37 @@ export default function App() {
         }
       } catch (err) { console.error(err); alert('The product was saved, but the commission could NOT be saved: ' + (err.code === 'permission-denied' ? 'publish the latest Firestore rules (productCommission), then edit the product and save again.' : err.message)); }
     }
+    const wasEdit = !!editingProductId;
     if (editingProductId) setEditingProductId(null);
     const wentPending = productData.status === 'pending';
 
     if (supplierName) { try { localStorage.setItem(LAST_SHOP_KEY, supplierName); } catch { /* ignore */ } }
     setNewProductForm(freshProductForm());
-    alert(wentPending ? 'Product saved. It is waiting for approval by the Owner or a Manager, then customers will see it.' : 'Product saved successfully!');
+    // after an edit, OK (or the auto close) takes you back to the product in the list you came from
+    showAlert(wentPending ? 'Product saved. It is waiting for approval by the Owner or a Manager, then customers will see it.' : 'Product saved successfully!', wasEdit ? () => backToProductList(productData.id) : undefined);
+  };
+
+  // The list a product edit was started from (Products, My Products, Team Stats...), to go back there after saving
+  const editReturnTabRef = useRef('products');
+  const backToProductList = (id) => {
+    setAdminTab(editReturnTabRef.current || 'products');
+    // wait for the list to show, then bring the edited product into view and flash it
+    let tries = 0;
+    const find = () => {
+      const el = document.getElementById(`prod-row-${id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.transition = 'box-shadow .3s'; el.style.boxShadow = 'inset 0 0 0 2px #D4AF37';
+        setTimeout(() => { el.style.boxShadow = ''; }, 2200);
+      } else if (tries++ < 15) setTimeout(find, 100);
+      else window.scrollTo(0, 0);
+    };
+    setTimeout(find, 50);
   };
 
   const startEditProduct = (prod) => {
     if (!canEditProduct(prod)) { alert('Only the Owner or the person who added this product can edit it.'); return; }
+    if (adminTab !== 'add-product') editReturnTabRef.current = currentView === 'admin' ? adminTab : 'products';
     // Older products without per-size stock: share the stock evenly so the admin can adjust it
     let sizeStock = {};
     if (hasSizeStock(prod)) {

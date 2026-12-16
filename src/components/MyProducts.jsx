@@ -26,7 +26,7 @@ export default function MyProducts({ products, loggedInUserEmail, isDarkMode, fo
       ) : (
         <div className="divide-y text-sm">
           {shown.map((p) => (
-            <div key={p.id} className="py-3 flex flex-wrap items-center gap-3">
+            <div key={p.id} id={`prod-row-${p.id}`} className="py-3 flex flex-wrap items-center gap-3">
               {p.image && <Img src={p.image} w={60} loading="lazy" alt="" className="w-12 h-12 object-cover rounded border shrink-0" />}
               <div className="flex-1 min-w-[10rem]">
                 <p className="font-semibold">{p.name}</p>
