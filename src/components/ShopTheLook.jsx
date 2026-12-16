@@ -6,6 +6,8 @@ import { lookOutProducts } from '../productsStore';
 import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
+import { WhatsAppIcon } from './WhatsAppButton';
+import { waOrderLink, waCartLines } from '../whatsappOrder';
 import { totalStock, hasSizeStock, orderedSizes, stockFor, stockForColor, productColors, imageFor, sizeFree, autoSize, lookSellIds } from '../data/catalog';
 
 // Home page "Shop the Look" (Classic theme, between the Men's and Women's rails). Models (looks/{id}, made in
@@ -254,6 +256,24 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     const n = addList(chosenList, false);
     if (n) { setMsg({ type: 'ok', text: `${n} piece${n === 1 ? '' : 's'} added to your cart. · কার্টে যোগ হয়েছে।` }); setChosen({}); }
   };
+  // WhatsApp order: the ticked pieces, else the whole look (in stock), with the colour / size picked so far
+  const waLook = () => {
+    const pieces = chosenList.length ? chosenList : inStock;
+    const items = pieces.map((x) => {
+      const pick = picks[x.id] || {};
+      const colors = productColors(x.p);
+      const color = pick.color || x.color || (colors.length === 1 ? colors[0] : '');
+      return { id: x.p.id, name: x.p.name, price: x.p.price, quantity: 1, selectedColor: color, selectedSize: sizeFree(x.p) ? '' : (pick.size || ''), category: x.p.category, gender: x.p.gender };
+    });
+    const discount = chosenList.length ? chosenOff : off;
+    const sum = items.reduce((n, it) => n + (Number(it.price) || 0), 0);
+    const lines = waCartLines(items);
+    lines.splice(1, 0, `Look: ${look.name || 'Shop the Look'}`);
+    return waOrderLink([
+      ...lines,
+      ...(discount > 0 ? [`${isCouple ? 'Couple look' : 'Full look'} ${pct}% off: -BDT ${discount}`, `Total: BDT ${sum - discount}`] : []),
+    ]);
+  };
   // the ring: each look sits at an angle from the middle; the far ones get smaller, softer and further back
   const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
   const ringOf = (k) => {
@@ -438,6 +458,13 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
               className="mt-2 w-full h-11 rounded-lg border-2 border-black text-sm font-bold uppercase tracking-wider hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-black flex items-center justify-center gap-2">
               Add selected ({chosenList.length}){chosenOff > 0 && <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-black text-[10px] normal-case tracking-normal">{pct}% off · Save {formatPrice(chosenOff)}</span>}
             </button>
+            {inStock.length > 0 && (
+              <a href={waLook()} target="_blank" rel="noopener noreferrer"
+                className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-[#25D366]/40 bg-[#25D366]/5 py-2.5 text-[12px] text-gray-600 hover:bg-[#25D366]/10 transition">
+                <span className="text-[#128C7E]"><WhatsAppIcon size={15} /></span>
+                <span>Order {chosenList.length ? `${chosenList.length} selected` : isCouple ? 'this couple look' : 'this look'} on <b className="text-[#128C7E]">WhatsApp</b></span>
+              </a>
+            )}
             {msg && <p className={`mt-2 text-xs flex items-center gap-1 ${msg.type === 'ok' ? 'text-green-600' : 'text-red-500'}`}>{msg.type === 'ok' && <Check size={13} />}{msg.text}</p>}
           </div>
         </aside>
