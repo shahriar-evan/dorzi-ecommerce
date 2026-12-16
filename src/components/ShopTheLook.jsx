@@ -154,9 +154,13 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
     const y = window.scrollY;
     window.__dorziLookOpen = true;
     window.history.pushState({ ...(window.history.state || {}), dorziLook: true }, '');
-    const onPop = () => { setFocus(false); [0, 60, 200].forEach((t) => setTimeout(() => window.scrollTo(0, y), t)); };
+    let home = false;
+    const onPop = () => { setFocus(false); if (!home) [0, 60, 200].forEach((t) => setTimeout(() => window.scrollTo(0, y), t)); };
+    // the header logo / HOME: close the look and let the page go to the top (no scroll back to the look)
+    const onHome = () => { home = true; if (window.history.state && window.history.state.dorziLook) window.history.back(); else setFocus(false); };
+    window.addEventListener('dorzi:home', onHome);
     window.addEventListener('popstate', onPop);
-    return () => { window.removeEventListener('popstate', onPop); setTimeout(() => { window.__dorziLookOpen = false; }, 0); };
+    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('dorzi:home', onHome); setTimeout(() => { window.__dorziLookOpen = false; }, 0); };
   }, [focus]);
   if (!shown.length) return null;
   const i = Math.min(at, shown.length - 1);
@@ -332,12 +336,13 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
             {focus && (
               <div className="absolute inset-0 bg-white z-[200] animate-[fadeIn_.3s_ease]">
                 <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <button type="button" onClick={unfocus} className="h-10 px-3.5 rounded-full bg-[#D4AF37] text-black text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow hover:opacity-90" aria-label="Back to all looks"><ArrowLeft size={16} /> Back</button>
+                  {/* name first, the gold Back under it (Evan 16 Dec 2026) */}
+                  <div className="relative z-10 flex flex-col items-start gap-2">
                     <div>
                     <p className="text-[11px] tracking-[0.3em] text-gray-500">LOOK {String(at + 1).padStart(2, '0')}</p>
                     <p className="text-xl font-bold">{look.name || 'The look'}</p>
                     </div>
+                    <button type="button" onClick={unfocus} className="h-10 px-3.5 rounded-full bg-[#D4AF37] text-black text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 shadow hover:opacity-90" aria-label="Back to all looks"><ArrowLeft size={16} /> Back</button>
                   </div>
                   <div className="flex items-center gap-2">
                     {onEdit && (
