@@ -57,7 +57,7 @@ const mix = (products, groups, limit = LIMIT, uploaded = null) => {
 // Background-free pictures: the built-in ones (src/data/cutouts.js, in that order) and the ones uploaded in the
 // Admin product form (Firestore "showcase"; an upload replaces the built-in picture, "off" hides it).
 const MIN_CUT = 4; // a rail switches to background-free pictures from this many
-const CUT_LIMIT = 25; // Admin can hang up to 25 pieces on a rail (Shop the Look → Hanger Look)
+const CUT_LIMIT = 50; // Admin can hang up to 50 pieces on a rail (Shop the Look → Hanger Look); 25 → 50 (Evan 17 Dec 2026)
 const railOf = (p) => {
   if (p.gender === 'Shoes' || p.category === 'Shoes') return 'shoes';
   if (p.gender === 'Women' && p.category !== 'Bags') return 'women';
@@ -109,7 +109,7 @@ const withBagPhoto = (p, uploaded) => {
   const up = uploaded && uploaded[String(p.id)];
   return up && up.image && !up.off ? { ...p, cutout: up.image, cutoutHanger: true, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null } : p;
 };
-// Bags: 14 best sellers, or more (up to 25) when Admin placed more pieces
+// Bags: 14 best sellers, or more (up to 50) when Admin placed more pieces
 const bagLimit = (products, uploaded) => Math.min(CUT_LIMIT, Math.max(LIMIT,
   products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p) && !isOff(p, uploaded) && pinOf(p, uploaded) > 0).length));
 // the Bags rail: best sellers (+ placed ones) with their hang photo, plus each colour that has its own photo
