@@ -254,7 +254,7 @@ export const phoneKey = (p) => cleanPhone(p).replace(/^[+]/, '').replace(/^880/,
 export const emailKey = (e) => String(e || '').trim().toLowerCase();
 
 // Admin shops: the markup limits live in ./priceCheck.js (the server uses them too)
-export { maxMarkupFor, shopPriceClamp } from './priceCheck.js';
+export { maxMarkupFor, shopPriceClamp, shopOldPrice, shopAutoOldPrice } from './priceCheck.js';
 
 // Which collection a product belongs to (same rule as the home page cards and the menu)
 export const SHOP_COLLECTIONS = [

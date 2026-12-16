@@ -11,7 +11,7 @@ import { getAdminStatus, watchAdminAccess, MAX_COMMISSION } from './adminAuth';
 import { watchShop, watchMyShop, watchShopOwners, SLUG_RE, resolveShopKey, shopLinkKey, turnShopOn, setMyShopLive, noteShopVisit } from './shops';
 import { touchSellerSeen, watchMySeller, sellerStatus } from './sellers';
 import { isReservedLink, ROOT_LINK_RE } from './data/reservedLinks';
-import { shopPriceClamp, productInCollection, WHATSAPP_NUMBER } from './data/shopConfig';
+import { shopPriceClamp, shopOldPrice, productInCollection, WHATSAPP_NUMBER } from './data/shopConfig';
 import { serverTimestamp } from 'firebase/firestore';
 import { readSendMoneyDraft, clearSendMoneyDraft } from './data/sendMoneyDraft';
 import { placeOrder, watchOrders, cancelMyOrder } from './orders';
@@ -202,7 +202,7 @@ export default function App() {
   const storefrontProducts = shopLoading ? [] : shopCtx
     ? shopProducts.filter((p) => shopCtx.items && shopCtx.items[String(p.id)] !== undefined && (!shopVisible || shopVisible.has(String(p.id)))).map((p) => {
         const price = shopPriceClamp(p.price, shopCtx.items[String(p.id)], p);
-        return { ...p, price, basePrice: p.price, originalPrice: p.originalPrice > price ? p.originalPrice : 0 };
+        return { ...p, price, basePrice: p.price, originalPrice: shopOldPrice(p, price, (shopCtx.oldPrices || {})[String(p.id)]) };
       })
     : shopProducts;
   // Shop the Look on a shop link: Premium (feature "looks") shows Dorzi's looks; pieces the shop did not add are sold at the

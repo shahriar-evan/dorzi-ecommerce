@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 import { watchMyShop, watchMyShops, watchAllShops, watchShopOwners, createShop, saveShopItems, saveShopName, shopNameTaken, setShopActive, isPendingShop, acceptShop, rejectShop, shopLinkKey, cleanHandle, HANDLE_RE, handleTaken, setShopHandle, nextHandleChange, setMyShopLive } from '../shops';
 import { askConfirm } from './AlertCenter';
 import { WHATSAPP_NUMBER } from '../data/shopConfig';
-import { shopPriceClamp, SHOP_COLLECTIONS, productInCollection, suggestedPriceFor } from '../data/shopConfig';
+import { shopPriceClamp, shopOldPrice, shopAutoOldPrice, SHOP_COLLECTIONS, productInCollection, suggestedPriceFor } from '../data/shopConfig';
 import { flatSubCategories, subLabel } from '../data/catalog';
 import { watchPlans, watchMySubscription } from '../storeSettings';
 import { normalizePlans, toMillis, SHOP_MAX_ITEMS, effectiveTier, TIER_LABEL, basicCharging, basicDue, basicPrice, planPrice, visibleShopIds } from '../data/priceCheck';
@@ -120,10 +120,19 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
 
   // the saved shop as an editable draft: loaded once per shop, again after Discard
   const draftFrom = (s) => { const d = {}; Object.entries((s && s.items) || {}).forEach(([id, p]) => { d[id] = String(p); }); return d; };
+  // the seller's own old prices (crossed out on the shop page); empty = automatic (Dorzi's old price + the seller's markup)
+  const oldFrom = (s) => { const d = {}; Object.entries((s && s.oldPrices) || {}).forEach(([id, v]) => { d[id] = String(v); }); return d; };
+  const [oldDraft, setOldDraft] = useState({});
+  // what is saved: only products in the shop that have a typed old price (a whole number, 0 = no old price)
+  const oldOut = (items, od) => {
+    const o = {};
+    Object.keys(od).sort().forEach((id) => { const t = String(od[id] ?? '').trim(); if (items[id] !== undefined && t !== '' && isFinite(Number(t)) && Number(t) >= 0) o[id] = Math.round(Number(t)); });
+    return o;
+  };
   const [loadedFor, setLoadedFor] = useState('');
   useEffect(() => {
     if (shop && loadedFor !== shop.slug) {
-      setDraft(draftFrom(shop)); setName(shopDisplayName(shop) || shop.name || ''); setHandleDraft(shop.handle || ''); setExtras(shopExtrasOf(shop)); setLoadedFor(shop.slug);
+      setDraft(draftFrom(shop)); setOldDraft(oldFrom(shop)); setName(shopDisplayName(shop) || shop.name || ''); setHandleDraft(shop.handle || ''); setExtras(shopExtrasOf(shop)); setLoadedFor(shop.slug);
     }
   }, [shop, loadedFor]);
 
@@ -146,6 +155,7 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
     JSON.stringify(extras) !== JSON.stringify(shopExtrasOf(shop))
     || Object.keys(draft).length !== Object.keys(savedItems).length
     || Object.entries(draft).some(([id, v]) => savedItems[id] === undefined || Number(v) !== Number(savedItems[id]))
+    || JSON.stringify(oldOut(draft, oldDraft)) !== JSON.stringify((shop && shop.oldPrices) || {})
   );
   useEffect(() => { if (onDirtyChange) onDirtyChange(dirty); }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (onDirtyChange) onDirtyChange(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -316,7 +326,12 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
       const FIELD_FEATURE = { tagline: 'tagline', contactUrl: 'tagline', about: 'about', socialLinks: 'social', brandColor: 'brandColor', announcement: 'announcement', pinnedItems: 'pinned' };
       const keys = Object.keys(FIELD_FEATURE).filter((k) => feat[FIELD_FEATURE[k]]);
       const changes = Object.fromEntries(keys.filter((k) => JSON.stringify(ex[k]) !== JSON.stringify(before[k])).map((k) => [k, ex[k]]));
+      const oldPrices = oldOut(items, oldDraft);
+      // an old price at or below the shop price is kept but never shown (shopOldPrice hides it)
+      // sent only when it changed (an unchanged shop never needs the newer rules)
+      if (JSON.stringify(oldPrices) !== JSON.stringify(shop.oldPrices || {})) changes.oldPrices = oldPrices;
       await saveShopItems(shop.slug, null, items, { ...(isOwner ? { planExempt: true } : {}), ...changes });
+      setOldDraft(Object.fromEntries(Object.entries(oldPrices).map(([k, v]) => [k, String(v)])));
       setExtras(ex);
       setDraft(draftFrom({ items })); // what was really saved (products no longer for sale drop out)
       setMsg({ type: 'ok', text: 'Saved. Your shop link now shows these products and prices.' });
@@ -745,6 +760,24 @@ export default function MyShop({ part = 'all', view = 'all', readOnly = false, a
                           <div className="w-full sm:w-auto sm:text-right pl-8 sm:pl-0">
                             <input type="number" inputMode="numeric" className={`${inputCls} w-full sm:w-28 sm:text-right !text-sm !rounded-lg`} value={draft[p.id]} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))} aria-label={`Your price for ${p.name}`} />
                             <p className={`mt-1 ${val < p.price ? 'text-red-500' : 'text-green-600'}`}>{val < p.price ? 'Below store price' : `Your earning ${formatPrice(Math.max(0, val - p.price))} per piece`}</p>
+                            {(() => {
+                              const auto = shopAutoOldPrice(p, val);
+                              const typed = oldDraft[p.id] ?? '';
+                              const shown = shopOldPrice(p, val, typed);
+                              return (
+                                <div className="mt-2 sm:ml-auto sm:max-w-[16rem] text-left sm:text-right">
+                                  <label className="block text-[11px] text-gray-500">Old price (crossed out) · পুরনো দাম</label>
+                                  <input type="number" inputMode="numeric" min="0" className={`${inputCls} w-full sm:w-28 sm:text-right !text-sm !rounded-lg mt-1`} value={typed} placeholder={auto > val ? `Auto ${auto}` : 'None'}
+                                    onChange={(e) => setOldDraft((d) => ({ ...d, [p.id]: e.target.value }))} aria-label={`Old price for ${p.name}`} />
+                                  <p className="mt-1 text-gray-500 leading-snug">
+                                    {shown > 0
+                                      ? <>Customers see <span className="line-through">{formatPrice(shown)}</span> {formatPrice(val)} ({Math.round((shown - val) / shown * 100)}% OFF)</>
+                                      : String(typed).trim() !== '' && Number(typed) > 0 && Number(typed) <= val ? <span className="text-amber-600">Not shown: lower than your price</span> : 'No old price shown'}
+                                    {String(typed).trim() === '' ? (auto > val ? ' · automatic' : '') : <> · <button type="button" className="text-[#B8921F] font-semibold hover:underline" onClick={() => setOldDraft((d) => { const n = { ...d }; delete n[p.id]; return n; })}>Auto</button></>}
+                                  </p>
+                                </div>
+                              );
+                            })()}
                             {val > sug && <p className="mt-1 sm:max-w-[16rem] sm:ml-auto text-left sm:text-right text-amber-600 leading-snug">⚠ Above Dorzi's suggested price. Sell at {formatPrice(sug)} ({formatPrice(sug - p.price)} profit): more sales and easier marketing.<br /><span lang="bn">⚠ সাজেস্টেড দামের বেশি। {formatPrice(sug)}-এ ({formatPrice(sug - p.price)} লাভ রেখে) বিক্রি করুন: বিক্রিও বাড়বে, মার্কেটিংও ভালো হবে।</span></p>}
                           </div>
                         )}

@@ -14,6 +14,19 @@ export const shopPriceClamp = (base, wanted, product) => {
   if (!isFinite(w)) return b;
   return Math.max(b, Math.round(w));
 };
+// The crossed-out "old price" on a shop page (Evan 16 Dec 2026). Automatic: Dorzi's old price moves up by the seller's
+// markup (Dorzi 990 / old 1190, seller 1190 -> old 1390). The seller can type their own (custom); 0 = no old price.
+// Shown only when it is higher than the shop price. product: { price, originalPrice }.
+export const shopAutoOldPrice = (product, shopPrice) => {
+  const base = Number(product && product.price) || 0;
+  const old = Number(product && product.originalPrice) || 0;
+  return old > base ? Math.round(old + (Number(shopPrice) || base) - base) : 0;
+};
+export const shopOldPrice = (product, shopPrice, custom) => {
+  const c = custom === undefined || custom === null || custom === '' ? NaN : Number(custom);
+  const v = isFinite(c) ? Math.round(c) : shopAutoOldPrice(product, shopPrice);
+  return v > Number(shopPrice) ? v : 0;
+};
 
 // ---------------------------------------------------------------------------
 // Shop plans: Free = up to freeLimit products shown, Paid = all of them for periodDays. The Owner edits these numbers

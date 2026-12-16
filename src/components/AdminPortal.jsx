@@ -717,7 +717,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                                     {row('Collection', catLabel(p))}
                                     {row('Also shown in', Array.isArray(p.alsoShowIn) && p.alsoShowIn.length ? p.alsoShowIn.map(k => { const pl = allPlaces().find(x => x.key === k); return pl ? pl.label : (k === 'Men' ? "Men's Jacket" : "Women's Ladies Jacket"); }).join(', ') : '')}
                                     {row('Selling price', formatPrice(p.price))}
-                                    {row('Old price', p.originalPrice ? `${formatPrice(p.originalPrice)}${disc ? ` (-${disc}%)` : ''}` : '')}
+                                    {row('Old price', p.originalPrice ? `${formatPrice(p.originalPrice)}${disc ? ` (-${disc}%)` : ' (not shown: not above the price)'}` : '')}
                                     {row('Stock text', p.stockText)}
                                     {row('Total stock', `${totalStock(p)} units`)}
                                     {row('Sold so far', p.sold ? `${p.sold} pcs` : '')}
@@ -903,7 +903,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                       {(() => {
                         const o = parseFloat(newProductForm.originalPrice), pr = parseFloat(newProductForm.price);
                         if (!o) return <p className="text-[11px] text-gray-400 mt-1">Leave empty for no discount badge.</p>;
-                        if (!pr || o <= pr) return <p className="text-[11px] text-red-500 mt-1">Old price must be higher than the selling price.</p>;
+                        if (!pr || o <= pr) return <p className="text-[11px] text-amber-600 mt-1">Not shown: the old price is not higher than the selling price, so customers see no crossed-out price or % OFF. Sellers' shops show none either, unless a seller types their own.</p>;
                         return <p className="text-[11px] text-green-600 font-semibold mt-1">Customers will see -{Math.round((1 - pr / o) * 100)}% OFF (save {formatPrice(o - pr)})</p>;
                       })()}
                     </div>
