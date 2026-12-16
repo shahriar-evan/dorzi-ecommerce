@@ -3,6 +3,7 @@ import Img from './Img';
 import { ArrowLeft, ArrowRight, Check, Pause, Play, X } from 'lucide-react';
 import { watchLooks, getLookColor, tryLookColor, lookWho } from '../looks';
 import { lookOutProducts } from '../productsStore';
+import { loadShowcase, showcaseNow, lookLimit } from '../showcaseStore';
 import { lookOffPercent } from '../data/priceCheck';
 import { auth, googleProvider } from '../firebase';
 import { googleSignIn } from '../googleSignIn';
@@ -76,6 +77,9 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   const [looks, setLooks] = useState(cache);
   useEffect(() => watchLooks((l) => { cache = l; setLooks(l); }), []);
   // sold-out pieces stay in their look with the same numbers: a product the stock check hid comes from lookOutProducts()
+  // Admin → Shop the Look → Character Look: No limit / 25 looks per section (showcase ~look-<who>)
+  const [limits, setLimits] = useState(showcaseNow());
+  useEffect(() => { let on = true; loadShowcase().then((u) => { if (on) setLimits(u); }).catch(() => {}); return () => { on = false; }; }, []);
   const [gone, setGone] = useState([]);
   useEffect(() => { let on = true; lookOutProducts().then((l) => { if (on) setGone(l); }); return () => { on = false; }; }, []);
   const byId = useMemo(() => ({ ...Object.fromEntries(gone.map((p) => [String(p.id), p])), ...Object.fromEntries(products.map((p) => [String(p.id), p])) }), [products, gone]);
@@ -84,9 +88,9 @@ export default function ShopTheLook({ products = [], formatPrice, addToCart, ope
   // couple looks (a man + a woman, 15% off) in their own section (who 'couple')
   const listOf = (k) => (looks || []).filter((l) => l.active && lookWho(l) === k)
     .map((l) => { const sell = lookSellIds(l.items, byId); return { ...l, sellN: sell.length, pieces: l.items.map((it, i) => ({ ...it, n: i + 1, p: byId[it.id] })).filter((x) => x.p && sell.includes(String(x.id))).map((x, k) => ({ ...x, n: k + 1 })) }; })
-    .filter((l) => l.pieces.length > 0);
-  const own = useMemo(() => listOf(who), [looks, byId, who]); // eslint-disable-line react-hooks/exhaustive-deps
-  const couples = useMemo(() => listOf('couple'), [looks, byId]); // eslint-disable-line react-hooks/exhaustive-deps
+    .filter((l) => l.pieces.length > 0).slice(0, lookLimit(limits, k));
+  const own = useMemo(() => listOf(who), [looks, byId, who, limits]); // eslint-disable-line react-hooks/exhaustive-deps
+  const couples = useMemo(() => listOf('couple'), [looks, byId, limits]); // eslint-disable-line react-hooks/exhaustive-deps
   // who 'couple' = its own section below Bags (id couple-looks); Men's / Women's sections show only their own looks,
   // with a "Couple" tab that scrolls down to that section
   const isCoupleSection = who === 'couple';

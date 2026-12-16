@@ -106,18 +106,22 @@ export async function setRailOff(id, off, by = "") {
 // Bags rail: show every bag side-on (turns to the front on hover / tap) or front only. Kept in showcase/~bags (hanger = side ON),
 // so the existing showcase rules cover it (no product has that id).
 export const BAG_SIDE_DOC = "~bags";
-// Rail limits (Evan 17 Dec 2026): Men / Women / Bags rails show every piece unless the Owner sets a limit in
-// Admin → Shop the Look → Hanger Look. Kept in a showcase doc's "pin" (no rules change): 0 / missing = no limit.
-export const RAIL_LIMIT_DOC = { Men: "~rail-men", Women: "~rail-women", Bags: "~rail-bags" };
-export const railLimit = (uploaded, col) => {
-  const d = uploaded && RAIL_LIMIT_DOC[col] && uploaded[RAIL_LIMIT_DOC[col]];
-  const n = Number(d && d.pin) || 0;
-  return n > 0 ? n : Infinity;
-};
-export async function saveRailLimit(col, n, by = "") {
+// Limits (Evan 17 Dec 2026): the Men / Women / Bags rails, the Shoes wheel and the Character looks (men / women /
+// couple) show everything unless a limit is picked in Admin → Shop the Look (LimitPicker). Kept in a showcase doc's
+// "pin" (fits the showcase rules, no rules change): 0 / missing = no limit.
+export const RAIL_LIMIT_DOC = { Men: "~rail-men", Women: "~rail-women", Bags: "~rail-bags", Shoes: "~rail-shoes" };
+export const LOOK_LIMIT_DOC = { men: "~look-men", women: "~look-women", couple: "~look-couple" };
+export const RAIL_LIMIT_OPTIONS = { Men: [50, 100], Women: [50, 100], Bags: [50, 100], Shoes: [25, 50] };
+export const LOOK_LIMIT_OPTIONS = [25];
+const limitIn = (uploaded, id) => { const n = Number(id && uploaded && uploaded[id] && uploaded[id].pin) || 0; return n > 0 ? n : Infinity; };
+export const railLimit = (uploaded, col) => limitIn(uploaded, RAIL_LIMIT_DOC[col]);
+export const lookLimit = (uploaded, who) => limitIn(uploaded, LOOK_LIMIT_DOC[who]);
+export async function saveLimitDoc(id, n, by = "") {
   const v = Math.max(0, Math.min(999, Math.round(Number(n) || 0)));
-  await setDoc(doc(db, "showcase", RAIL_LIMIT_DOC[col]), { pin: v, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });
+  await setDoc(doc(db, "showcase", id), { pin: v, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });
 }
+export const saveRailLimit = (col, n, by) => saveLimitDoc(RAIL_LIMIT_DOC[col], n, by);
+export const saveLookLimit = (who, n, by) => saveLimitDoc(LOOK_LIMIT_DOC[who], n, by);
 export const bagSideOn = (uploaded) => !!(uploaded && uploaded[BAG_SIDE_DOC] && uploaded[BAG_SIDE_DOC].hanger);
 export async function setBagSide(on, by = "") {
   await setDoc(doc(db, "showcase", BAG_SIDE_DOC), { hanger: !!on, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });
