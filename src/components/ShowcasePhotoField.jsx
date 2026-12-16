@@ -208,6 +208,10 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   const [aiBusy, setAiBusy] = useState(null); // { view, at } while the AI works
   const [aiRes, setAiRes] = useState({}); // { front, side, clean }: each finished picture stays until used / discarded
   const [aiFrom, setAiFrom] = useState({}); // { view: the colour of the photo it was made from }
+  // the colour of the AI front that went into THIS piece's FRONT slot: a side made from that colour belongs here too
+  // (Evan 16 Dec 2026: the White & Navy front went to the empty main slot, then its side was sent to a White & Navy piece that has no front)
+  const [mainFrom, setMainFrom] = useState(null);
+  const otherColour = (v) => (onAiForColor && aiFrom[v] && aiFrom[v] !== color && aiFrom[v] !== mainFrom && shown && shown.src ? aiFrom[v] : null);
   const [aiErr, setAiErr] = useState(null); // { error, code, provider }
   const [secs, setSecs] = useState(0);
   useEffect(() => {
@@ -246,8 +250,13 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     const cut = aiRes[view];
     if (!cut) return;
     // made from another colour's photo: it goes to that colour's piece (saved there), not this one
-    const other = onAiForColor && aiFrom[view] && aiFrom[view] !== color && shownRef.current && shownRef.current.src ? aiFrom[view] : null;
-    if (other) { await onAiForColor(other, view === 'side' ? 'side' : 'front', cut); dropAi(view); return; }
+    const other = onAiForColor && aiFrom[view] && aiFrom[view] !== color && aiFrom[view] !== mainFrom && shownRef.current && shownRef.current.src ? aiFrom[view] : null;
+    if (other) {
+      try { await onAiForColor(other, view === 'side' ? 'side' : 'front', cut); dropAi(view); return; } catch (ex) {
+        // a side whose colour has no piece of its own yet (its front went into this FRONT slot before a reload): it goes to this SIDE slot
+        if (!(view === 'side' && /no front photo/.test(ex.message || ''))) throw ex;
+      }
+    }
     const as = view === 'side' ? 'side' : 'front';
     const cur = (await editable()) || { image: null, side: null, hanger: false, extra: [] };
     if (as === 'side' && !cur.image) throw new Error('Confirm the front photo first, then the side.');
@@ -257,6 +266,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     change(as === 'side'
       ? { ...cur, side: cut, extra }
       : { ...cur, image: cut, extra, hanger: kind !== 'shoe' && view !== 'clean' ? true : cur.hanger });
+    if (as === 'front') setMainFrom(aiFrom[view] || null);
     dropAi(view);
   };
 
@@ -384,13 +394,13 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                 <p className="mt-1 text-[10px] font-semibold uppercase text-gray-500">{v === 'clean' ? 'AI photo' : `AI ${v}`}</p>
               </div>
               <div className="flex flex-col gap-2 text-xs">
-                {onAiForColor && aiFrom[v] && aiFrom[v] !== color && shown && shown.src
+                {otherColour(v)
                   ? <span className="font-semibold text-[#9A7A1A] dark:text-[#D4AF37]">Made from the {aiFrom[v]} photo: Confirm saves it as the {aiFrom[v]} piece on the rail (its own place; this one stays as it is).</span>
                   : <span className="text-gray-500">{v === 'clean' ? 'Background removed by AI.' : `AI ${v} photo, background removed.`} Does it match the real product? Confirm puts it in the {v === 'side' ? 'SIDE' : 'FRONT'} box above (the photo that was there moves to More photos).</span>}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={() => useAi(v)}
                     title={v === 'side' ? 'Puts this picture in the SIDE slot' : 'Puts this picture in the FRONT slot'}
-                    className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm{v === 'clean' ? '' : ` ${v}`}{onAiForColor && aiFrom[v] && aiFrom[v] !== color && shown && shown.src ? ` · ${aiFrom[v]}` : ''}</button>
+                    className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm{v === 'clean' ? '' : ` ${v}`}{otherColour(v) ? ` · ${aiFrom[v]}` : ''}</button>
                   <button type="button" disabled={!!aiBusy} onClick={() => makeAi(v)} className="rounded border border-gray-300 px-3 py-2 disabled:opacity-50">Try again</button>
                   <button type="button" onClick={() => { dropAi(v); setConfirmErr(null); }} className="px-3 py-2 text-gray-500 hover:underline">Discard</button>
                 </div>
