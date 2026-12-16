@@ -281,11 +281,23 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   const pickFree = (v) => { freeView.current = v; if (freeRef.current) { freeRef.current.value = ''; freeRef.current.click(); } };
   const onFreeFile = async (e) => {
     const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const v = freeView.current;
+    if (f) await applyFreeBlob(freeView.current, f);
+  };
+  // Paste (Evan 17 Dec 2026): in Gemini right-click the picture → Copy image, then Paste front / side here
+  const pasteFree = async (v) => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        const type = it.types.find((t) => t.startsWith('image/'));
+        if (type) { await applyFreeBlob(v, await it.getType(type)); return; }
+      }
+      setFreeMsg('No picture on the clipboard: in Gemini right-click the picture → Copy image, then press Paste again.');
+    } catch (ex) { setFreeMsg('The browser did not allow reading the clipboard: press Allow when it asks, or use Upload.'); }
+  };
+  const applyFreeBlob = async (v, f) => {
     setFreeMsg('Removing the background…');
     try {
-      const url = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Could not read the file.')); r.readAsDataURL(f); });
+      const url = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Could not read the picture.')); r.readAsDataURL(f); });
       const cut = await keyBgToShowcase(url);
       setAiRes((r) => ({ ...r, [v]: cut }));
       setAiFrom((r) => ({ ...r, [v]: sourceNames[source] || null }));
@@ -617,7 +629,11 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                       {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Copy {v === 'clean' ? '' : v} prompt</button>)}
                     </span>
                   </li>
-                  <li>Download Gemini's picture, then drop it here (the green background is removed here):
+                  <li>In Gemini right-click the picture → <b>Copy image</b>, then:
+                    <span className="ml-1 inline-flex flex-wrap gap-1">
+                      {views.map((v) => <button key={v} type="button" onClick={() => pasteFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Paste {v === 'clean' ? 'picture' : v}</button>)}
+                    </span>
+                    <span className="block">or download it and upload (the green background is removed here):</span>
                     <span className="ml-1 inline-flex flex-wrap gap-1">
                       {views.map((v) => <button key={v} type="button" onClick={() => pickFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Upload {v === 'clean' ? 'picture' : v}</button>)}
                     </span>
