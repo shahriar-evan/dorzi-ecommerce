@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { imageFileToDataURL } from '../utils/imageUpload';
 import { transparentShowcase } from '../utils/showcaseImage';
 import MorePhotos from './MorePhotos';
@@ -8,6 +8,13 @@ import MorePhotos from './MorePhotos';
 // onMakeFirst(color): move that color to the front, so its photo becomes the main photo the shop shows first
 // onDeleteColor(color): "Delete colour" takes the whole colour off the product (photos, stock, supplier link)
 export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}, onGalleryChange, isDarkMode, onTransparent, onMakeFirst, onDeleteColor }) {
+  const [zoom, setZoom] = useState(''); // double-click a photo: shown big on top of the page (Esc / click closes)
+  useEffect(() => {
+    if (!zoom) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setZoom(''); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
   if (!colors.length) return null;
   const set = (color, url) => {
     const next = { ...value };
@@ -23,12 +30,12 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
       </div>
       {colors.map((c) => (
         <div key={c} className="space-y-2">
-          <Row color={c} url={value[c] || ''} set={set} isDarkMode={isDarkMode} onTransparent={onTransparent}
+          <Row color={c} url={value[c] || ''} set={set} onOpen={setZoom} isDarkMode={isDarkMode} onTransparent={onTransparent}
             main={c === mainColor} onMakeFirst={onMakeFirst && value[c] ? () => { if (c !== mainColor) onMakeFirst(c); } : null}
             onDelete={onDeleteColor && colors.length > 1 ? () => onDeleteColor(c) : null} />
           {onGalleryChange && (
             <div className="pl-[68px]">
-              <MorePhotos compact max={5} title={`More ${c} photos`} value={gallery[c] || []} isDarkMode={isDarkMode} onTransparent={onTransparent}
+              <MorePhotos compact max={5} onOpen={setZoom} title={`More ${c} photos`} value={gallery[c] || []} isDarkMode={isDarkMode} onTransparent={onTransparent}
                 onChange={(list) => { const next = { ...gallery }; if (list.length) next[c] = list; else delete next[c]; onGalleryChange(next); }}
                 onMakeMain={(i) => {
                   // ★ Main: this extra photo becomes the color's photo, the old color photo moves into its place
@@ -43,11 +50,17 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
           )}
         </div>
       ))}
+      {zoom && (
+        <div role="dialog" aria-label="Photo" onClick={() => setZoom('')} className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 cursor-zoom-out">
+          <img src={zoom} alt="" className="max-h-[90vh] max-w-[90vw] object-contain rounded bg-white" />
+          <button type="button" onClick={() => setZoom('')} aria-label="Close" className="absolute right-4 top-4 h-10 w-10 rounded-full bg-white text-black text-xl font-bold shadow">×</button>
+        </div>
+      )}
     </div>
   );
 }
 
-function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeFirst = null, onDelete = null }) {
+function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeFirst = null, onDelete = null, onOpen = null }) {
   const file = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -63,7 +76,7 @@ function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeF
   };
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {url ? <img src={url} alt={color} className="w-14 h-14 object-cover rounded border border-gray-300" /> : <div className="w-14 h-14 rounded border border-dashed border-gray-400 flex items-center justify-center text-[10px] text-gray-500">No photo</div>}
+      {url ? <img src={url} alt={color} onDoubleClick={onOpen ? () => onOpen(url) : undefined} title={onOpen ? 'Double-click to see it big' : undefined} className="w-14 h-14 object-cover rounded border border-gray-300 cursor-zoom-in" /> : <div className="w-14 h-14 rounded border border-dashed border-gray-400 flex items-center justify-center text-[10px] text-gray-500">No photo</div>}
       <span className="text-xs font-semibold w-24">{color}
         {/* ticked = this colour's photo is shown first; tick another colour to move it to the front (one is always ticked) */}
         {onMakeFirst && (
