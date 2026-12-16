@@ -44,7 +44,8 @@ const keep = (bg) => 'Keep the exact same product: same colours, fabric, pattern
 const SIDE_HOOK = 'Only the garment turns to the side: the hanger hook at the very top looks exactly as in a straight front photo, '
   + 'a thin metal question-mark hook seen flat with its curve fully visible, standing perfectly upright and centred directly above the collar. '
   + 'The hanger and the garment hang perfectly straight and vertical, not tilted, leaning, swinging or twisted. ';
-const NO_RAIL = 'Only the hanger and its hook: no clothing rail, rod, bar, pipe, rope or line above or behind the hanger (the shop draws its own rail). ';
+const NO_RAIL = 'Only the hanger and its hook: no clothing rail, rod, bar, pipe, rope or line above or behind the hanger (the shop draws its own rail). '
+  + 'Remove every hang tag, price tag, paper label, card, string, sticker or pin that hangs on or is attached to the garment in the photo; the inside neck label stays. ';
 const LONG = 'The garment hangs straight down under its own weight and is shown at its FULL length: the shoulders on the hanger at the top, '
   + 'the whole body falling down to the bottom hem, which is completely inside the picture. Do not crop, shorten, fold, tuck or bunch up any part. '
   + 'Sleeves hang down along the sides. If the set has a matching scarf / hijab / niqab, drape it over the hanger and shoulders as in the photo, hanging naturally, '

@@ -261,6 +261,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
         + 'a thin question-mark hook seen flat with its curve fully open to the camera, perfectly upright and centred above the collar (never seen edge-on as a thin line)'
         : 'hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly';
     return `Show this exact same ${what} ${angle}. Keep the exact same colours, fabric, pattern and every detail; do not add or change any text or logo. `
+      + 'Remove every hang tag, price tag, paper label, card, string, sticker or pin that hangs on or is attached to the product in the photo; the inside neck label stays. '
       + 'No person, no mannequin, no rail, no props. Solid flat pure green (#00FF00) background, no shadow. Photorealistic e-commerce product photo.';
   };
   const copyFree = async (v) => {
