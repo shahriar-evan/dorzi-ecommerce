@@ -113,7 +113,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
   const [opBusy, setOpBusy] = React.useState({});
   const [subOpen, setSubOpen] = React.useState(false); // product form: Sub Category drop-down open
   const stockOp = async (op, p) => {
-    if (op === 'hide' && !(await askConfirm(`Take "${p.name}" off the website? It comes back when someone approves it.`))) return;
+    if (op === 'hide' && !(await askConfirm(`Take "${p.name}" off the website? When every colour is out at the supplier, it comes back by itself once the supplier has it again (or Approve puts it back).`))) return;
     const k = `${op}:${p.id}`;
     setOpBusy((m) => ({ ...m, [k]: true }));
     try { await callStock(op, p.id); } catch (err) { alert(err.message); }
@@ -128,10 +128,11 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
   const partOut = (p) => outColours(p).length > 0 && p.status === 'approved' && !backColours(p).length && !canHide(p);
   const [hidePick, setHidePick] = React.useState({});
   const pickedIds = Object.keys(hidePick).filter((id) => hidePick[id] && products.some((p) => String(p.id) === id && canHide(p)));
-  const hideMany = async () => {
-    const list = products.filter((p) => pickedIds.includes(String(p.id)));
+  // all = "Hide all from website": every product in the list now that has nothing left to sell
+  const hideMany = async (all = false) => {
+    const list = all === true ? shownProducts.filter(canHide) : products.filter((p) => pickedIds.includes(String(p.id)));
     if (!list.length) return;
-    if (!(await askConfirm(`Take ${list.length} product${list.length === 1 ? '' : 's'} off the website? They come back when someone approves them.`, { danger: true, confirmText: `Hide ${list.length}` }))) return;
+    if (!(await askConfirm(`Take ${list.length} product${list.length === 1 ? '' : 's'} off the website? Each comes back by itself when the supplier has it again (or Approve puts it back).`, { danger: true, confirmText: `Hide ${list.length}` }))) return;
     let done = 0; const failed = [];
     for (const p of list) {
       setStockBusy(`hide:${p.id}`); setStockMsg(`Hiding ${done + 1} of ${list.length}…`);
@@ -590,7 +591,9 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                     <div className="w-full flex flex-wrap items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/5 p-2.5">
                       <button type="button" onClick={() => setHidePick(Object.fromEntries(shownProducts.filter(canHide).map((p) => [String(p.id), true])))} className="px-3 py-1.5 rounded border border-gray-400 font-semibold">Select all ({shownProducts.filter(canHide).length})</button>
                       {pickedIds.length > 0 && <button type="button" onClick={() => setHidePick({})} className="px-2 py-1.5 underline text-gray-500">Clear</button>}
-                      <button type="button" disabled={!pickedIds.length || !!stockBusy} onClick={hideMany} className="ml-auto px-4 py-1.5 rounded bg-red-600 text-white font-bold disabled:opacity-40">Hide selected ({pickedIds.length})</button>
+                      <button type="button" disabled={!pickedIds.length || !!stockBusy} onClick={() => hideMany()} className="ml-auto px-4 py-1.5 rounded border border-red-600 text-red-600 font-bold disabled:opacity-40">Hide selected ({pickedIds.length})</button>
+                      <button type="button" disabled={!!stockBusy} onClick={() => hideMany(true)} className="px-4 py-1.5 rounded bg-red-600 text-white font-bold transition hover:bg-red-700 active:scale-95 disabled:opacity-40">Hide all from website ({shownProducts.filter(canHide).length})</button>
+                      <p className="w-full text-[11px] text-gray-500">Hidden products come back on the website by themselves when the supplier has them again (nightly stock check).</p>
                     </div>
                   )}
                   {stockMsg && <p className="w-full text-gray-500">{stockMsg}</p>}
