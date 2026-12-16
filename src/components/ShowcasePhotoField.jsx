@@ -247,7 +247,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   const freePrompt = (v) => {
     const what = kind === 'shoe' ? 'shoe' : (kind === 'bag' ? 'bag' : 'garment');
     const angle = v === 'clean' ? 'exactly as it is in the photo, same angle'
-      : v === 'side' ? 'hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, the front (collar / buttons) pointing to the RIGHT, the hanger hook standing straight up'
+      : v === 'side' ? 'hanging on a simple wooden clothes hanger, turned a FULL 90 degrees: an exact side profile, like a shirt on a shop rail seen from the end of the rail. '
+        + 'Only ONE sleeve and the side seam face the camera; the garment looks narrow, as thin as its side; the front and the buttons are NOT visible except the collar edge pointing to the RIGHT. '
+        + 'Not a three-quarter view, not turned at an angle. The hanger is seen edge-on as a thin line under a straight upright hook'
         : 'hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly';
     return `Show this exact same ${what} ${angle}. Keep the exact same colours, fabric, pattern and every detail; do not add or change any text or logo. `
       + 'No person, no mannequin, no rail, no props. Solid flat pure green (#00FF00) background, no shadow. Photorealistic e-commerce product photo.';
