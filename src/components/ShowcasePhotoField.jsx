@@ -66,6 +66,14 @@ export function aiKind(p = {}, shoes = false) {
   return 'garment';
 }
 
+// Free way buttons (Evan 17 Dec 2026): bigger, lift on hover, press-in on click / touch
+const FREE_BTN = 'inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold tracking-wide transition-all duration-200 ease-out select-none '
+  + 'hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-400 focus-visible:ring-offset-2 '
+  + 'disabled:pointer-events-none disabled:opacity-50';
+const FREE_OUT = FREE_BTN + ' border-2 border-green-600 bg-white text-green-700 shadow-sm hover:bg-green-600 hover:text-white hover:shadow-[0_6px_16px_-4px_rgba(22,163,74,0.55)] active:bg-green-700 active:text-white';
+const FREE_SOLID = FREE_BTN + ' bg-gradient-to-b from-green-500 to-green-700 text-white shadow-[0_4px_12px_-4px_rgba(22,163,74,0.6)] ring-1 ring-inset ring-white/20 '
+  + 'hover:from-green-500 hover:to-green-800 hover:shadow-[0_8px_20px_-4px_rgba(22,163,74,0.7)] active:from-green-700 active:to-green-800';
+
 export default function ShowcasePhotoField({ productId, value, onChange, isDarkMode, sources = [], sourceNames = {}, kind = 'garment', color = null, onAiForColor = null }) {
   const [saved, setSaved] = useState(null); // the Firestore entry of this product
   const [zoom, setZoom] = useState(''); // double-click a photo: shown big on top of the page (Esc / click closes)
@@ -596,17 +604,17 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
             <button type="button" onClick={() => setFreeOpen((o) => !o)} className="font-semibold text-green-700 hover:underline">{freeOpen ? '▾' : '▸'} Free way (no AI credit): Gemini app by hand</button>
             {freeOpen && (
               <div className={`mt-2 rounded border p-3 leading-relaxed ${isDarkMode ? 'border-gray-700' : 'border-green-300 bg-green-50'}`}>
-                <ol className="list-decimal space-y-2 pl-4">
-                  <li><span className="inline-flex flex-wrap gap-1">
-                    <a href={source} target="_blank" rel="noreferrer" className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Open photo</a>
-                    <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Open Gemini</a>
+                <ol className="list-decimal space-y-3 pl-5 text-sm marker:font-bold marker:text-green-700">
+                  <li><span className="inline-flex flex-wrap gap-2">
+                    <a href={source} target="_blank" rel="noreferrer" className={FREE_OUT}>Open photo</a>
+                    <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className={FREE_OUT}>Open Gemini</a>
                   </span></li>
-                  <li><span className="inline-flex flex-wrap gap-1">
-                    {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Copy {v === 'clean' ? '' : v} prompt</button>)}
+                  <li><span className="inline-flex flex-wrap gap-2">
+                    {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className={FREE_OUT}>Copy {v === 'clean' ? '' : v} prompt</button>)}
                   </span></li>
-                  <li><span className="inline-flex flex-wrap gap-1">
-                    {views.map((v) => <button key={v} type="button" onClick={() => pasteFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Paste {v === 'clean' ? 'picture' : v}</button>)}
-                    {views.map((v) => <button key={'u' + v} type="button" onClick={() => pickFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Upload {v === 'clean' ? 'picture' : v}</button>)}
+                  <li><span className="inline-flex flex-wrap gap-2">
+                    {views.map((v) => <button key={v} type="button" onClick={() => pasteFree(v)} className={FREE_SOLID}>Paste {v === 'clean' ? 'picture' : v}</button>)}
+                    {views.map((v) => <button key={'u' + v} type="button" onClick={() => pickFree(v)} className={FREE_SOLID}>Upload {v === 'clean' ? 'picture' : v}</button>)}
                   </span></li>
                   <li>Confirm above, then Update.</li>
                 </ol>
