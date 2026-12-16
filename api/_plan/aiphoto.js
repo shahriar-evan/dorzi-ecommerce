@@ -40,6 +40,10 @@ const keep = (bg) => 'Keep the exact same product: same colours, fabric, pattern
   + `No person, no mannequin, no hands, no props, no extra items. The whole background must be one ${bg} colour, with no shadow, no floor, no gradient, `
   + 'and that colour must not appear on the product or as a colour cast on it. '
   + 'Show the whole product centred with empty space around it, sharp focus, soft even studio light, photorealistic e-commerce product photo.';
+// side view (Evan 16 Dec 2026): the hook came out turned and tilted; it must look like the front photo's hook, straight up
+const SIDE_HOOK = 'Only the garment turns to the side: the hanger hook at the very top looks exactly as in a straight front photo, '
+  + 'a thin metal question-mark hook seen flat with its curve fully visible, standing perfectly upright and centred directly above the collar. '
+  + 'The hanger and the garment hang perfectly straight and vertical, not tilted, leaning, swinging or twisted. ';
 const NO_RAIL = 'Only the hanger and its hook: no clothing rail, rod, bar, pipe, rope or line above or behind the hanger (the shop draws its own rail). ';
 const LONG = 'The garment hangs straight down under its own weight and is shown at its FULL length: the shoulders on the hanger at the top, '
   + 'the whole body falling down to the bottom hem, which is completely inside the picture. Do not crop, shorten, fold, tuck or bunch up any part. '
@@ -56,7 +60,8 @@ const prompts = (bg) => ({
     front: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly and not folded. ' + NO_RAIL + keep(bg),
     side: 'Show this exact same garment hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
       + 'so only one sleeve and the side seam face the camera. '
-      + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. ' + NO_RAIL + keep(bg),
+      + 'The front of the garment (collar opening, buttons / zip, hood front) must point to the RIGHT side of the picture, the back to the left. '
+      + SIDE_HOOK + NO_RAIL + keep(bg),
   },
   // borka / abaya / gown (Evan 14 Dec 2026): the whole long garment hangs straight down, full length to the hem, sharp
   long: {
@@ -64,7 +69,7 @@ const prompts = (bg) => ({
       + LONG + NO_RAIL + keep(bg),
     side: 'Show this exact same long garment (borka / abaya / long gown) hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
       + 'so only one sleeve and the side seam face the camera, the front edge pointing to the RIGHT side of the picture. '
-      + LONG + NO_RAIL + keep(bg),
+      + LONG + SIDE_HOOK + NO_RAIL + keep(bg),
   },
   // panjabi / kurta (Evan 14 Dec 2026): the side view kept turning the top into a hooded sweater
   panjabi: {
@@ -73,7 +78,7 @@ const prompts = (bg) => ({
     side: 'Show this exact same panjabi (long South Asian kurta) hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, '
       + 'so only one sleeve and the side seam face the camera, the front placket edge pointing to the RIGHT side of the picture. '
       + PANJABI + 'At the top of the side view show only the slim band collar standing up around the neck and the shoulder line on the hanger. '
-      + NO_RAIL + keep(bg),
+      + SIDE_HOOK + NO_RAIL + keep(bg),
   },
   // bags hang on the rail by their own strap / handle from a metal hook (the shop draws the hook)
   bag: {
