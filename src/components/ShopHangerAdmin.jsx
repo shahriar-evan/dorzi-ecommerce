@@ -102,7 +102,9 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   const saveForColor = async (product, color, view, image) => {
     // the main photo's own colour is the Main piece, not a second copy
     const docId = color === colorOfPhoto(product, product.image) ? String(product.id) : colorKey(product.id, color);
-    const cur = uploaded[docId] || {};
+    // read fresh: several colours confirmed in one go (front then side) must see the pieces saved a moment ago
+    const up = await loadShowcase(true).catch(() => uploaded);
+    const cur = up[docId] || {};
     if (view === 'side' && !cur.image) throw new Error(`Make the ${color} front photo first, then its side.`);
     if (!cur.image && list.length >= max) throw new Error(`This rail is full (${max} pieces). Take one off first (×), then confirm again.`);
     if (docId === String(product.id)) {
@@ -113,7 +115,7 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
         ? { image: cur.image, side: image, hanger: cur.hanger !== false, extra, pin: Number(cur.pin) || 0 }
         : { image, side: cur.side || null, hanger: true, extra, pin: Number(cur.pin) || (cur.image ? 0 : list.length + 1) }, by);
     } else {
-      await saveColourPiece(product.id, color, view, image, uploaded, by, { mainHangs: !!(uploaded[String(product.id)] || {}).image, pin: list.length + 1 });
+      await saveColourPiece(product.id, color, view, image, up, by, { mainHangs: !!(up[String(product.id)] || {}).image, pin: list.length + 1 });
     }
     await reload();
     setNotice(`Saved as the ${color} piece ✓`);

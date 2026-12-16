@@ -60,10 +60,10 @@ export async function applyShowcaseChange(id, change, by = "") {
 }
 
 // A colour of a product can hang as its own piece: showcase doc "<productId>~c~<colour>" (photo / pin / off).
-// One product hangs in at most MAX_HANG_COLOURS colours on the Men / Women / Bags rails (Evan 15 Dec 2026):
+// One product hangs in at most MAX_HANG_COLOURS colours on the Men / Women / Bags rails (Evan 15 Dec 2026; 3 since 16 Dec):
 // the main piece counts as one when it has a photo (uploaded or built-in).
 export const colorKey = (pid, color) => `${pid}~c~${encodeURIComponent(color)}`;
-export const MAX_HANG_COLOURS = 2;
+export const MAX_HANG_COLOURS = 3; // 2 → 3 (Evan 16 Dec 2026)
 const COLOUR_FULL = `One product hangs in at most ${MAX_HANG_COLOURS} colours. Take a colour off the rail first (Shop the Look → Hanger Look, ×).`;
 // colours of a product that hang as their own piece (photo saved, not taken off)
 export const hangingColours = (pid, uploaded) => {
