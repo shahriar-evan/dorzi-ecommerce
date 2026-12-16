@@ -298,7 +298,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       setBatch((b) => ({ ...b, items: { ...items } }));
     }
   });
- { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
+  const dropAi = (view) => { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
   // Confirm: the AI front goes to Front, the AI side to Side (the other slot keeps what it has).
   // A photo that was already in that slot is not lost: it moves to "More photos" (while there is room).
   // why a Confirm did not work, shown right under that Confirm button (the form's own error line is far above it)
