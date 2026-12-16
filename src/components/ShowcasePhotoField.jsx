@@ -267,16 +267,27 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     c.getContext('2d').drawImage(bmp, 0, 0);
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('photo'))), 'image/png'));
   };
+  // Gemini takes only one thing per paste (photo + text together came in as text only), and no link can pre-fill it:
+  // 1) the photo goes to the clipboard and Gemini opens → ⌘V; 2) coming back to this tab copies the prompt → ⌘V again
   const openGemini = (v) => {
     const text = freePrompt(v);
     let copied;
     try {
-      // ClipboardItem takes promises, so the write starts inside the click (the browser allows it only then)
-      copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(source), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      // ClipboardItem takes a promise, so the write starts inside the click (the browser allows it only then)
+      copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(source) })]);
     } catch (e) { copied = Promise.reject(e); }
     window.open('https://gemini.google.com/app', '_blank', 'noopener');
-    copied.then(() => setFreeMsg(`Photo + ${v} prompt copied ✓ In Gemini click the message box and press ⌘V (Ctrl+V on Windows). If only the photo comes in, come back and press Copy ${v} prompt, then paste again.`))
-      .catch(() => { navigator.clipboard.writeText(text).catch(() => {}); setFreeMsg(`Only the ${v} prompt was copied (the photo could not be copied). Save the photo with "open it →" and attach it in Gemini.`); });
+    // on 'focus' only: the clipboard can be written only while this page has the focus
+    const back = () => {
+      window.removeEventListener('focus', back);
+      navigator.clipboard.writeText(text)
+        .then(() => setFreeMsg(`Step 2 ✓ the ${v} prompt is copied now: go back to Gemini, press ⌘V again, then send.`))
+        .catch(() => setFreeMsg(`Press Copy ${v} prompt, then paste it in Gemini and send.`));
+    };
+    copied.then(() => {
+      setFreeMsg(`Step 1 ✓ photo copied: in Gemini click the message box and press ⌘V (Ctrl+V). Then come back to this tab: the ${v} prompt is copied by itself.`);
+      setTimeout(() => window.addEventListener('focus', back), 800);
+    }).catch(() => { navigator.clipboard.writeText(text).catch(() => {}); setFreeMsg(`Only the ${v} prompt was copied (the photo could not be copied). Save the photo with "open it →" and attach it in Gemini.`); });
   };
   const pickFree = (v) => { freeView.current = v; if (freeRef.current) { freeRef.current.value = ''; freeRef.current.click(); } };
   const onFreeFile = async (e) => {
@@ -621,7 +632,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                     <span className="ml-1 inline-flex flex-wrap gap-1">
                       {views.map((v) => <button key={v} type="button" disabled={!source} onClick={() => openGemini(v)} className="rounded bg-green-600 px-3 py-1 font-bold text-white hover:bg-green-700 disabled:opacity-50">Open in Gemini · {v === 'clean' ? 'clean' : v}</button>)}
                     </span>
-                    <span className="block text-[11px] text-gray-600">Copies the picked photo + prompt and opens Gemini: press ⌘V there, send, download the picture, then step 3. Or by hand:</span>
+                    <span className="block text-[11px] text-gray-600">Copies the picked photo and opens Gemini: ⌘V there (photo), come back here (the prompt is copied by itself), ⌘V again in Gemini, send. Then step 4. Or by hand:</span>
                   </li>
                   <li>Save the picked photo: <A href={source}>open it →</A> (right-click → Save image).</li>
                   <li>Open <A href="https://gemini.google.com/app">Gemini (free) →</A>, attach that photo and paste the prompt:
