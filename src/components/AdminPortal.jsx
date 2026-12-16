@@ -987,7 +987,8 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                             ...Object.values(newProductForm.colorGallery || {}).flat()].filter((u) => typeof u === 'string' && u))]}
                           onChange={(v) => setNewProductForm((f) => ({ ...f, showcaseEdit: v }))}
                           // a photo made from another colour hangs as that colour's own piece (max 3 colours a product; Men / Women / Bags)
-                          color={editingProductId && aiKind(newProductForm) !== 'shoe' ? (colorOfPhoto(newProductForm, newProductForm.image) || null) : null}
+                          // the form keeps colours as text ("Maroon, Navy"): give colorOfPhoto a list, else the main photo's colour is never found
+                          color={editingProductId && aiKind(newProductForm) !== 'shoe' ? (colorOfPhoto({ ...newProductForm, colors: String(newProductForm.colors || '').split(',').map((c) => c.trim()).filter(Boolean) }, newProductForm.image) || null) : null}
                           onAiForColor={editingProductId && aiKind(newProductForm) !== 'shoe' ? async (c, view, image, quiet) => {
                             const up = await loadShowcase(true);
                             await saveColourPiece(editingProductId, c, view, image, up, loggedInUserEmail || adminName || '');
