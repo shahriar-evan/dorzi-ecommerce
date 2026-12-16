@@ -238,6 +238,38 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     } catch (ex) { setAiErr({ error: ex.message || 'Could not make the picture.', code: ex.code || 'failed', provider: ex.provider || 'gemini' }); }
     setAiBusy(null);
   };
+  // ---- free way (Evan 16 Dec 2026): when the AI credit is finished, make the picture by hand in the free Gemini app,
+  // download it and drop it here: its plain background is removed in the browser and it waits for Confirm like an AI picture ----
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [freeMsg, setFreeMsg] = useState('');
+  const freeRef = useRef(null);
+  const freeView = useRef('front');
+  const freePrompt = (v) => {
+    const what = kind === 'shoe' ? 'shoe' : (kind === 'bag' ? 'bag' : 'garment');
+    const angle = v === 'clean' ? 'exactly as it is in the photo, same angle'
+      : v === 'side' ? 'hanging on a simple wooden clothes hanger, seen from the side as a full 90-degree side profile, the front (collar / buttons) pointing to the RIGHT, the hanger hook standing straight up'
+        : 'hanging on a simple wooden clothes hanger, seen straight from the front, hanging neatly';
+    return `Show this exact same ${what} ${angle}. Keep the exact same colours, fabric, pattern and every detail; do not add or change any text or logo. `
+      + 'No person, no mannequin, no rail, no props. Solid flat pure green (#00FF00) background, no shadow. Photorealistic e-commerce product photo.';
+  };
+  const copyFree = async (v) => {
+    try { await navigator.clipboard.writeText(freePrompt(v)); setFreeMsg(`${v === 'side' ? 'Side' : v === 'clean' ? 'Clean' : 'Front'} prompt copied ✓ paste it in Gemini with the photo.`); }
+    catch (e) { setFreeMsg('Could not copy: select the prompt text and copy it by hand.'); }
+  };
+  const pickFree = (v) => { freeView.current = v; if (freeRef.current) { freeRef.current.value = ''; freeRef.current.click(); } };
+  const onFreeFile = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const v = freeView.current;
+    setFreeMsg('Removing the background…');
+    try {
+      const url = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Could not read the file.')); r.readAsDataURL(f); });
+      const cut = await keyBgToShowcase(url);
+      setAiRes((r) => ({ ...r, [v]: cut }));
+      setAiFrom((r) => ({ ...r, [v]: sourceNames[source] || null }));
+      setFreeMsg(`Ready ✓ check it below and press Confirm ${v === 'clean' ? '' : v}.`);
+    } catch (ex) { setFreeMsg(ex.message || 'Could not use this picture. Use one with a plain one-colour background.'); }
+  };
   // ---- several colours at once (Evan 16 Dec 2026): tick colours → front + side for each, one after another → Confirm all ----
   const firstSrc = {};
   const colourList = [];
@@ -524,6 +556,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
           {aiErr && (
             <div className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-xs text-red-700 leading-relaxed">
               <p className="font-semibold">{aiErr.error}</p>
+              {(aiErr.code === 'no-credit' || aiErr.code === 'no-key') && !freeOpen && (
+                <button type="button" onClick={() => setFreeOpen(true)} className="mt-2 rounded bg-green-600 px-3 py-1.5 font-semibold text-white hover:bg-green-700">Free way: make it in the Gemini app ↓</button>
+              )}
               {aiErr.code === 'no-credit' && aiErr.provider === 'openai' && (
                 <p className="mt-1">Add credit, then try again: <A href="https://platform.openai.com/settings/organization/billing/overview">OpenAI → Billing →</A></p>
               )}
@@ -542,6 +577,30 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
               ))}
             </div>
           )}
+          <div className="mt-3 text-xs">
+            <button type="button" onClick={() => setFreeOpen((o) => !o)} className="font-semibold text-green-700 hover:underline">{freeOpen ? '▾' : '▸'} Free way (no AI credit): Gemini app by hand</button>
+            {freeOpen && (
+              <div className={`mt-2 rounded border p-3 leading-relaxed ${isDarkMode ? 'border-gray-700' : 'border-green-300 bg-green-50'}`}>
+                <ol className="list-decimal space-y-1 pl-4">
+                  <li>Save the picked photo: <A href={source}>open it →</A> (right-click → Save image).</li>
+                  <li>Open <A href="https://gemini.google.com/app">Gemini (free) →</A>, attach that photo and paste the prompt:
+                    <span className="ml-1 inline-flex flex-wrap gap-1">
+                      {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Copy {v === 'clean' ? '' : v} prompt</button>)}
+                    </span>
+                  </li>
+                  <li>Download Gemini's picture, then drop it here (the green background is removed here):
+                    <span className="ml-1 inline-flex flex-wrap gap-1">
+                      {views.map((v) => <button key={v} type="button" onClick={() => pickFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Upload {v === 'clean' ? 'picture' : v}</button>)}
+                    </span>
+                  </li>
+                  <li>Check it in the box above and press Confirm (then Update).</li>
+                </ol>
+                {freeMsg && <p className="mt-2 font-semibold text-green-800">{freeMsg}</p>}
+                <p className="mt-1 text-[11px] text-gray-500">Gemini's free plan makes a few pictures a day. Always check colours and buttons match the real product.</p>
+              </div>
+            )}
+            <input ref={freeRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFreeFile} />
+          </div>
         </div>
       )}
       <input ref={mainRef} type="file" accept="image/png,image/webp" className="hidden" onChange={pickMain} />
