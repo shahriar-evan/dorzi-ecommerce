@@ -256,6 +256,28 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     try { await navigator.clipboard.writeText(freePrompt(v)); setFreeMsg(`${v === 'side' ? 'Side' : v === 'clean' ? 'Clean' : 'Front'} prompt copied ✓ paste it in Gemini with the photo.`); }
     catch (e) { setFreeMsg('Could not copy: select the prompt text and copy it by hand.'); }
   };
+  // one click (Evan 17 Dec 2026): the picked photo + the prompt go to the clipboard together and Gemini opens;
+  // in Gemini press ⌘V / Ctrl+V once. Gemini cannot be opened with a photo already attached (Google allows no such link).
+  const photoPng = async (u) => {
+    const r = await fetch(/^data:/.test(u) ? u : thumb(u, 700));
+    if (!r.ok) throw new Error('photo');
+    const bmp = await createImageBitmap(await r.blob());
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('photo'))), 'image/png'));
+  };
+  const openGemini = (v) => {
+    const text = freePrompt(v);
+    let copied;
+    try {
+      // ClipboardItem takes promises, so the write starts inside the click (the browser allows it only then)
+      copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(source), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+    } catch (e) { copied = Promise.reject(e); }
+    window.open('https://gemini.google.com/app', '_blank', 'noopener');
+    copied.then(() => setFreeMsg(`Photo + ${v} prompt copied ✓ In Gemini click the message box and press ⌘V (Ctrl+V on Windows). If only the photo comes in, come back and press Copy ${v} prompt, then paste again.`))
+      .catch(() => { navigator.clipboard.writeText(text).catch(() => {}); setFreeMsg(`Only the ${v} prompt was copied (the photo could not be copied). Save the photo with "open it →" and attach it in Gemini.`); });
+  };
   const pickFree = (v) => { freeView.current = v; if (freeRef.current) { freeRef.current.value = ''; freeRef.current.click(); } };
   const onFreeFile = async (e) => {
     const f = e.target.files && e.target.files[0];
@@ -582,6 +604,13 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
             {freeOpen && (
               <div className={`mt-2 rounded border p-3 leading-relaxed ${isDarkMode ? 'border-gray-700' : 'border-green-300 bg-green-50'}`}>
                 <ol className="list-decimal space-y-1 pl-4">
+                  <li className="list-none -ml-4 mb-2">
+                    <span className="font-semibold">One click:</span>
+                    <span className="ml-1 inline-flex flex-wrap gap-1">
+                      {views.map((v) => <button key={v} type="button" disabled={!source} onClick={() => openGemini(v)} className="rounded bg-green-600 px-3 py-1 font-bold text-white hover:bg-green-700 disabled:opacity-50">Open in Gemini · {v === 'clean' ? 'clean' : v}</button>)}
+                    </span>
+                    <span className="block text-[11px] text-gray-600">Copies the picked photo + prompt and opens Gemini: press ⌘V there, send, download the picture, then step 3. Or by hand:</span>
+                  </li>
                   <li>Save the picked photo: <A href={source}>open it →</A> (right-click → Save image).</li>
                   <li>Open <A href="https://gemini.google.com/app">Gemini (free) →</A>, attach that photo and paste the prompt:
                     <span className="ml-1 inline-flex flex-wrap gap-1">
