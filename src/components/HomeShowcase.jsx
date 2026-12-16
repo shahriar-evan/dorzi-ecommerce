@@ -6,7 +6,7 @@ import ShoeOrbit from './ShoeOrbit';
 import RailQuickView from './RailQuickView';
 import ShopTheLook from './ShopTheLook';
 import { CUTOUTS, cutoutSrc, cutoutSideSrc } from '../data/cutouts';
-import { loadShowcase, showcaseNow, bagSideOn, colorKey, MAX_HANG_COLOURS } from '../showcaseStore';
+import { loadShowcase, showcaseNow, bagSideOn, colorKey, MAX_HANG_COLOURS, railLimit } from '../showcaseStore';
 
 // start reading the uploaded photos as soon as the app loads (the rails wait for them)
 loadShowcase().catch(() => {});
@@ -57,7 +57,7 @@ const mix = (products, groups, limit = LIMIT, uploaded = null) => {
 // Background-free pictures: the built-in ones (src/data/cutouts.js, in that order) and the ones uploaded in the
 // Admin product form (Firestore "showcase"; an upload replaces the built-in picture, "off" hides it).
 const MIN_CUT = 4; // a rail switches to background-free pictures from this many
-const CUT_LIMIT = 25; // Admin can hang up to 25 pieces on a rail (Shop the Look → Hanger Look)
+const CUT_LIMIT = 25; // the Shoes wheel: up to 25 pieces. Men / Women / Bags: no limit unless set in Admin (railLimit)
 const railOf = (p) => {
   if (p.gender === 'Shoes' || p.category === 'Shoes') return 'shoes';
   if (p.gender === 'Women' && p.category !== 'Bags') return 'women';
@@ -101,7 +101,7 @@ const cutoutsFor = (products, rail, uploaded) => {
     && uploaded[String(p.id)] && uploaded[String(p.id)].image && !uploaded[String(p.id)].off));
   for (const p of extra) { const up = uploaded[String(p.id)]; out.push({ ...p, cutout: up.image, cutoutHanger: !!up.hanger, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null }); }
   if (rail !== 'shoes') rankBySales(products.filter((p) => totalStock(p) > 0 && railOf(p) === rail)).forEach((p) => out.push(...colorPieces(p, uploaded)));
-  return byPin(out, uploaded).slice(0, CUT_LIMIT);
+  return byPin(out, uploaded).slice(0, rail === 'shoes' ? CUT_LIMIT : railLimit(uploaded, rail === 'men' ? 'Men' : 'Women'));
 };
 
 // a bag with a background-free photo (Hanger Look → Photo) hangs by its strap straight from the rail's hook (no hanger)
@@ -109,14 +109,13 @@ const withBagPhoto = (p, uploaded) => {
   const up = uploaded && uploaded[String(p.id)];
   return up && up.image && !up.off ? { ...p, cutout: up.image, cutoutHanger: true, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null } : p;
 };
-// Bags: 14 best sellers, or more (up to 25) when Admin placed more pieces
-const bagLimit = (products, uploaded) => Math.min(CUT_LIMIT, Math.max(LIMIT,
-  products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p) && !isOff(p, uploaded) && pinOf(p, uploaded) > 0).length));
+// Bags: every in-stock bag, or the Admin limit (railLimit)
+const bagLimit = (products, uploaded) => railLimit(uploaded, 'Bags');
 // the Bags rail: best sellers (+ placed ones) with their hang photo, plus each colour that has its own photo
 const bagsRail = (products, uploaded) => {
   const bags = rankBySales(products.filter((p) => totalStock(p) > 0 && ACCESSORIES[0].pick(p)));
   const colours = bags.flatMap((p) => colorPieces(p, uploaded, true));
-  const limit = Math.min(CUT_LIMIT, Math.max(bagLimit(products, uploaded), colours.filter((x) => pinOf(x, uploaded) > 0).length + LIMIT));
+  const limit = bagLimit(products, uploaded);
   const main = mix(products, [ACCESSORIES[0].pick], bagLimit(products, uploaded), uploaded).map((p) => withBagPhoto(p, uploaded));
   return byPin([...main, ...colours], uploaded).slice(0, limit);
 };
@@ -140,7 +139,7 @@ const sectionItems = (products, col, sub, uploaded) => rankBySales(products.filt
   .map((p) => withCutout(p, uploaded))
   .sort((a, b) => ((pinOf(a, uploaded) || 1000) - (pinOf(b, uploaded) || 1000))
     || (Number(!a.cutout) - Number(!b.cutout)) || (Number(isFoldedPhoto(a)) - Number(isFoldedPhoto(b))))
-  .slice(0, CUT_LIMIT);
+  .slice(0, railLimit(uploaded, col));
 // the sections of a collection that have products, for the picker next to the title
 const sectionsOf = (products, col, skip = []) => flatSubCategories(col).filter((n) => !skip.includes(n)).map((n) => ({
   key: n, label: subLabel(n), count: products.filter((p) => totalStock(p) > 0 && matchesCollectionPage(p, col, n)).length,
@@ -166,7 +165,7 @@ export const railCandidates = (products, col, uploaded) => {
   return rankBySales(products.filter((p) => totalStock(p) > 0
     && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === ({ Men: 'men', Women: 'women', Shoes: 'shoes' }[col]))));
 };
-export const RAIL_MAX = { Men: CUT_LIMIT, Women: CUT_LIMIT, Bags: CUT_LIMIT, Shoes: CUT_LIMIT };
+export const railMax = (col, uploaded) => (col === 'Shoes' ? CUT_LIMIT : railLimit(uploaded, col));
 export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, { Men: 'men', Women: 'women', Shoes: 'shoes' }[col], uploaded).length >= MIN_CUT;
 
 // The same hanging rail at the top of the Men / Women collection page (ShopView); the page lists the rest below.

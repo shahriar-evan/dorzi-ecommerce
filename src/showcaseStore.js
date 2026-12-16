@@ -106,6 +106,18 @@ export async function setRailOff(id, off, by = "") {
 // Bags rail: show every bag side-on (turns to the front on hover / tap) or front only. Kept in showcase/~bags (hanger = side ON),
 // so the existing showcase rules cover it (no product has that id).
 export const BAG_SIDE_DOC = "~bags";
+// Rail limits (Evan 17 Dec 2026): Men / Women / Bags rails show every piece unless the Owner sets a limit in
+// Admin → Shop the Look → Hanger Look. Kept in a showcase doc's "pin" (no rules change): 0 / missing = no limit.
+export const RAIL_LIMIT_DOC = { Men: "~rail-men", Women: "~rail-women", Bags: "~rail-bags" };
+export const railLimit = (uploaded, col) => {
+  const d = uploaded && RAIL_LIMIT_DOC[col] && uploaded[RAIL_LIMIT_DOC[col]];
+  const n = Number(d && d.pin) || 0;
+  return n > 0 ? n : Infinity;
+};
+export async function saveRailLimit(col, n, by = "") {
+  const v = Math.max(0, Math.min(999, Math.round(Number(n) || 0)));
+  await setDoc(doc(db, "showcase", RAIL_LIMIT_DOC[col]), { pin: v, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });
+}
 export const bagSideOn = (uploaded) => !!(uploaded && uploaded[BAG_SIDE_DOC] && uploaded[BAG_SIDE_DOC].hanger);
 export async function setBagSide(on, by = "") {
   await setDoc(doc(db, "showcase", BAG_SIDE_DOC), { hanger: !!on, updatedAt: new Date().toISOString(), updatedBy: String(by).slice(0, 200) });

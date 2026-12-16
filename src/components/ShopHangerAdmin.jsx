@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Img from './Img';
 import { GripVertical, X, Plus, ChevronLeft, ChevronRight, Pencil, Search } from 'lucide-react';
 import ShowcasePhotoField, { aiKind } from './ShowcasePhotoField';
-import { collectionRailItems, railCandidates, railUsesCutouts, RAIL_MAX, colorKey } from './HomeShowcase';
-import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide, saveColourPiece, colourRoom, colourFullMsg } from '../showcaseStore';
+import { collectionRailItems, railCandidates, railUsesCutouts, railMax, colorKey } from './HomeShowcase';
+import { loadShowcase, setRailPins, setRailOff, applyShowcaseChange, bagSideOn, setBagSide, saveColourPiece, colourRoom, colourFullMsg, RAIL_LIMIT_DOC, saveRailLimit } from '../showcaseStore';
 import { totalStock, productColors, colorOfPhoto } from '../data/catalog';
 
 // Admin → Shop the Look → Hanger Look (Owner / Manager): the pieces hanging on the home page rails (Men's / Women's
@@ -55,7 +55,16 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
   useEffect(() => { setOrder(null); }, [items]);
   const list = order ? order.map((id) => items.find((p) => keyOf(p) === id)).filter(Boolean) : items;
   const by = staff ? (staff.email || staff.name || '') : '';
-  const max = RAIL_MAX[tab];
+  const max = railMax(tab, uploaded);
+  // Men / Women / Bags: no limit unless one is set here (Evan 17 Dec 2026); empty or 0 = no limit
+  const [limitText, setLimitText] = useState('');
+  useEffect(() => { setLimitText(Number.isFinite(max) && RAIL_LIMIT_DOC[tab] ? String(max) : ''); }, [tab, max]);
+  const saveLimit = async () => {
+    const n = Math.max(0, Math.round(Number(limitText) || 0));
+    setBusy(true);
+    try { await saveRailLimit(tab, n, by); await reload(); } catch (e) { alert(e.message); }
+    setBusy(false);
+  };
 
   const saveOrder = async (ids) => {
     setOrder(ids);
@@ -199,7 +208,19 @@ export default function ShopHangerAdmin({ products, isDarkMode, formatPrice, sta
               {t.label}
             </button>
           ))}
-          {uploaded && <span className="text-xs text-gray-500 ml-1">{list.length} / {max} on the {only ? 'wheel' : 'rail'}{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</span>}
+          {uploaded && <span className="text-xs text-gray-500 ml-1">{list.length}{Number.isFinite(max) ? ` / ${max}` : ''} on the {only ? 'wheel' : 'rail'}{list.length < 3 ? ' · a rail needs at least 3 pieces to show' : ''}</span>}
+          {uploaded && !only && RAIL_LIMIT_DOC[tab] && (
+            <span className="ml-auto inline-flex items-center gap-2 text-xs">
+              <label className="font-semibold text-gray-500" htmlFor="rail-limit">Limit</label>
+              <input id="rail-limit" type="number" min="0" max="999" inputMode="numeric" value={limitText} placeholder="No limit"
+                onChange={(e) => setLimitText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveLimit(); } }}
+                className={`w-24 rounded border px-2 py-1.5 text-sm ${isDarkMode ? 'bg-[#111] border-gray-700 text-white' : 'border-gray-300'}`} />
+              <button type="button" onClick={saveLimit} disabled={busy || String(Number.isFinite(max) ? max : '') === String(Number(limitText) || '')}
+                className="rounded bg-[#D4AF37] px-3 py-1.5 font-bold text-black disabled:opacity-40">Save</button>
+              <span className="text-gray-500">{Number.isFinite(max) ? `first ${max} show` : 'all show'}</span>
+            </span>
+          )}
           {busy && <span className="text-xs text-gray-500">Saving…</span>}
         </div>
 
