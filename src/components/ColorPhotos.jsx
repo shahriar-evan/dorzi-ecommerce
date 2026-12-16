@@ -6,7 +6,8 @@ import MorePhotos from './MorePhotos';
 // One photo per color: the customer sees the photo of the color he picks.
 // colors = ['Red','Blue'], value = { Red: url }, onChange(newValue)
 // onMakeFirst(color): move that color to the front, so its photo becomes the main photo the shop shows first
-export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}, onGalleryChange, isDarkMode, onTransparent, onMakeFirst }) {
+// onDeleteColor(color): "Delete colour" takes the whole colour off the product (photos, stock, supplier link)
+export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}, onGalleryChange, isDarkMode, onTransparent, onMakeFirst, onDeleteColor }) {
   if (!colors.length) return null;
   const set = (color, url) => {
     const next = { ...value };
@@ -23,7 +24,8 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
       {colors.map((c) => (
         <div key={c} className="space-y-2">
           <Row color={c} url={value[c] || ''} set={set} isDarkMode={isDarkMode} onTransparent={onTransparent}
-            main={c === mainColor} onMakeFirst={onMakeFirst && value[c] ? () => { if (c !== mainColor) onMakeFirst(c); } : null} />
+            main={c === mainColor} onMakeFirst={onMakeFirst && value[c] ? () => { if (c !== mainColor) onMakeFirst(c); } : null}
+            onDelete={onDeleteColor && colors.length > 1 ? () => onDeleteColor(c) : null} />
           {onGalleryChange && (
             <div className="pl-[68px]">
               <MorePhotos compact max={5} title={`More ${c} photos`} value={gallery[c] || []} isDarkMode={isDarkMode} onTransparent={onTransparent}
@@ -45,7 +47,7 @@ export default function ColorPhotos({ colors, value = {}, onChange, gallery = {}
   );
 }
 
-function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeFirst = null }) {
+function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeFirst = null, onDelete = null }) {
   const file = useRef(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -75,7 +77,8 @@ function Row({ color, url, set, isDarkMode, onTransparent, main = false, onMakeF
         className={`flex-1 min-w-[140px] border p-2 text-xs rounded focus:outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#121212] border-gray-700 text-white' : 'bg-gray-50 border-gray-300 text-black'}`} />
       <input ref={file} type="file" accept="image/*" onChange={pick} className="hidden" />
       <button type="button" disabled={busy} onClick={() => file.current && file.current.click()} className={`px-3 py-2 text-xs font-bold rounded border whitespace-nowrap disabled:opacity-50 ${isDarkMode ? 'border-gray-700 text-gray-200 hover:bg-[#222]' : 'border-gray-300 text-gray-800 hover:bg-gray-100'}`}>{busy ? 'Processing...' : 'Upload photo'}</button>
-      {url && <button type="button" onClick={() => set(color, '')} className="text-red-400 hover:text-red-300 text-xs underline">Remove</button>}
+      {url && <button type="button" onClick={() => set(color, '')} className="text-red-400 hover:text-red-300 text-xs underline">Remove photo</button>}
+      {onDelete && <button type="button" onClick={onDelete} className="rounded border border-red-500 px-2.5 py-1.5 text-xs font-bold text-red-500 transition hover:bg-red-500 hover:text-white active:scale-95">Delete colour</button>}
       {err && <p className="w-full text-xs text-red-500">{err}</p>}
     </div>
   );

@@ -261,18 +261,23 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
   // tap a color on / off. Switching one off also removes its stock rows and its photo.
   const setFormColors = (list) => setNewProductForm(prev => ({ ...prev, colors: list.join(', ') }));
   const addFormColor = (c) => setFormColors([...formColors, c]);
+  // a colour taken off = its stock rows, photos and its supplier link / cost / other-site link go too (Evan 17 Dec 2026)
+  const dropFormColor = (c) => setNewProductForm(prev => {
+    const same = (k) => String(k).trim().toLowerCase() === c.toLowerCase();
+    const without = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => !same(k)));
+    const colorStock = Object.fromEntries(Object.entries(prev.colorStock || {}).filter(([k]) => !same(k.split('|').slice(1).join('|'))));
+    const left = (prev.colors || '').split(',').map(x => x.trim()).filter(x => x && !same(x));
+    return { ...prev, colors: left.join(', '), colorStock, colorImages: without(prev.colorImages), colorGallery: without(prev.colorGallery),
+      colorLinks: without(prev.colorLinks), colorCosts: without(prev.colorCosts), colorAltLinks: without(prev.colorAltLinks) };
+  });
   const toggleFormColor = (c) => {
     if (!formColors.some(x => x.toLowerCase() === c.toLowerCase())) { addFormColor(c); return; }
-    setNewProductForm(prev => {
-      const colorStock = {};
-      Object.entries(prev.colorStock || {}).forEach(([k, v]) => { if (k.split('|').slice(1).join('|').trim().toLowerCase() !== c.toLowerCase()) colorStock[k] = v; });
-      const colorImages = { ...(prev.colorImages || {}) };
-      Object.keys(colorImages).forEach(k => { if (k.toLowerCase() === c.toLowerCase()) delete colorImages[k]; });
-      const colorGallery = { ...(prev.colorGallery || {}) };
-      Object.keys(colorGallery).forEach(k => { if (k.toLowerCase() === c.toLowerCase()) delete colorGallery[k]; });
-      const left = (prev.colors || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== c.toLowerCase());
-      return { ...prev, colors: left.join(', '), colorStock, colorImages, colorGallery };
-    });
+    dropFormColor(c);
+  };
+  // Delete colour (photo row): asks once, then the colour leaves the product; Update Product saves it
+  const deleteFormColor = async (c) => {
+    if (!(await askConfirm(`Delete the ${c} colour? Its photos, stock and supplier link are removed from this product (press Update Product to save).`))) return;
+    dropFormColor(c);
   };
   // rename a color everywhere it is used (colors list, stock rows, photo, supplier link) instead of removing + re-adding it
   const renameFormColor = (oldName, rawNew) => {
@@ -955,7 +960,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                         isDarkMode={isDarkMode}
                       />
                       <div className="mt-3">
-                        <ColorPhotos colors={photoColors} onTransparent={isCloud ? autoShowcase : undefined} value={newProductForm.colorImages || {}} onChange={(colorImages) => setNewProductForm({...newProductForm, colorImages})} gallery={newProductForm.colorGallery || {}} onGalleryChange={(colorGallery) => setNewProductForm(prev => ({...prev, colorGallery}))} onMakeFirst={makeColorFirst} isDarkMode={isDarkMode} />
+                        <ColorPhotos colors={photoColors} onTransparent={isCloud ? autoShowcase : undefined} value={newProductForm.colorImages || {}} onChange={(colorImages) => setNewProductForm({...newProductForm, colorImages})} gallery={newProductForm.colorGallery || {}} onGalleryChange={(colorGallery) => setNewProductForm(prev => ({...prev, colorGallery}))} onMakeFirst={makeColorFirst} onDeleteColor={deleteFormColor} isDarkMode={isDarkMode} />
                       </div>
                     </div>
                     {hasColorPhotos ? (
