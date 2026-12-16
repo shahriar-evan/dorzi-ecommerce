@@ -270,16 +270,24 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     c.getContext('2d').drawImage(bmp, 0, 0);
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('photo'))), 'image/png'));
   };
-  // Gemini takes only one thing per paste (photo + text together came in as text only), and no link can pre-fill it:
-  // 1) the photo goes to the clipboard and Gemini opens → ⌘V; 2) coming back to this tab copies the prompt → ⌘V again
+  // Evan's Gemini has two Skills with the prompts built in (Evan 17 Dec 2026): dorzi-front, dorzi-side. A link cannot
+  // open a Skill or pre-fill text, so: the photo goes to the clipboard, Gemini opens, type @dorzi-front + Enter, ⌘V, send.
+  // No Skill (another team member, or clean / shoes): falls back to photo first, prompt copied on coming back.
+  const SKILL = { front: 'dorzi-front', side: 'dorzi-side' };
   const openGemini = (v) => {
     const text = freePrompt(v);
+    const skill = kind !== 'shoe' && SKILL[v];
     let copied;
     try {
       // ClipboardItem takes a promise, so the write starts inside the click (the browser allows it only then)
       copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(source) })]);
     } catch (e) { copied = Promise.reject(e); }
     window.open('https://gemini.google.com/app', '_blank', 'noopener');
+    if (skill) {
+      copied.then(() => setFreeMsg(`Photo copied ✓ In Gemini type @${skill.slice(0, 7)} → pick ${skill} (Enter), press ⌘V (photo), send. No @${skill} in your Gemini? Press Copy ${v} prompt and paste it with the photo.`))
+        .catch(() => setFreeMsg(`The photo could not be copied: save it with "open it →", attach it in Gemini, type @${skill} (Enter), send.`));
+      return;
+    }
     // on 'focus' only: the clipboard can be written only while this page has the focus
     const back = () => {
       window.removeEventListener('focus', back);
@@ -635,7 +643,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                     <span className="ml-1 inline-flex flex-wrap gap-1">
                       {views.map((v) => <button key={v} type="button" disabled={!source} onClick={() => openGemini(v)} className="rounded bg-green-600 px-3 py-1 font-bold text-white hover:bg-green-700 disabled:opacity-50">Open in Gemini · {v === 'clean' ? 'clean' : v}</button>)}
                     </span>
-                    <span className="block text-[11px] text-gray-600">Copies the picked photo and opens Gemini: ⌘V there (photo), come back here (the prompt is copied by itself), ⌘V again in Gemini, send. Then step 4. Or by hand:</span>
+                    <span className="block text-[11px] text-gray-600">Copies the picked photo and opens Gemini. There type <b>@dorzi-f</b> (front) or <b>@dorzi-s</b> (side) → Enter (the prompt is built in), ⌘V the photo, send. Then step 4. Or by hand:</span>
                   </li>
                   <li>Save the picked photo: <A href={source}>open it →</A> (right-click → Save image).</li>
                   <li>Open <A href="https://gemini.google.com/app">Gemini (free) →</A>, attach that photo and paste the prompt:
