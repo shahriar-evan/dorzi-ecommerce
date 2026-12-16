@@ -986,13 +986,13 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                           sources={[...new Set([newProductForm.image, ...Object.values(newProductForm.colorImages || {}), ...(newProductForm.extraImages || []),
                             ...Object.values(newProductForm.colorGallery || {}).flat()].filter((u) => typeof u === 'string' && u))]}
                           onChange={(v) => setNewProductForm((f) => ({ ...f, showcaseEdit: v }))}
-                          // a photo made from another colour hangs as that colour's own piece (max 2 colours a product; Men / Women / Bags)
+                          // a photo made from another colour hangs as that colour's own piece (max 3 colours a product; Men / Women / Bags)
                           color={editingProductId && aiKind(newProductForm) !== 'shoe' ? (colorOfPhoto(newProductForm, newProductForm.image) || null) : null}
-                          onAiForColor={editingProductId && aiKind(newProductForm) !== 'shoe' ? async (c, view, image) => {
+                          onAiForColor={editingProductId && aiKind(newProductForm) !== 'shoe' ? async (c, view, image, quiet) => {
                             const up = await loadShowcase(true);
                             await saveColourPiece(editingProductId, c, view, image, up, loggedInUserEmail || adminName || '');
                             await loadShowcase(true);
-                            alert(`Saved ✓ the ${c} ${view} photo now hangs as its own piece on the home rail.`);
+                            if (!quiet) alert(`Saved ✓ the ${c} ${view} photo now hangs as its own piece on the home rail.`);
                           } : null} />
                       </div>
                     )}

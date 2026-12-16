@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getShowcase } from '../showcaseStore';
+import { getShowcase, MAX_HANG_COLOURS } from '../showcaseStore';
 import { prepareShowcaseImage, urlToShowcaseImage, keyBgToShowcase, pickKeyColour, mirrorShowcaseImage } from '../utils/showcaseImage';
 import { makeAiPhoto } from '../aiPhoto';
 import { thumb } from './Img';
@@ -238,7 +238,67 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     } catch (ex) { setAiErr({ error: ex.message || 'Could not make the picture.', code: ex.code || 'failed', provider: ex.provider || 'gemini' }); }
     setAiBusy(null);
   };
-  const dropAi = (view) => { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
+  // ---- several colours at once (Evan 16 Dec 2026): tick colours → front + side for each, one after another → Confirm all ----
+  const firstSrc = {};
+  const colourList = [];
+  sources.forEach((u) => { const c = sourceNames[u]; if (c && !firstSrc[c]) { firstSrc[c] = u; colourList.push(c); } });
+  const [multi, setMulti] = useState([]); // ticked colours
+  const [batch, setBatch] = useState(null); // { order: [colour], items: { colour: { front, side, err, saved } }, running }
+  const makeMany = async () => {
+    if (aiBusy || !multi.length) return;
+    const order = multi.filter((c) => firstSrc[c]);
+    const items = Object.fromEntries(order.map((c) => [c, {}]));
+    setAiErr(null);
+    setBatch({ order, items: { ...items }, running: true });
+    all: for (const c of order) {
+      for (const v of ['front', 'side']) {
+        setAiBusy({ view: `many-${v}`, at: Date.now() });
+        try {
+          const src = firstSrc[c];
+          const bg = await pickKeyColour(src, c);
+          const raw = await makeAiPhoto({ source: src, view: v, kind, bg });
+          items[c] = { ...items[c], [v]: await keyBgToShowcase(raw) };
+        } catch (ex) {
+          items[c] = { ...items[c], err: ex.message || 'Could not make the picture.' };
+          setBatch((b) => ({ ...b, items: { ...items } }));
+          // no AI credit / key: the rest would fail the same way
+          if (ex.code === 'no-credit' || ex.code === 'no-key') { setAiErr({ error: ex.message || 'Could not make the picture.', code: ex.code, provider: ex.provider || 'gemini' }); break all; }
+          break; // a failed front: no side for this colour
+        }
+        setBatch((b) => ({ ...b, items: { ...items } }));
+      }
+    }
+    setAiBusy(null);
+    setBatch((b) => ({ ...b, running: false }));
+  };
+  // Confirm all: a colour with no home photo here yet (or this piece's own colour) goes to FRONT / SIDE above (saved with Update);
+  // every other colour is saved at once as its own piece on the rail
+  const confirmAll = () => run(async () => {
+    if (!batch) return;
+    const items = { ...batch.items };
+    for (const c of batch.order) {
+      const it = items[c];
+      if (!it || !it.front || it.saved) continue;
+      const here = !onAiForColor || c === color || c === mainFrom || !(shownRef.current && shownRef.current.src);
+      try {
+        if (here) {
+          const cur = (await editable()) || { image: null, side: null, hanger: false, extra: [] };
+          const extra = [...cur.extra];
+          const keepOld = (o) => { if (o && o !== it.front && o !== it.side && !extra.includes(o) && extra.length < MAX_EXTRA) extra.push(o); };
+          keepOld(cur.image);
+          if (it.side) keepOld(cur.side);
+          change({ ...cur, image: it.front, side: it.side || cur.side, extra, hanger: true });
+          setMainFrom(c);
+        } else {
+          await onAiForColor(c, 'front', it.front, true);
+          if (it.side) await onAiForColor(c, 'side', it.side, true);
+        }
+        items[c] = { ...it, err: null, saved: here ? 'here' : 'piece' };
+      } catch (ex) { items[c] = { ...it, err: ex.message || 'Could not save.' }; }
+      setBatch((b) => ({ ...b, items: { ...items } }));
+    }
+  });
+ { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
   // Confirm: the AI front goes to Front, the AI side to Side (the other slot keeps what it has).
   // A photo that was already in that slot is not lost: it moves to "More photos" (while there is room).
   // why a Confirm did not work, shown right under that Confirm button (the form's own error line is far above it)
@@ -377,6 +437,59 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
               </button>
             ))}
           </div>
+          {kind !== 'shoe' && colourList.length > 1 && (
+            <div className={`mt-4 border-t pt-3 text-xs ${isDarkMode ? 'border-gray-700' : 'border-amber-200'}`}>
+              <p className={`font-semibold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Several colours at once <span className="font-normal text-[11px] text-gray-500">· tick the colours → front + side for each (2 AI pictures a colour, one after another) → check them → Confirm all. One product hangs in at most {MAX_HANG_COLOURS} colours.</span></p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {colourList.map((c) => {
+                  const on = multi.includes(c);
+                  return (
+                    <label key={c} className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 ${on ? 'border-[#D4AF37] bg-[#D4AF37]/10 font-semibold' : 'border-gray-300'} ${aiBusy ? 'opacity-60' : ''}`}>
+                      <input type="checkbox" checked={on} disabled={!!aiBusy} onChange={() => setMulti((m) => (on ? m.filter((x) => x !== c) : [...m, c]))} />
+                      <img src={thumb(firstSrc[c], 80)} alt="" className="h-7 w-7 rounded object-cover" />
+                      {c}
+                    </label>
+                  );
+                })}
+              </div>
+              <button type="button" disabled={!multi.length || !!aiBusy || busy} onClick={makeMany}
+                className="mt-2 rounded bg-black px-3 py-2 font-semibold text-white hover:bg-gray-800 disabled:opacity-50">
+                {batch && batch.running
+                  ? `Making… ${batch.order.reduce((n, c) => n + (batch.items[c].front ? 1 : 0) + (batch.items[c].side ? 1 : 0), 0)}/${batch.order.length * 2} done`
+                  : `Make front + side · ${multi.length} colour${multi.length === 1 ? '' : 's'}`}
+              </button>
+              {batch && (
+                <div className="mt-3 space-y-3">
+                  {batch.order.map((c) => {
+                    const it = batch.items[c] || {};
+                    return (
+                      <div key={c} className="flex flex-wrap items-start gap-3">
+                        <p className="w-28 pt-1 font-semibold">{c}</p>
+                        {['front', 'side'].map((v) => (
+                          <div key={v} className="text-center">
+                            {it[v] ? <Thumb src={it[v]} onOpen={setZoom} /> : <div className="flex h-20 w-16 items-center justify-center rounded border border-dashed border-gray-300 text-[10px] text-gray-400">{batch.running && !it.err ? '…' : '—'}</div>}
+                            <p className="mt-0.5 text-[10px] font-semibold uppercase text-gray-500">{v}</p>
+                          </div>
+                        ))}
+                        <div className="max-w-xs pt-1">
+                          {it.saved === 'here' && <p className="font-semibold text-green-600">✓ In FRONT / SIDE above · press Update to save</p>}
+                          {it.saved === 'piece' && <p className="font-semibold text-green-600">✓ Saved as the {c} piece on the rail</p>}
+                          {it.err && <p className="font-semibold text-red-600">{it.err}</p>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {!batch.running && (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy || !batch.order.some((c) => batch.items[c].front && !batch.items[c].saved)} onClick={confirmAll}
+                        className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm all</button>
+                      <button type="button" disabled={busy} onClick={() => setBatch(null)} className="px-3 py-2 text-gray-500 hover:underline">{batch.order.every((c) => batch.items[c].saved) ? 'Close' : 'Discard all'}</button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {aiBusy && (
             <div className="mt-3 max-w-sm">
               <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
