@@ -7,7 +7,7 @@ import { shopPriceClamp as clampShopPrice } from './priceCheck.js';
 // ---------------------------------------------------------------------------
 
 // WhatsApp number for "Order on WhatsApp" (country code + number, no + or spaces). Change it here once.
-export const WHATSAPP_NUMBER = '8801770849168';
+export const WHATSAPP_NUMBER = '601137968437';
 
 export const DELIVERY_AREAS = ['Inside Dhaka', 'Outside Dhaka'];
 export const DELIVERY_AREA_BN = { 'Inside Dhaka': 'ঢাকার ভিতরে', 'Outside Dhaka': 'ঢাকার বাইরে' };
