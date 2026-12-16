@@ -259,47 +259,6 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
     try { await navigator.clipboard.writeText(freePrompt(v)); setFreeMsg(`${v === 'side' ? 'Side' : v === 'clean' ? 'Clean' : 'Front'} prompt copied ✓ paste it in Gemini with the photo.`); }
     catch (e) { setFreeMsg('Could not copy: select the prompt text and copy it by hand.'); }
   };
-  // one click (Evan 17 Dec 2026): the picked photo + the prompt go to the clipboard together and Gemini opens;
-  // in Gemini press ⌘V / Ctrl+V once. Gemini cannot be opened with a photo already attached (Google allows no such link).
-  const photoPng = async (u) => {
-    const r = await fetch(/^data:/.test(u) ? u : thumb(u, 700));
-    if (!r.ok) throw new Error('photo');
-    const bmp = await createImageBitmap(await r.blob());
-    const c = document.createElement('canvas');
-    c.width = bmp.width; c.height = bmp.height;
-    c.getContext('2d').drawImage(bmp, 0, 0);
-    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('photo'))), 'image/png'));
-  };
-  // Evan's Gemini has two Skills with the prompts built in (Evan 17 Dec 2026): dorzi-front, dorzi-side. A link cannot
-  // open a Skill or pre-fill text, so: the photo goes to the clipboard, Gemini opens, type @dorzi-front + Enter, ⌘V, send.
-  // No Skill (another team member, or clean / shoes): falls back to photo first, prompt copied on coming back.
-  const SKILL = { front: 'dorzi-front', side: 'dorzi-side' };
-  const openGemini = (v) => {
-    const text = freePrompt(v);
-    const skill = kind !== 'shoe' && SKILL[v];
-    let copied;
-    try {
-      // ClipboardItem takes a promise, so the write starts inside the click (the browser allows it only then)
-      copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(source) })]);
-    } catch (e) { copied = Promise.reject(e); }
-    window.open('https://gemini.google.com/app', '_blank', 'noopener');
-    if (skill) {
-      copied.then(() => setFreeMsg(`Photo copied ✓ In Gemini type @${skill.slice(0, 7)} → pick ${skill} (Enter), press ⌘V (photo), send. No @${skill} in your Gemini? Press Copy ${v} prompt and paste it with the photo.`))
-        .catch(() => setFreeMsg(`The photo could not be copied: save it with "open it →", attach it in Gemini, type @${skill} (Enter), send.`));
-      return;
-    }
-    // on 'focus' only: the clipboard can be written only while this page has the focus
-    const back = () => {
-      window.removeEventListener('focus', back);
-      navigator.clipboard.writeText(text)
-        .then(() => setFreeMsg(`Step 2 ✓ the ${v} prompt is copied now: go back to Gemini, press ⌘V again, then send.`))
-        .catch(() => setFreeMsg(`Press Copy ${v} prompt, then paste it in Gemini and send.`));
-    };
-    copied.then(() => {
-      setFreeMsg(`Step 1 ✓ photo copied: in Gemini click the message box and press ⌘V (Ctrl+V). Then come back to this tab: the ${v} prompt is copied by itself.`);
-      setTimeout(() => window.addEventListener('focus', back), 800);
-    }).catch(() => { navigator.clipboard.writeText(text).catch(() => {}); setFreeMsg(`Only the ${v} prompt was copied (the photo could not be copied). Save the photo with "open it →" and attach it in Gemini.`); });
-  };
   const pickFree = (v) => { freeView.current = v; if (freeRef.current) { freeRef.current.value = ''; freeRef.current.click(); } };
   const onFreeFile = async (e) => {
     const f = e.target.files && e.target.files[0];
@@ -637,30 +596,19 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
             <button type="button" onClick={() => setFreeOpen((o) => !o)} className="font-semibold text-green-700 hover:underline">{freeOpen ? '▾' : '▸'} Free way (no AI credit): Gemini app by hand</button>
             {freeOpen && (
               <div className={`mt-2 rounded border p-3 leading-relaxed ${isDarkMode ? 'border-gray-700' : 'border-green-300 bg-green-50'}`}>
-                <ol className="list-decimal space-y-1 pl-4">
-                  <li className="list-none -ml-4 mb-2">
-                    <span className="font-semibold">One click:</span>
-                    <span className="ml-1 inline-flex flex-wrap gap-1">
-                      {views.map((v) => <button key={v} type="button" disabled={!source} onClick={() => openGemini(v)} className="rounded bg-green-600 px-3 py-1 font-bold text-white hover:bg-green-700 disabled:opacity-50">Open in Gemini · {v === 'clean' ? 'clean' : v}</button>)}
-                    </span>
-                    <span className="block text-[11px] text-gray-600">Copies the picked photo and opens Gemini. There type <b>@dorzi-f</b> (front) or <b>@dorzi-s</b> (side) → Enter (the prompt is built in), ⌘V the photo, send. Then step 4. Or by hand:</span>
-                  </li>
-                  <li>Save the picked photo: <A href={source}>open it →</A> (right-click → Save image).</li>
-                  <li>Open <A href="https://gemini.google.com/app">Gemini (free) →</A>, attach that photo and paste the prompt:
-                    <span className="ml-1 inline-flex flex-wrap gap-1">
-                      {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Copy {v === 'clean' ? '' : v} prompt</button>)}
-                    </span>
-                  </li>
-                  <li>In Gemini right-click the picture → <b>Copy image</b>, then:
-                    <span className="ml-1 inline-flex flex-wrap gap-1">
-                      {views.map((v) => <button key={v} type="button" onClick={() => pasteFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Paste {v === 'clean' ? 'picture' : v}</button>)}
-                    </span>
-                    <span className="block">or download it and upload (the green background is removed here):</span>
-                    <span className="ml-1 inline-flex flex-wrap gap-1">
-                      {views.map((v) => <button key={v} type="button" onClick={() => pickFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Upload {v === 'clean' ? 'picture' : v}</button>)}
-                    </span>
-                  </li>
-                  <li>Check it in the box above and press Confirm (then Update).</li>
+                <ol className="list-decimal space-y-2 pl-4">
+                  <li><span className="inline-flex flex-wrap gap-1">
+                    <a href={source} target="_blank" rel="noreferrer" className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Open photo</a>
+                    <a href="https://gemini.google.com/app" target="_blank" rel="noreferrer" className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Open Gemini</a>
+                  </span></li>
+                  <li><span className="inline-flex flex-wrap gap-1">
+                    {views.map((v) => <button key={v} type="button" onClick={() => copyFree(v)} className="rounded border border-green-600 px-2 py-0.5 font-semibold text-green-700 hover:bg-green-600 hover:text-white">Copy {v === 'clean' ? '' : v} prompt</button>)}
+                  </span></li>
+                  <li><span className="inline-flex flex-wrap gap-1">
+                    {views.map((v) => <button key={v} type="button" onClick={() => pasteFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Paste {v === 'clean' ? 'picture' : v}</button>)}
+                    {views.map((v) => <button key={'u' + v} type="button" onClick={() => pickFree(v)} className="rounded bg-green-600 px-2 py-0.5 font-semibold text-white hover:bg-green-700">Upload {v === 'clean' ? 'picture' : v}</button>)}
+                  </span></li>
+                  <li>Confirm above, then Update.</li>
                 </ol>
                 {freeMsg && <p className="mt-2 font-semibold text-green-800">{freeMsg}</p>}
                 <p className="mt-1 text-[11px] text-gray-500">Gemini's free plan makes a few pictures a day. Always check colours and buttons match the real product.</p>
