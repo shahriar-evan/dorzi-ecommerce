@@ -80,7 +80,7 @@ export const colourRoom = (pid, color, uploaded, mainHangs) => {
 export async function saveColourPiece(pid, color, view, image, uploaded, by = "", { mainHangs = true, pin = 0 } = {}) {
   const docId = colorKey(pid, color);
   const cur = (uploaded || {})[docId] || {};
-  if (view === 'side' && !cur.image) throw new Error(`Make the ${color} front photo first, then its side.`);
+  if (view === 'side' && !cur.image) throw new Error(`The ${color} piece has no front photo on the rail yet. Pick a ${color} photo → Make front photo → Confirm front first, then press Confirm side again (this side photo stays here).`);
   if (!cur.image && !colourRoom(pid, color, uploaded, mainHangs)) throw new Error(COLOUR_FULL);
   const old = view === 'side' ? cur.side : cur.image;
   const extra = [...(cur.extra || [])];

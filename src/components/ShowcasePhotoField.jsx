@@ -237,7 +237,12 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
   const dropAi = (view) => { setAiRes((r) => { const n = { ...r }; delete n[view]; return n; }); setAiFrom((r) => { const n = { ...r }; delete n[view]; return n; }); };
   // Confirm: the AI front goes to Front, the AI side to Side (the other slot keeps what it has).
   // A photo that was already in that slot is not lost: it moves to "More photos" (while there is room).
-  const useAi = (view) => run(async () => {
+  // why a Confirm did not work, shown right under that Confirm button (the form's own error line is far above it)
+  const [confirmErr, setConfirmErr] = useState(null);
+  const useAi = (view) => { setConfirmErr(null); return run(async () => {
+    try { await useAiNow(view); } catch (ex) { setConfirmErr({ view, text: ex.message || 'Could not use this picture.' }); throw ex; }
+  }); };
+  const useAiNow = async (view) => {
     const cut = aiRes[view];
     if (!cut) return;
     // made from another colour's photo: it goes to that colour's piece (saved there), not this one
@@ -253,7 +258,7 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
       ? { ...cur, side: cut, extra }
       : { ...cur, image: cut, extra, hanger: kind !== 'shoe' && view !== 'clean' ? true : cur.hanger });
     dropAi(view);
-  });
+  };
 
   const label = shown && { auto: 'Taken from the transparent photo you uploaded above · saved when you press Save / Update',
     new: 'New photo · saved when you press Save / Update', uploaded: 'Uploaded photo', 'built-in': 'Built-in photo' }[shown.from];
@@ -387,8 +392,9 @@ export default function ShowcasePhotoField({ productId, value, onChange, isDarkM
                     title={v === 'side' ? 'Puts this picture in the SIDE slot' : 'Puts this picture in the FRONT slot'}
                     className="rounded bg-[#D4AF37] px-4 py-2 font-bold text-black hover:opacity-90 disabled:opacity-50">✓ Confirm{v === 'clean' ? '' : ` ${v}`}{onAiForColor && aiFrom[v] && aiFrom[v] !== color && shown && shown.src ? ` · ${aiFrom[v]}` : ''}</button>
                   <button type="button" disabled={!!aiBusy} onClick={() => makeAi(v)} className="rounded border border-gray-300 px-3 py-2 disabled:opacity-50">Try again</button>
-                  <button type="button" onClick={() => dropAi(v)} className="px-3 py-2 text-gray-500 hover:underline">Discard</button>
+                  <button type="button" onClick={() => { dropAi(v); setConfirmErr(null); }} className="px-3 py-2 text-gray-500 hover:underline">Discard</button>
                 </div>
+                {confirmErr && confirmErr.view === v && <p className="max-w-sm rounded border border-red-300 bg-red-50 p-2 font-semibold text-red-700">{confirmErr.text}</p>}
               </div>
             </div>
           ))}
