@@ -578,7 +578,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
               )}
               {adminTab === 'products' && (outCount > 0 || backCount > 0 || lowCount > 0 || noneCount > 0 || canSeeSupplier) && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-                  {[['', 'All'], ['low', `Low stock (${lowCount})`], ['none', `Sold out (${noneCount})`], ['out', `All colours out (${outAllCount})`], ['outsome', `Some colours left (${outSomeCount})`], ['back', `Back in stock (${backCount})`]].map(([k, label]) => (
+                  {[['', 'All'], ['low', `Low stock (${lowCount})`], ['out', `All colours out (${outAllCount})`], ['outsome', `Some colours left (${outSomeCount})`], ['back', `Back in stock (${backCount})`]].map(([k, label]) => (
                     <button key={k || 'all'} type="button" onClick={() => setStockFilter(k)}
                       className={`px-3 py-1.5 rounded-full border font-semibold ${stockFilter === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'} ${k === 'back' && backCount ? 'ring-2 ring-green-500/50' : ''} ${k === 'low' && lowCount && stockFilter !== 'low' ? 'ring-2 ring-orange-500/50' : ''}`}>{label}</button>
                   ))}
