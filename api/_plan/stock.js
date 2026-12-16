@@ -8,6 +8,7 @@
 // What a check writes on products/{id} (server only, never by the app):
 //   supplierOut  {colour: true}  this colour is out of stock at every supplier link it has ('*' = the whole product)
 //   backInStock  {colour: true}  was out, the supplier has it again: still not sold until someone approves it
+//                                (a product hidden because every colour was out comes back by itself, Evan 17 Dec 2026)
 //   status 'hidden' + autoHidden  every colour is out (supplier, or 0 left on our side): taken off the website by itself;
 //                                 Approve puts it back (one or two colours out is fine: only those show "Out of stock")
 // The storefront treats supplierOut colours as stock 0 (src/data/catalog.js), and checkOrderPrices refuses them.
@@ -313,13 +314,23 @@ async function runCheck(token, { manual = false } = {}) {
     }
     // colours that no longer exist on the product
     Object.keys(out).forEach((c) => { if (c !== '*' && !colours.includes(c)) { delete out[c]; delete back[c]; } });
+    // hidden because every colour was out (stock check or Hide all): colours the supplier has again are sold again,
+    // and the product goes back on the website by itself (Evan 17 Dec 2026)
+    let relive = false;
+    if (p.status === 'hidden' && p.autoHidden === true && Object.keys(back).length) {
+      Object.keys(back).forEach((c) => { delete out[c]; });
+      Object.keys(back).forEach((c) => { delete back[c]; });
+      relive = !(out['*'] === true || colours.every((c) => out[c] === true) || totalStock({ ...p, supplierOut: out }) <= 0);
+      if (relive) changes.push({ id: p.id, name: p.name, colour: '*', what: 'live' });
+    }
     // nothing left to sell (every colour out at the supplier, or 0 pieces on our side): off the website by itself
     const allOut = out['*'] === true || colours.every((c) => out[c] === true) || totalStock({ ...p, supplierOut: out }) <= 0;
     const autoHide = allOut && (p.status || 'approved') === 'approved';
     if (autoHide) changes.push({ id: p.id, name: p.name, colour: '*', what: 'hidden' });
-    if (JSON.stringify([out, back]) !== before || autoHide) {
+    if (JSON.stringify([out, back]) !== before || autoHide || relive) {
       writes.push(patch(`products/${p.id}`, {
         supplierOut: out, backInStock: back, stockCheckedAt: new Date().toISOString(),
+        ...(relive ? { status: 'approved', autoHidden: false, approvedBy: 'stock-check', approvedByName: 'Stock check (back in stock)', approvedAt: new Date().toISOString() } : {}),
         ...(autoHide ? { status: 'hidden', autoHidden: true, hiddenBy: 'stock-check', hiddenByName: 'Stock check (all colours out)', hiddenAt: new Date().toISOString() } : {}),
       }));
     }
@@ -349,8 +360,9 @@ async function runCheck(token, { manual = false } = {}) {
       const outs = allChanges.filter((x) => x.what === 'out').map(line);
       const backs = allChanges.filter((x) => x.what === 'back').map(line);
       const hid = allChanges.filter((x) => x.what === 'hidden').map((x) => x.name);
-      const text = [outs.length ? `Out of stock at the supplier (shown as Stock out):\n- ${outs.join('\n- ')}` : '', backs.length ? `Back in stock (approve in Admin → Products to sell again):\n- ${backs.join('\n- ')}` : '', hid.length ? `Taken off the website (every colour out, Approve puts it back):\n- ${hid.join('\n- ')}` : ''].filter(Boolean).join('\n\n');
-      await emailOwners(owners, `Dorzi supplier stock: ${outs.length} out, ${backs.length} back${hid.length ? `, ${hid.length} hidden` : ''}`, `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${text.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</pre>`, text);
+      const live = allChanges.filter((x) => x.what === 'live').map((x) => x.name);
+      const text = [outs.length ? `Out of stock at the supplier (shown as Stock out):\n- ${outs.join('\n- ')}` : '', backs.length ? `Back in stock (approve in Admin → Products to sell again):\n- ${backs.join('\n- ')}` : '', hid.length ? `Taken off the website (every colour out, comes back by itself when the supplier has it again):\n- ${hid.join('\n- ')}` : '', live.length ? `Back on the website by itself (the supplier has it again):\n- ${live.join('\n- ')}` : ''].filter(Boolean).join('\n\n');
+      await emailOwners(owners, `Dorzi supplier stock: ${outs.length} out, ${backs.length} back${hid.length ? `, ${hid.length} hidden` : ''}${live.length ? `, ${live.length} live again` : ''}`, `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${text.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</pre>`, text);
     } catch (e) { console.error('stock email', e); }
   }
   return { shops: shopsSync, done: finished, checked: done, left: finished ? 0 : todo.length - done, total: queue.length, changes, shopbase: sb ? 'ok' : (process.env.SHOPBASE_USERNAME ? 'login failed' : 'not set') };
@@ -386,7 +398,11 @@ export default async function stock(req, res) {
     const now = new Date().toISOString();
     if (op === 'hide') {
       if ((p.status || 'approved') !== 'approved') return res.status(409).json({ error: 'This product is not on the website.' });
-      await commit(token, [patch(`products/${id}`, { status: 'hidden', hiddenBy: me.email, hiddenByName: me.name, hiddenAt: now })]);
+      // every colour out at the supplier: it comes back by itself when the supplier has it again (autoHidden)
+      const out = p.supplierOut || {};
+      const cols = Array.isArray(p.colors) && p.colors.length ? p.colors : ['*'];
+      const allOut = out['*'] === true || cols.every((c) => out[c] === true);
+      await commit(token, [patch(`products/${id}`, { status: 'hidden', autoHidden: allOut, hiddenBy: me.email, hiddenByName: me.name, hiddenAt: now })]);
       try { await syncShopHolds(token, await listAll(token, 'products')); } catch (e) { console.error('shop holds', e); }
       return res.status(200).json({ ok: true, status: 'hidden' });
     }
@@ -395,7 +411,7 @@ export default async function stock(req, res) {
       const out = { ...(p.supplierOut || {}) };
       Object.keys(p.backInStock || {}).forEach((c) => { delete out[c]; });
       const data = { supplierOut: out, backInStock: {} };
-      if ((p.status || 'approved') === 'hidden') Object.assign(data, { status: 'approved', approvedBy: me.email, approvedByName: me.name, approvedAt: now });
+      if ((p.status || 'approved') === 'hidden') Object.assign(data, { status: 'approved', autoHidden: false, approvedBy: me.email, approvedByName: me.name, approvedAt: now });
       await commit(token, [patch(`products/${id}`, data)]);
       try { await syncShopHolds(token, await listAll(token, 'products')); } catch (e) { console.error('shop holds', e); }
       return res.status(200).json({ ok: true, status: data.status || p.status || 'approved', stillOut: Object.keys(out) });
