@@ -4,6 +4,8 @@ import { X, ArrowLeft, ArrowRight } from 'lucide-react';
 import { hasSizeStock, hasColorStock, stockFor, stockForColor, stockForSize, totalStock, orderedSizes, productColors, colorOfPhoto, sizeFree, autoSize } from '../data/catalog';
 import StockLabel from './StockLabel';
 import PriceTag from './PriceTag';
+import { WhatsAppIcon } from './WhatsAppButton';
+import { waOrderLink, waProductLines } from '../whatsappOrder';
 
 // Full-screen "look closer" view for the home showcase (HangerRail / ShoeOrbit).
 // Add to cart uses the store's normal cart (drawer -> checkout -> payment).
@@ -187,6 +189,15 @@ export default function RailQuickView({ items, index, setIndex, onClose, formatP
             <button type="button" onClick={() => add(true)} className="mt-2 w-full rounded-full border border-black py-3 text-sm font-semibold transition duration-300 hover:bg-black hover:text-white">
               Buy now
             </button>
+          )}
+          {/* a quiet WhatsApp line (not the big green button): the message carries the colour / size picked here */}
+          {!soldOut && (
+            <a href={waOrderLink(waProductLines({ id: p.id, name: p.name, color: color || '', size: !free && size ? size : '', qty: 1, price: p.price }))}
+              target="_blank" rel="noopener noreferrer"
+              className="mt-3 flex items-center justify-center gap-2 text-[13px] text-gray-500 hover:text-[#128C7E] transition group">
+              <span>Prefer to chat?</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#128C7E] underline-offset-4 group-hover:underline"><WhatsAppIcon size={15} /> Order on WhatsApp</span>
+            </a>
           )}
 
           <div className="mt-7 flex items-center justify-between gap-4 border-t border-black/10 pt-4 text-sm">
