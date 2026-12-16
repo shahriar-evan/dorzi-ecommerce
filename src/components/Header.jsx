@@ -14,9 +14,15 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
     const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
     document.addEventListener('pointerdown', onOutside);
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onOutside); document.removeEventListener('keydown', onKey); };
+  return () => { document.removeEventListener('pointerdown', onOutside); document.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
   useEffect(() => { setMenuOpen(false); }, [currentView]);
+  // logo / HOME: always back to the top of the home page, even when already on it (an opened look closes too)
+  const goHome = () => {
+    setCurrentView('home'); setSelectedCategory('All');
+    try { window.dispatchEvent(new Event('dorzi:home')); } catch (e) { /* old browser */ }
+    [0, 80, 250].forEach((t) => setTimeout(() => window.scrollTo(0, 0), t));
+  };
   const go = (fn) => { setMenuOpen(false); fn(); };
   const itemCls = `block w-full text-left px-5 py-3 text-xs font-bold uppercase tracking-wider hover:text-[#D4AF37] transition ${isDarkMode ? 'text-gray-200' : 'text-black'}`;
   return (
@@ -33,7 +39,7 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
               <Menu size={24} />
             </button>
             <div 
-              onClick={() => { setCurrentView('home'); setSelectedCategory('All'); }}
+              onClick={goHome}
               className="cursor-pointer flex items-center gap-1 min-w-0"
             >
               {/* the full Dorzi logo (the name is part of it); a Premium shop shows only the needle-D mark next to its own name;
@@ -50,7 +56,7 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
           </div>
 
           <nav className={`hidden xl:flex items-center gap-6 text-sm font-medium tracking-wide ${isDarkMode ? 'text-gray-300' : 'text-gray-800'}`}>
-            <button onClick={() => { setCurrentView('home'); setSelectedCategory('All'); }} className={`hover:text-[#D4AF37] transition ${currentView === 'home' ? 'text-[#D4AF37] border-b-2 border-[#D4AF37] pb-1' : ''}`}>HOME</button>
+            <button onClick={goHome} className={`hover:text-[#D4AF37] transition ${currentView === 'home' ? 'text-[#D4AF37] border-b-2 border-[#D4AF37] pb-1' : ''}`}>HOME</button>
             {navHas('Men') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Men"); }} className="hover:text-[#D4AF37] transition">MEN'S</button>}
             {navHas('Women') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Women"); }} className="hover:text-[#D4AF37] transition">WOMEN'S</button>}
             {/* a shop with winter products gets its own WINTER entry (the main store keeps its menu) */}
