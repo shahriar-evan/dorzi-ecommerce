@@ -3,7 +3,9 @@ import Img from './Img';
 import { Sparkles, Upload, Trash2, Pencil, Plus, X, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ArrowLeft, Check, ZoomIn } from 'lucide-react';
 import { askConfirm } from './AlertCenter';
 import { lookNameIdeas } from '../data/lookNames';
-import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, LOOK_MAX, COUPLE_SIDE_MAX, lookWho } from '../looks';
+import { watchLooks, saveLook, deleteLook, LOOK_MAX_ITEMS, COUPLE_SIDE_MAX, lookWho } from '../looks';
+import { loadShowcase, lookLimit, saveLookLimit, LOOK_LIMIT_OPTIONS } from '../showcaseStore';
+import LimitPicker from './LimitPicker';
 import { makeAiLook, aiCutoutLook } from '../aiPhoto';
 import { prepareLookImage, lookFramed, reframeLook, toSendableJpeg } from '../utils/showcaseImage';
 import { totalStock, rankBySales, productColors, imageFor, stockForColor, lookExtraPiece, lookSellIds, lookOtherParcel } from '../data/catalog';
@@ -155,6 +157,16 @@ export function PhotoViewer({ name, photos, start = 0, onClose }) {
 // openLookId: a look to open in the edit form at once (home page → Edit look, Owner); onLookOpened clears it
 export default function ShopTheLookAdmin({ products = [], productCosts = {}, isDarkMode, formatPrice, staff, openLookId = '', onLookOpened = () => {} }) {
   const [looks, setLooks] = useState(null);
+  // Character looks per section: No limit / 25 (Evan 17 Dec 2026; was a fixed 12)
+  const [limits, setLimits] = useState(null);
+  const [limitBusy, setLimitBusy] = useState(false);
+  useEffect(() => { loadShowcase(true).then(setLimits).catch(() => setLimits({})); }, []);
+  const lookMax = (k) => lookLimit(limits, k);
+  const pickLimit = async (n) => {
+    setLimitBusy(true);
+    try { await saveLookLimit(who, n, staff ? (staff.email || staff.name || '') : ''); setLimits(await loadShowcase(true)); } catch (e) { alert(e.message); }
+    setLimitBusy(false);
+  };
   const [who, setWho] = useState('men'); // Men / Women / Couple tab: each has its own looks (home: Men after the Men rail, Women after the Women rail, Couple = the Couple tab of both)
   const [forSide, setForSide] = useState('him'); // couple look: products picked now are for him / for her
   const [couplePose, setCouplePose] = useState('arm');
@@ -458,7 +470,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
     if (!form.items.length) { setMsg({ type: 'err', text: 'Pick the products in this look.' }); return; }
     if (lockedPic && !newPic && addedPieces.length) { setMsg({ type: 'err', text: 'The products changed: make a new picture first (✨ Make with AI or Upload picture), so the model wears them.' }); return; }
     const group = (looks || []).filter((l) => whoOf(l) === whoOf(form));
-    if (!form.id && group.length >= LOOK_MAX) { setMsg({ type: 'err', text: `At most ${LOOK_MAX} ${whoOf(form) === 'women' ? "women's" : whoOf(form) === 'couple' ? 'couple' : "men's"} looks. Delete one first.` }); return; }
+    if (!form.id && group.length >= lookMax(whoOf(form))) { setMsg({ type: 'err', text: `At most ${lookMax(whoOf(form))} ${whoOf(form) === 'women' ? "women's" : whoOf(form) === 'couple' ? 'couple' : "men's"} looks. Delete one first.` }); return; }
     if (whoOf(form) === 'couple' && (!form.items.some((it) => sideOf(it) === 'him') || !form.items.some((it) => sideOf(it) === 'her'))) { setMsg({ type: 'err', text: 'A couple look needs products for him and for her.' }); return; }
     setBusy('save'); setMsg(null);
     try {
@@ -505,7 +517,8 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
               <button key={k} type="button" onClick={() => { setWho(k); setMsg(null); }}
                 className={`px-4 py-2 rounded text-xs font-bold uppercase border ${who === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'}`}>{label}</button>
             ))}
-            <span className="text-xs text-gray-500 ml-1">{mine.length} / {LOOK_MAX} looks</span>
+            <span className="text-xs text-gray-500 ml-1">{mine.length}{Number.isFinite(lookMax(who)) ? ` / ${lookMax(who)}` : ''} looks</span>
+            {limits && <LimitPicker options={LOOK_LIMIT_OPTIONS} value={lookMax(who)} onPick={pickLimit} busy={limitBusy} isDarkMode={isDarkMode} />}
           </div>
         )}
         {!form && unframed.length > 0 && (

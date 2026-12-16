@@ -57,7 +57,7 @@ const mix = (products, groups, limit = LIMIT, uploaded = null) => {
 // Background-free pictures: the built-in ones (src/data/cutouts.js, in that order) and the ones uploaded in the
 // Admin product form (Firestore "showcase"; an upload replaces the built-in picture, "off" hides it).
 const MIN_CUT = 4; // a rail switches to background-free pictures from this many
-const CUT_LIMIT = 25; // the Shoes wheel: up to 25 pieces. Men / Women / Bags: no limit unless set in Admin (railLimit)
+// Men / Women / Bags rails and the Shoes wheel: no limit unless set in Admin (railLimit)
 const railOf = (p) => {
   if (p.gender === 'Shoes' || p.category === 'Shoes') return 'shoes';
   if (p.gender === 'Women' && p.category !== 'Bags') return 'women';
@@ -101,7 +101,7 @@ const cutoutsFor = (products, rail, uploaded) => {
     && uploaded[String(p.id)] && uploaded[String(p.id)].image && !uploaded[String(p.id)].off));
   for (const p of extra) { const up = uploaded[String(p.id)]; out.push({ ...p, cutout: up.image, cutoutHanger: !!up.hanger, cutoutColor: null, cutoutExtra: up.extra || [], cutoutSide: up.side || null }); }
   if (rail !== 'shoes') rankBySales(products.filter((p) => totalStock(p) > 0 && railOf(p) === rail)).forEach((p) => out.push(...colorPieces(p, uploaded)));
-  return byPin(out, uploaded).slice(0, rail === 'shoes' ? CUT_LIMIT : railLimit(uploaded, rail === 'men' ? 'Men' : 'Women'));
+  return byPin(out, uploaded).slice(0, railLimit(uploaded, { men: 'Men', women: 'Women', shoes: 'Shoes' }[rail]));
 };
 
 // a bag with a background-free photo (Hanger Look → Photo) hangs by its strap straight from the rail's hook (no hanger)
@@ -165,7 +165,7 @@ export const railCandidates = (products, col, uploaded) => {
   return rankBySales(products.filter((p) => totalStock(p) > 0
     && (col === 'Bags' ? ACCESSORIES[0].pick(p) : railOf(p) === ({ Men: 'men', Women: 'women', Shoes: 'shoes' }[col]))));
 };
-export const railMax = (col, uploaded) => (col === 'Shoes' ? CUT_LIMIT : railLimit(uploaded, col));
+export const railMax = (col, uploaded) => railLimit(uploaded, col);
 export const railUsesCutouts = (products, col, uploaded) => col !== 'Bags' && cutoutsFor(products, { Men: 'men', Women: 'women', Shoes: 'shoes' }[col], uploaded).length >= MIN_CUT;
 
 // The same hanging rail at the top of the Men / Women collection page (ShopView); the page lists the rest below.
