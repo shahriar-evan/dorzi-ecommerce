@@ -95,6 +95,17 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
   const [stockBusy, setStockBusy] = React.useState('');
   const [stockMsg, setStockMsg] = React.useState('');
   const outCount = products.filter((p) => outColours(p).length && !backColours(p).length).length;
+  // Stock out at supplier, split (Evan 17 Dec 2026): every colour gone (or hidden: nothing on sale) vs only some colours gone (still sold in the rest)
+  const colourList = (p) => (Array.isArray(p.colors) ? p.colors : String(p.colors || '').split(',')).map((c) => String(c).trim().toLowerCase()).filter(Boolean);
+  const allColoursOut = (p) => {
+    const out = outColours(p).map((c) => c.toLowerCase());
+    if (!out.length || backColours(p).length) return false;
+    if (out.includes('*') || p.status === 'hidden' || totalStock(p) <= 0) return true;
+    const cs = colourList(p);
+    return cs.length > 0 && cs.every((c) => out.includes(c));
+  };
+  const outAllCount = products.filter(allColoursOut).length;
+  const outSomeCount = outCount - outAllCount;
   const backCount = products.filter((p) => backColours(p).length).length;
   const lowCount = products.filter(isLowStock).length;
   const noneCount = products.filter(isNoStock).length;
@@ -142,7 +153,8 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
     } catch (err) { setStockMsg(err.message); }
     setStockBusy('');
   };
-  const stockMatched = stockFilter === 'out' ? products.filter((p) => outColours(p).length && !backColours(p).length)
+  const stockMatched = stockFilter === 'out' ? products.filter(allColoursOut)
+    : stockFilter === 'outsome' ? products.filter((p) => outColours(p).length && !backColours(p).length && !allColoursOut(p))
     : stockFilter === 'back' ? products.filter((p) => backColours(p).length)
     : stockFilter === 'low' ? products.filter(isLowStock).sort((a, b) => totalStock(a) - totalStock(b))
     : stockFilter === 'none' ? products.filter(isNoStock) : null;
@@ -566,7 +578,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
               )}
               {adminTab === 'products' && (outCount > 0 || backCount > 0 || lowCount > 0 || noneCount > 0 || canSeeSupplier) && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-                  {[['', 'All'], ['low', `Low stock (${lowCount})`], ['none', `Sold out (${noneCount})`], ['out', `Stock out at supplier (${outCount})`], ['back', `Back in stock (${backCount})`]].map(([k, label]) => (
+                  {[['', 'All'], ['low', `Low stock (${lowCount})`], ['none', `Sold out (${noneCount})`], ['out', `All colours out (${outAllCount})`], ['outsome', `Some colours left (${outSomeCount})`], ['back', `Back in stock (${backCount})`]].map(([k, label]) => (
                     <button key={k || 'all'} type="button" onClick={() => setStockFilter(k)}
                       className={`px-3 py-1.5 rounded-full border font-semibold ${stockFilter === k ? 'bg-[#D4AF37] text-black border-[#D4AF37]' : isDarkMode ? 'border-gray-700 text-gray-300' : 'border-gray-300 text-gray-700'} ${k === 'back' && backCount ? 'ring-2 ring-green-500/50' : ''} ${k === 'low' && lowCount && stockFilter !== 'low' ? 'ring-2 ring-orange-500/50' : ''}`}>{label}</button>
                   ))}
