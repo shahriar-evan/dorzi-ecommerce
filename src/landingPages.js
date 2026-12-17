@@ -1,5 +1,5 @@
 import { getApp } from "firebase/app";
-import { getFirestore, doc, setDoc, deleteDoc, getDoc, collection, onSnapshot, query, where, serverTimestamp } from "firebase/firestore";
+import { getFirestore, doc, setDoc, deleteDoc, getDoc, getDocs, collection, onSnapshot, query, where, serverTimestamp } from "firebase/firestore";
 import "./firebase"; // makes sure the default Firebase app exists
 
 const db = getFirestore(getApp());
@@ -30,6 +30,12 @@ export const landingOfferOn = (l, at = Date.now()) => !!l && l.active !== false 
 
 // the link of a landing page (shopLink = the shop's public link name, '' for the main store)
 export const landingUrl = (slug, shopLink = '') => `${typeof window !== 'undefined' ? window.location.origin : 'https://www.dorzi.store'}${shopLink ? `/${shopLink}` : ''}/offer/${slug}`;
+
+// the shop's (or main store's) ON pages, read once (the header's "Today's Offer" button; no live watch for visitors)
+export async function loadOnLandings(shop) {
+  const snap = await getDocs(query(collection(db, "landingPages"), where("shop", "==", shop || ""), where("active", "==", true)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
 
 export function watchLandings(shop, onData) {
   return onSnapshot(
