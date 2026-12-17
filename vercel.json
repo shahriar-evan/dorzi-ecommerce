@@ -57,6 +57,14 @@
       "destination": "/app.html"
     },
     {
+      "source": "/offer/:slug([a-z0-9][a-z0-9-]{1,38}[a-z0-9])",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/:link([a-z0-9][a-z0-9-]{1,38}[a-z0-9])/offer/:slug([a-z0-9][a-z0-9-]{1,38}[a-z0-9])",
+      "destination": "/app.html"
+    },
+    {
       "source": "/:link([a-z0-9][a-z0-9-]{1,38}[a-z0-9])",
       "destination": "/app.html"
     }

@@ -3,6 +3,7 @@ import MyShop from './MyShop';
 import PayoutForm from './PayoutForm';
 import PayoutRequest from './PayoutRequest';
 import PromoCodesEditor from './PromoCodesEditor';
+import LandingPagesAdmin from './LandingPagesAdmin';
 import { auth } from '../firebase';
 import { requestSellerShop, sellerShopList, updateSellerCategories, watchMySeller, loadSellerEarnings, applyAsSeller, sellerStatus, normalizeWhatsapp, watchSellerRules, sellerNameBlocked } from '../sellers';
 import { watchPayouts } from '../payouts';
@@ -11,7 +12,7 @@ import { getAdminStatus } from '../adminAuth';
 import { isOwnerEmail } from '../adminEmails';
 import { SHOP_COLLECTIONS, productInCollection } from '../data/shopConfig';
 import { watchPlans } from '../storeSettings';
-import { normalizePlans, effectiveTier, TIER_LABEL, planPrice, planDays, shopLimitFor, toMillis, basicCharging, basicDue, basicPrice } from '../data/priceCheck';
+import { shopPriceClamp, normalizePlans, effectiveTier, TIER_LABEL, planPrice, planDays, shopLimitFor, toMillis, basicCharging, basicDue, basicPrice } from '../data/priceCheck';
 import SellerStats from './SellerStats';
 import SellPricing, { SELLER_GUIDE_URL } from './SellPricing';
 import { watchMySubscription } from '../storeSettings';
@@ -418,7 +419,7 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
       { key: 'manage', label: 'Manage Shop', icon: Store },
       { key: 'analytics', label: 'Analytics', icon: BarChart3, badge: needs('salesStats') },
       { key: 'themes', label: 'Themes', icon: Palette },
-      { key: 'landing', label: 'Landing Pages', icon: LayoutTemplate, badge: 'Soon' },
+      { key: 'landing', label: 'Landing Pages', icon: LayoutTemplate, badge: needs('landing') },
       { key: 'promo', label: 'Promo Codes', icon: TicketPercent, badge: needs('coupons') },
     ] },
     { title: 'Money', items: [
@@ -670,7 +671,14 @@ export default function SellerDashboard({ customerUser: signedIn, viewAs = null,
       </>
     );
   } else if (s === 'landing') {
-    before = locked('Landing Pages', 'Soon', 'A separate page for one offer or one product, to share in your ads.');
+    // Pro / Premium (feature "landing"): a one-product page for ads, per shop, at the seller's price
+    const lpShops = myShops.filter((x) => effectiveFeatures(x, effectiveTier(x), plans.tierFeatures).landing);
+    before = !approved ? notYet : lpShops.length
+      ? <LandingPagesAdmin seller readOnly={ro} isDarkMode={isDarkMode} byName={(seller && seller.name) || ''}
+          shops={lpShops.map((x) => ({ slug: x.slug, link: shopLinkKey(x) || x.slug, name: shopDisplayName(x) }))}
+          productsFor={(slug) => { const x = lpShops.find((y) => y.slug === slug); const items = (x && x.items) || {};
+            return liveProducts.filter((p) => items[String(p.id)] !== undefined).map((p) => ({ ...p, price: shopPriceClamp(p.price, items[String(p.id)], p), basePrice: p.price })); }} />
+      : locked('Landing Pages', needs('landing') || 'Pro', 'A separate page for one product, to share in your ads: big photos, your price or an offer price, a countdown and the order box.');
   } else if (s === 'promo') {
     // Premium: codes per shop (the shops whose plan has promo codes)
     const promoShops = myShops.filter((x) => effectiveFeatures(x, effectiveTier(x), plans.tierFeatures).coupons);
