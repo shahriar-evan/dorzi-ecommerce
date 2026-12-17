@@ -19,18 +19,33 @@ export default function OfferButton({ offers = [], isDarkMode = false, compact =
   const go = (o) => { window.location.href = o.href; };
   const click = () => (offers.length === 1 ? go(offers[0]) : setOpen((v) => !v));
   // hang: a tag on a string below the header's cart, over the cover photo, swinging gently (Evan 17 Dec 2026)
+  const maxOff = Math.max(0, ...offers.map((o) => o.off || 0));
   if (hang) {
     return (
-      <div ref={ref} className="absolute right-0 sm:right-auto sm:left-1/2 top-full sm:-translate-x-1/2 z-30 flex flex-col items-center">
-        <div className="dorzi-offer-swing flex flex-col items-center">
-          <span className="w-1.5 h-1.5 rounded-full bg-gray-500" aria-hidden="true" />
-          <span className="w-px h-5 sm:h-8 bg-gradient-to-b from-gray-500 to-gray-400" aria-hidden="true" />
+      <div ref={ref} className="absolute right-1.5 sm:right-auto sm:left-1/2 top-full sm:-translate-x-1/2 z-30 flex flex-col items-center">
+        <div className="dorzi-offer-swing flex flex-col items-center drop-shadow-[0_10px_14px_rgba(185,28,28,.35)]">
+          {/* gold thread (a tailor's thread, Dorzi) from a pin under the cart */}
+          <span className="w-2 h-2 rounded-full bg-[#D4AF37] ring-2 ring-white" aria-hidden="true" />
+          <span className="w-[2px] h-5 sm:h-7 bg-gradient-to-b from-[#D4AF37] to-[#B8921F]" aria-hidden="true" />
+          {/* price-tag shape: pointed top with a brass eyelet, stitched edge, the best discount in big */}
           <button type="button" onClick={click} aria-label="Today's offer"
-            className="relative flex flex-col items-center leading-none whitespace-nowrap rounded-lg px-2 sm:px-3.5 pt-3 pb-1.5 sm:pb-2.5 text-white font-extrabold bg-gradient-to-b from-[#EF4444] to-[#EA580C] shadow-[0_8px_18px_rgba(220,38,38,.45)] border border-white/30 hover:brightness-110">
-            <span className="absolute top-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-white/90 ring-1 ring-black/20" aria-hidden="true" />
-            <Flame size={15} className="mb-0.5 animate-pulse sm:w-[18px] sm:h-[18px]" />
-            <span className="text-[8px] sm:text-[10px] tracking-[0.15em]">TODAY'S</span>
-            <span className="text-[10px] sm:text-sm tracking-wider">OFFER</span>
+            style={{ clipPath: 'polygon(50% 0, 100% 16%, 100% 100%, 0 100%, 0 16%)' }}
+            className="relative w-[78px] sm:w-[112px] pt-5 sm:pt-7 pb-2 sm:pb-3 px-1.5 sm:px-2 text-white text-center leading-none bg-gradient-to-br from-[#F43F5E] via-[#DC2626] to-[#B91C1C] hover:brightness-110 transition">
+            <span className="absolute top-2 sm:top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white ring-2 ring-[#D4AF37]" aria-hidden="true" />
+            <span className="absolute inset-x-1 sm:inset-x-1.5 bottom-1 sm:bottom-1.5 top-[18%] border border-dashed border-white/60 rounded-sm pointer-events-none" aria-hidden="true" />
+            <span className="relative flex items-center justify-center gap-0.5 text-[7px] sm:text-[10px] font-bold tracking-[0.12em] text-[#FDE68A]">
+              <Flame size={10} className="sm:w-3.5 sm:h-3.5 animate-pulse" /> TODAY'S OFFER
+            </span>
+            {maxOff > 0 ? (
+              <span className="relative block mt-1 sm:mt-1.5">
+                <span className="block text-[7px] sm:text-[9px] font-semibold tracking-widest opacity-90">UP TO</span>
+                <span className="block text-xl sm:text-3xl font-black tracking-tight">{maxOff}%</span>
+                <span className="block text-[9px] sm:text-xs font-extrabold tracking-[0.2em]">OFF</span>
+              </span>
+            ) : (
+              <span className="relative block mt-1.5 text-base sm:text-2xl font-black tracking-wider">SALE</span>
+            )}
+            <span className="relative inline-block mt-1.5 sm:mt-2 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white text-[#B91C1C] text-[7px] sm:text-[10px] font-extrabold tracking-wider whitespace-nowrap">SHOP NOW<span className="hidden sm:inline"> →</span></span>
           </button>
         </div>
       {open && (
