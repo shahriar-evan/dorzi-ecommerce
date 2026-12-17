@@ -26,24 +26,24 @@ export default function OfferButton({ offers = [], isDarkMode = false, compact =
         <div className="dorzi-offer-swing flex flex-col items-center drop-shadow-[0_10px_14px_rgba(185,28,28,.35)]">
           {/* gold thread (a tailor's thread, Dorzi) from a pin under the cart */}
           <span className="w-2 h-2 rounded-full bg-[#D4AF37] ring-2 ring-white" aria-hidden="true" />
-          <span className="w-[2px] h-4 sm:h-7 bg-gradient-to-b from-[#D4AF37] to-[#B8921F]" aria-hidden="true" />
+          <span className="w-[2px] h-3 sm:h-7 bg-gradient-to-b from-[#D4AF37] to-[#B8921F]" aria-hidden="true" />
           {/* price-tag shape: pointed top with a brass eyelet, stitched edge, the best discount in big */}
           <button type="button" onClick={click} aria-label="Today's offer"
             style={{ clipPath: 'polygon(50% 0, 100% 16%, 100% 100%, 0 100%, 0 16%)' }}
-            className="relative w-[60px] sm:w-[112px] pt-4 sm:pt-7 pb-1.5 sm:pb-3 px-1 sm:px-2 text-white text-center leading-none bg-gradient-to-br from-[#F43F5E] via-[#DC2626] to-[#B91C1C] hover:brightness-110 transition">
-            <span className="absolute top-1.5 sm:top-2.5 left-1/2 -translate-x-1/2 w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-white ring-2 ring-[#D4AF37]" aria-hidden="true" />
+            className="relative w-[48px] sm:w-[112px] pt-3 sm:pt-7 pb-1 sm:pb-3 px-0.5 sm:px-2 text-white text-center leading-none bg-gradient-to-br from-[#F43F5E] via-[#DC2626] to-[#B91C1C] hover:brightness-110 transition">
+            <span className="absolute top-1 sm:top-2.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 sm:w-3 sm:h-3 rounded-full bg-white ring-2 ring-[#D4AF37]" aria-hidden="true" />
             <span className="absolute inset-x-0.5 sm:inset-x-1.5 bottom-0.5 sm:bottom-1.5 top-[18%] border border-dashed border-white/60 rounded-sm pointer-events-none" aria-hidden="true" />
-            <span className="relative block w-full text-center text-[6px] sm:text-[10px] font-bold tracking-[0.1em] pl-[0.1em] leading-tight text-[#FDE68A]">TODAY'S OFFER</span>
+            <span className="relative block w-full text-center text-[5px] sm:text-[10px] font-bold tracking-[0.1em] pl-[0.1em] leading-tight text-[#FDE68A]">TODAY'S OFFER</span>
             {maxOff > 0 ? (
               <span className="relative block mt-0.5 sm:mt-1.5">
-                <span className="block text-[5.5px] sm:text-[9px] font-semibold tracking-widest opacity-90">UP TO</span>
-                <span className="block text-base sm:text-3xl font-black tracking-tight">{maxOff}%</span>
-                <span className="block text-[7px] sm:text-xs font-extrabold tracking-[0.2em]">OFF</span>
+                <span className="block text-[4.5px] sm:text-[9px] font-semibold tracking-widest opacity-90">UP TO</span>
+                <span className="block text-sm sm:text-3xl font-black tracking-tight">{maxOff}%</span>
+                <span className="block text-[6px] sm:text-xs font-extrabold tracking-[0.2em]">OFF</span>
               </span>
             ) : (
               <span className="relative block mt-1 text-sm sm:text-2xl font-black tracking-wider">SALE</span>
             )}
-            <span className="relative inline-block mt-1 sm:mt-2 px-1 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-white text-[#B91C1C] text-[5.5px] sm:text-[10px] font-extrabold tracking-wider whitespace-nowrap">SHOP NOW<span className="hidden sm:inline"> →</span></span>
+            <span className="relative inline-block mt-0.5 sm:mt-2 px-[3px] sm:px-2.5 py-px sm:py-1 rounded-full bg-white text-[#B91C1C] text-[4.5px] sm:text-[10px] font-extrabold tracking-normal sm:tracking-wider whitespace-nowrap">SHOP NOW<span className="hidden sm:inline"> →</span></span>
           </button>
         </div>
       {open && (
