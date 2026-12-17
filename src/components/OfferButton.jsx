@@ -33,9 +33,7 @@ export default function OfferButton({ offers = [], isDarkMode = false, compact =
             className="relative w-[78px] sm:w-[112px] pt-5 sm:pt-7 pb-2 sm:pb-3 px-1.5 sm:px-2 text-white text-center leading-none bg-gradient-to-br from-[#F43F5E] via-[#DC2626] to-[#B91C1C] hover:brightness-110 transition">
             <span className="absolute top-2 sm:top-2.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white ring-2 ring-[#D4AF37]" aria-hidden="true" />
             <span className="absolute inset-x-1 sm:inset-x-1.5 bottom-1 sm:bottom-1.5 top-[18%] border border-dashed border-white/60 rounded-sm pointer-events-none" aria-hidden="true" />
-            <span className="relative flex items-center justify-center gap-0.5 text-[7px] sm:text-[10px] font-bold tracking-[0.12em] text-[#FDE68A]">
-              <Flame size={10} className="sm:w-3.5 sm:h-3.5 animate-pulse" /> TODAY'S OFFER
-            </span>
+            <span className="relative block w-full text-center text-[7px] sm:text-[10px] font-bold tracking-[0.12em] pl-[0.12em] leading-tight text-[#FDE68A]">TODAY'S OFFER</span>
             {maxOff > 0 ? (
               <span className="relative block mt-1 sm:mt-1.5">
                 <span className="block text-[7px] sm:text-[9px] font-semibold tracking-widest opacity-90">UP TO</span>
