@@ -227,11 +227,12 @@ export default function App() {
   const offerShop = shopCtx ? (shopFeat.landing ? shopCtx.slug : null) : (shopKey ? null : '');
   const [offerDocs, setOfferDocs] = useState([]);
   useEffect(() => {
-    if (offerShop === null || landingPath) { setOfferDocs([]); return undefined; }
+    // on a landing page itself nothing is needed; once the visitor leaves it (menu / footer) the tag shows again
+    if (offerShop === null || (landingPath && landingOpen)) return undefined;
     let alive = true;
     loadOnLandings(offerShop).then((l) => { if (alive) setOfferDocs(l); }).catch(() => { if (alive) setOfferDocs([]); });
     return () => { alive = false; };
-  }, [offerShop]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [offerShop, landingOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const headerOffers = useMemo(() => {
     if (!offerDocs.length || !storefrontProducts.length) return [];
     const byId = Object.fromEntries(storefrontProducts.map((p) => [String(p.id), p]));
