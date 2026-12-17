@@ -3,8 +3,9 @@
 // English digits. "Order" puts the product in the cart at the page's price and opens the normal checkout with the name,
 // phone and address filled in (payment and delivery as always). The payment server checks the price again.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Truck, ShieldCheck, Wallet, Phone, Check, ChevronDown, Minus, Plus, Flame } from 'lucide-react';
+import { Truck, ShieldCheck, Wallet, Phone, Check, ChevronDown, Minus, Plus, Clock } from 'lucide-react';
 import Img from './Img';
+import AnnouncementBar from './AnnouncementBar';
 import DorziMark from './DorziMark';
 import SearchSelect from './SearchSelect';
 import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
@@ -44,7 +45,7 @@ function Logo({ shopBrand }) {
   return <DorziMark className="h-8" />;
 }
 
-export default function LandingPage({ siteChrome = false, loading, landing, product, shopBrand, storeSettings = {}, onOrder, onHome }) {
+export default function LandingPage({ siteChrome = false, loading, landing, product, shopBrand, storeSettings = {}, onOrder, onHome, more = [], onOpenProduct }) {
   const p = product;
   const A = LANDING_ACCENTS[landing && landing.accent] || LANDING_ACCENTS.gold;
   const [now] = useState(Date.now());
@@ -132,15 +133,9 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
 
   return (
     <div className={`${siteChrome ? 'flex-1' : 'min-h-screen'} bg-white text-gray-900 pb-24 lg:pb-0`} style={{ fontFamily: '"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif' }}>
-      {/* offer bar (with a countdown when the offer has an end) */}
-      <div style={{ background: A.bg, color: A.text }} className="text-center py-2 px-3 text-sm font-semibold flex items-center justify-center gap-2 flex-wrap">
-        <Flame size={16} /> {off ? `${off}% OFF` : 'Special offer'}
-        {endsAt > 0 && left > 0 && (
-          <>· Offer ends in
-            <span className="inline-flex gap-1 font-mono">{parts.map((x, i) => <span key={i} className="bg-black/80 text-white rounded px-1.5 py-0.5 text-xs">{x}</span>)}</span>
-          </>
-        )}
-      </div>
+      {/* offer line: scrolls like Dorzi's own top line (Evan 18 Dec 2026); the countdown sits under the price */}
+      <AnnouncementBar announcementText={`🔥 ${off ? `${off}% OFF` : 'Special offer'} · ${p.name} · Cash on Delivery · Home delivery all over Bangladesh`}
+        support={!shopBrand} speed={storeSettings.bannerSpeed} isDarkMode={false} />
 
       {/* top: the shop's logo (when the page is shown without the site's own header) */}
       {!siteChrome && <header className="flex items-center justify-between px-4 sm:px-8 py-3 border-b">
@@ -176,6 +171,12 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
             {old > 0 && <span className="text-xl text-gray-400 line-through mb-1">{taka(old)}</span>}
             {old > 0 && <span className="mb-1.5 text-sm font-bold text-green-700">Save {taka(old - pr.price)}</span>}
           </div>
+          {endsAt > 0 && left > 0 && (
+            <p className="mt-3 flex items-center gap-2 flex-wrap text-sm font-semibold text-red-600">
+              <Clock size={16} /> Offer ends in
+              <span className="inline-flex gap-1 font-mono">{parts.map((x, i) => <span key={i} className="bg-black/85 text-white rounded px-1.5 py-0.5 text-xs">{x}</span>)}</span>
+            </p>
+          )}
           {leftNow > 0 && leftNow <= 10 && <p className="text-red-600 text-sm font-semibold mt-2">⚡ Only {leftNow} left!</p>}
 
           {colors.length > 1 && (
@@ -221,6 +222,28 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
               <div key={t} style={{ background: A.soft }} className="rounded-xl py-3 px-1 flex flex-col items-center gap-1.5"><I size={20} /><span className="font-semibold leading-tight">{t}</span></div>
             ))}
           </div>
+
+          {/* two more products, small, in the space under the boxes (laptop only; Evan 18 Dec 2026) */}
+          {more.length > 0 && onOpenProduct && (
+            <div className="hidden lg:block mt-6">
+              <p className="text-sm font-bold mb-2">You may also like</p>
+              <div className="grid grid-cols-2 gap-3">
+                {more.slice(0, 2).map((m) => {
+                  const was = Number(m.originalPrice) > Number(m.price) ? Number(m.originalPrice) : 0;
+                  return (
+                    <button key={m.id} type="button" onClick={() => onOpenProduct(m)} className="text-left rounded-xl border border-gray-200 p-2 hover:border-gray-400 hover:shadow-md transition">
+                      <span className="block aspect-[4/3] rounded-lg overflow-hidden bg-gray-50"><Img src={m.image} w={320} alt={m.name} className="w-full h-full object-cover object-top" /></span>
+                      <span className="block px-1 pt-2 pb-1">
+                        <span className="block text-sm font-semibold leading-snug truncate">{m.name}</span>
+                        <span className="block mt-1 font-extrabold">{taka(Number(m.price))}{was > 0 && <span className="ml-1.5 text-xs font-normal text-gray-400 line-through">{taka(was)}</span>}</span>
+                        <span style={{ color: A.text, background: A.bg }} className="inline-block mt-1.5 text-[11px] font-bold rounded-full px-2.5 py-0.5">View</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
