@@ -271,6 +271,18 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
   const picLocked = lockedPic && !newPic && !touched && addedPieces.length === 0;
   const nameIdeas = useMemo(() => (form ? lookNameIdeas(form.items.map((it) => byId[it.id]).filter(Boolean), form.who, nameSeed,
     (looks || []).filter((l) => l.id !== form.id).map((l) => l.name)) : []), [form, byId, nameSeed, looks]);
+  // the first name idea goes in the Name box by itself (products change = a new idea) until the team member types their own
+  const autoName = useRef('');
+  useEffect(() => { autoName.current = ''; }, [form && form.id, !!form]);
+  useEffect(() => {
+    const idea = nameIdeas[0];
+    if (!form || !idea || !form.items.length) return;
+    const cur = (form.name || '').trim();
+    if (cur && cur !== autoName.current) return; // typed by hand: keep it
+    if (cur === idea) return;
+    autoName.current = idea;
+    setForm((f) => (f ? { ...f, name: idea } : f));
+  }, [nameIdeas, form]);
   // a product with 2+ colours: the picked colour (dot) is the one the model wears; the AI gets that colour's photo
   const addItem = (p, color = '') => setForm((f) => {
     if (lookFull(f) || f.items.some((it) => it.id === String(p.id)) || slotFull(f.items, p)) return f;
@@ -403,6 +415,14 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
     const couple = who === 'couple';
     const plan = couple ? couplePlan() : women ? oneSupplierPlans(womenPlan).map((l, k) => ({ ...l, name: WOMEN_AUTO[k] || l.name })) : oneSupplierPlans(autoPlan);
     if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) from one supplier (SelfShop or ShopBase BD) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
+    // every look gets its own name: a name already used (another look or this batch) = the first free name idea
+    const usedNames = (looks || []).map((x) => x.name).filter(Boolean);
+    plan.forEach((l) => {
+      if (usedNames.some((n) => n.toLowerCase() === l.name.toLowerCase())) {
+        l.name = lookNameIdeas(l.items.map(([, p]) => p), who, 0, usedNames).find((n) => !usedNames.some((u) => u.toLowerCase() === n.toLowerCase())) || l.name;
+      }
+      usedNames.push(l.name);
+    });
     const cost = quality === 'high' ? 0.25 : 0.06;
     if (!(await askConfirm(`Make ${plan.length} looks with AI (${QUALITY[quality].label}, about $${(plan.length * cost).toFixed(2)} of OpenAI credit)?\n\n${plan.map((l) => `${l.name}: ${l.items.map(([, p]) => p.name).join(' + ')}`).join('\n')}`, { confirmText: `Make ${plan.length} looks` }))) return;
     setBusy('auto'); setMsg(null);
@@ -477,7 +497,8 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
       // put this look at its Position and number every look 0, 1, 2 … so Position 4 really is the 4th look
       const others = group.filter((l) => l.id !== form.id);
       const at = Math.max(1, Math.min(others.length + 1, parseInt(form.pos, 10) || others.length + 1)) - 1;
-      const { pos, ...rest } = form;
+      const { pos, ...raw } = form;
+      const rest = { ...raw, name: (raw.name || '').trim() || nameIdeas[0] || '' }; // never saved without a name
       // a saved look with a new picture gets a new id: the colour try-on pictures made for the old model are not reused
       const mine = newPic ? { ...rest, id: '' } : rest;
       const ordered = [...others.slice(0, at), mine, ...others.slice(at)];

@@ -64,7 +64,10 @@ export function lookNameIdeas(items = [], who = 'men', seed = 0, taken = []) {
   if (words.length >= 2) add(`${words[0]} & ${words[words.length - 1]}`);
   // always something, even with no products yet
   (who === 'women' ? ['Everyday Chic', 'Girls Day Out', 'Soft Glam', 'Pretty Casual', 'Festive Glow'] : ['Smart Casual', 'Weekend Fit', 'Street Style', 'Daily Classic', 'Gentleman Edit']).forEach(add);
-  const fresh = names.filter((n) => !taken.some((t) => (t || '').toLowerCase() === n.toLowerCase()));
+  const free = names.filter((n) => !taken.some((t) => (t || '').toLowerCase() === n.toLowerCase()));
+  // a name of the main (first) piece comes first when its usual name is already used ("Winter Street" taken → "Puffer Season", not the watch's)
+  const mainNames = per[0] || [];
+  const fresh = [...free.filter((n) => mainNames.includes(n)), ...free.filter((n) => !mainNames.includes(n))];
   const pool = fresh.length >= 5 ? fresh : names;
   const start = (seed * 5) % pool.length;
   return [...pool.slice(start), ...pool.slice(0, start)].slice(0, 5);
