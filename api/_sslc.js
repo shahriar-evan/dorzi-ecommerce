@@ -152,7 +152,11 @@ export async function verifyOrderPrices(order) {
       lookPieces = shopLookPieceIds(looks, { ...productsById, ...Object.fromEntries(need.map((id, i) => [id, got[i]]).filter(([, p]) => p)) });
     }
   }
-  return checkOrderPrices(order, productsById, shop, visible, promos, lookItems, lookPieces);
+  // items from a landing page: that page decides the offer price (landingPages/{slug})
+  const lpSlugs = [...new Set((order.items || []).map((it) => String(it.landing || '')).filter((x) => /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(x)))].slice(0, 10);
+  const lpDocs = await Promise.all(lpSlugs.map((x) => getDocument(`landingPages/${x}`)));
+  const landings = Object.fromEntries(lpSlugs.map((x, i) => [x, lpDocs[i]]).filter(([, d]) => d));
+  return checkOrderPrices(order, productsById, shop, visible, promos, lookItems, lookPieces, landings);
 }
 
 // Every Shop the Look document (a small collection, LOOK_MAX per side)

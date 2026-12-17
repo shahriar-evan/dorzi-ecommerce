@@ -11,6 +11,7 @@ import { checkOrderPrices, orderVisibleIds, orderMarkup, lookOffPercent, effecti
 import { effectiveFeatures } from '../data/shopBrand';
 import { watchPlans, watchPromos } from '../storeSettings';
 import { watchLooks } from '../looks';
+import { watchAllLandings } from '../landingPages';
 import { lookSellIds, sizeFree, shopLookPieceIds } from '../data/catalog';
 import { watchAllShops } from '../shops';
 import { courierVerdict, checkCourierMany } from '../courierCheck';
@@ -77,6 +78,10 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
   const [lookDocs, setLookDocs] = useState([]);
   const needLooks = orders.some((o) => o.status === 'Pending' && (o.lookOff || o.shop));
   useEffect(() => (needLooks ? watchLooks((l) => { setLookDocs(l); setLookItems(Object.fromEntries(l.map((x) => [x.id, { items: x.items || [], pct: lookOffPercent(x.who) }]))); }) : undefined), [needLooks]);
+  // landing pages: their offer prices, for Pending orders with an item from a landing page (items[].landing)
+  const [landings, setLandings] = useState(null);
+  const needLandings = orders.some((o) => o.status === 'Pending' && (o.items || []).some((it) => it && it.landing));
+  useEffect(() => (needLandings ? watchAllLandings(setLandings) : undefined), [needLandings]);
   // Courier history badge (BD Courier, api/plan.js?action=courier-check) on open orders of the last 7 days.
   // Saved answers are reused (30 days); new numbers use the team's daily check limit, at most 10 per open.
   const [courier, setCourier] = useState({});
@@ -119,7 +124,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
     const looksOn = !!shop && (shop.planExempt || !!effectiveFeatures(shop, effectiveTier(shop), (plans || {}).tierFeatures).looks);
     return checkOrderPrices(o, productsById, shop, orderVisibleIds(o, shop, productsById, plans), promos,
       lookItems && Object.fromEntries(Object.entries(lookItems).map(([k, v]) => [k, { ids: lookSellIds(v.items, productsById), pct: v.pct }])),
-      looksOn ? shopLookPieceIds(lookDocs, productsById) : null);
+      looksOn ? shopLookPieceIds(lookDocs, productsById) : null, landings);
   };
 
   // ---- Dropshipping: cost, profit and the text to paste into the supplier's site ----
@@ -696,7 +701,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                   <div key={i} className="py-2 flex items-center gap-3">
                     {it.image && <Img src={it.image} w={48} alt="" className="w-10 h-10 object-cover rounded" />}
                     <div className="flex-1 min-w-0">
-                      <p className="font-semibold">{it.name}</p>
+                      <p className="font-semibold">{it.name}{it.landing && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">Landing: {it.landing}</span>}</p>
                       <p className="text-gray-500">
                         {it.category ? `${it.category} · ` : ''}{it.size && it.size !== 'Standard' ? `Size ${it.size} · ` : ''}{it.color ? `${it.color} · ` : ''}{formatPrice(it.price)} each
                       </p>

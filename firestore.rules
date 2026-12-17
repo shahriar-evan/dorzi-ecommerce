@@ -509,7 +509,7 @@ service cloud.firestore {
             // shops. Not their own shop (no self-upgrade), and never switching on a killed or a waiting (pending) shop.
             || (isManager() && resource.data.ownerUid != request.auth.uid
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['features', 'logo', 'logoPending', 'logoPendingAt', 'logoReject', 'logoRequest', 'banner', 'bannerPending', 'bannerPendingAt', 'bannerReject', 'active', 'updatedAt'])
-                && request.resource.data.get('features', {}) is map && request.resource.data.get('features', {}).keys().hasOnly(['allProducts', 'priorityApproval', 'tagline', 'social', 'about', 'shareKit', 'brandColor', 'announcement', 'pinned', 'verified', 'weeklyPayout', 'prioritySupport', 'shopName', 'logo', 'banner', 'salesStats', 'earningsCsv', 'themes', 'featured', 'coupons', 'orderEmail', 'looks'])
+                && request.resource.data.get('features', {}) is map && request.resource.data.get('features', {}).keys().hasOnly(['allProducts', 'priorityApproval', 'tagline', 'social', 'about', 'shareKit', 'brandColor', 'announcement', 'pinned', 'verified', 'weeklyPayout', 'prioritySupport', 'shopName', 'logo', 'banner', 'salesStats', 'earningsCsv', 'themes', 'featured', 'coupons', 'orderEmail', 'looks', 'landing'])
                 && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['logo'])
                     || request.resource.data.get('logo', '') == '' || request.resource.data.get('logo', '') == resource.data.get('logoPending', ''))
                 && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['banner'])
@@ -654,7 +654,7 @@ service cloud.firestore {
         && (!exists(/databases/$(database)/documents/shops/$(h)) || h == request.resource.data.slug)
         && (isOwner() || (!h.matches(blockedRe()) && !h.matches(brandRe())))
         // the site's own routes can never be a shop link (kyvro.store/<link>); same list as src/data/reservedLinks.js
-        && !h.matches('^(admin|api|s|shop|shops|men|mens|women|womens|winter|shoes|wallets|watches|cart|checkout|account|orders|order-tracking|wallet|sell|seller|sellers|plans|pricing|login|signup|about|contact|terms|privacy|help|support|dorzi|kyvro|official|owner|www|static|assets)$')
+        && !h.matches('^(admin|api|s|shop|shops|men|mens|women|womens|winter|shoes|wallets|watches|cart|checkout|account|orders|order-tracking|wallet|sell|seller|sellers|plans|pricing|login|signup|about|contact|terms|privacy|help|support|dorzi|kyvro|official|owner|www|static|assets|offer)$')
         && existsAfter(/databases/$(database)/documents/shops/$(request.resource.data.slug))
         && getAfter(/databases/$(database)/documents/shops/$(request.resource.data.slug)).data.ownerUid == request.auth.uid
         && getAfter(/databases/$(database)/documents/shops/$(request.resource.data.slug)).data.get('handle', '') == h;
@@ -853,6 +853,48 @@ service cloud.firestore {
 
     // Shop the Look (home page, src/looks.js): a model picture + the products in it with pin places. Public read,
     // the Owner / a Manager write (Admin → Shop the Look).
+    // Landing pages (Evan 17 Dec 2026, src/landingPages.js): one product on its own page for ads. Public read.
+    // Main store (shop ''): the Owner / a Manager. A shop: its owner while the plan has "landing" (Pro / Premium; the
+    // Owner's / a Manager's per-shop and per-plan switches count), or a plan-exempt shop. A shop's offer price is never
+    // under the Dorzi price (it comes out of the markup). The price of an order is checked by checkOrderPrices.
+    match /landingPages/{lp} {
+      function lpShopOk(s) {
+        let paid = s.get('tier', '') in ['pro', 'premium'] && s.get('paidUntil', null) is timestamp && s.paidUntil > request.time;
+        let f = s.get('features', {});
+        let tf = exists(plansPath()) ? get(plansPath()).data.get('tierFeatures', {}).get(paid ? s.tier : 'free', {}) : {};
+        return s.get('ownerUid', '') == request.auth.uid && s.get('killed', false) != true && !('removed' in s)
+          && (s.get('planExempt', false) == true
+              || (paid && (('landing' in f) ? f.landing == true : (('landing' in tf) ? tf.landing == true : true))));
+      }
+      function lpOk() {
+        let d = request.resource.data;
+        return lp.matches('^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$') && d.slug == lp
+          && d.keys().hasOnly(['slug', 'shop', 'productId', 'headline', 'sub', 'points', 'accent', 'offerPrice', 'endsAt', 'active', 'by', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['slug', 'shop', 'productId', 'headline', 'offerPrice', 'endsAt', 'active'])
+          && d.shop is string && (d.shop == '' || d.shop.matches('^[a-z0-9-]{3,40}$'))
+          && d.productId is string && d.productId.matches('^[A-Za-z0-9_-]{1,60}$')
+          && d.headline is string && d.headline.size() <= 80
+          && d.get('sub', '') is string && d.get('sub', '').size() <= 240
+          && d.get('points', []) is list && d.get('points', []).size() <= 6
+          && d.get('accent', 'gold') in ['gold', 'red', 'green', 'black']
+          && d.offerPrice is int && d.offerPrice >= 0 && d.offerPrice < 10000000
+          && d.endsAt is int && d.endsAt >= 0
+          && d.active is bool
+          && d.get('by', '') is string && d.get('by', '').size() <= 80
+          && (d.shop == '' || d.offerPrice == 0
+              || d.offerPrice >= get(/databases/$(database)/documents/products/$(d.productId)).data.price);
+      }
+      function lpWriter(shop) {
+        return isOwner() || (shop == '' ? isManager()
+          : (signedIn() && lpShopOk(get(/databases/$(database)/documents/shops/$(shop)).data)));
+      }
+      allow read: if true;
+      allow create: if lpOk() && lpWriter(request.resource.data.shop);
+      allow update: if lpOk() && request.resource.data.shop == resource.data.shop && lpWriter(resource.data.shop);
+      allow delete: if isOwner() || (resource.data.shop == '' ? isManager()
+        : (signedIn() && get(/databases/$(database)/documents/shops/$(resource.data.shop)).data.get('ownerUid', '') == request.auth.uid));
+    }
+
     match /looks/{lid} {
       function lookItemOk(it) {
         // kept short: a couple look checks up to 10 of these (the rules engine stops at 1000 steps)

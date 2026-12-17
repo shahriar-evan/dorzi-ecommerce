@@ -258,10 +258,14 @@ export function orderVisibleIds(order, shop, productsById, plans, now = Date.now
 //   visible: the shop's visibleShopIds() (null = no limit): a product hidden by an expired plan cannot be bought
 // Returns { ok, problems: [text], subtotal } (subtotal = what the items really cost)
 // lookPieces: Set of product ids a Premium shop sells through Dorzi's looks (Dorzi price, no markup), or null
-export function checkOrderPrices(order, productsById, shop, visible = null, promos = null, lookItems = null, lookPieces = null) {
+// landings = { slug: landingPages doc } for the items that came from a landing page (items[].landing): while that page's
+// offer runs (on, not past endsAt + 30 min) the item costs its offer price. Main store: the offer is also the store
+// price (basePrice). A shop: never under the Dorzi price (the offer comes out of the markup; basePrice stays).
+export function checkOrderPrices(order, productsById, shop, visible = null, promos = null, lookItems = null, lookPieces = null, landings = null) {
   const problems = [];
   let subtotal = 0;
   const inShop = !!order.shop;
+  const orderAt = toMillis(order.createdAt) || Date.now();
   if (inShop && (!shop || shop.active === false)) problems.push(`Shop "${order.shop}" does not exist or is switched off`);
   for (const it of order.items || []) {
     const name = String(it.name || it.id || 'item');
@@ -282,8 +286,19 @@ export function checkOrderPrices(order, productsById, shop, visible = null, prom
         expected = shopPriceClamp(base, wanted, p);
       }
     }
+    let storePrice = base;
+    if (it.landing) {
+      const L = landings && landings[String(it.landing)];
+      const offer = Number(L && L.offerPrice) || 0;
+      const on = !!L && L.active !== false && offer > 0 && String(L.productId) === String(it.id)
+        && String(L.shop || '') === String(order.shop || '') && (!Number(L.endsAt) || orderAt <= Number(L.endsAt) + 30 * 60 * 1000);
+      if (on) {
+        if (inShop) expected = Math.max(base, offer);
+        else { expected = offer; storePrice = offer; }
+      }
+    }
     if (Number(it.price) !== expected) problems.push(`${name}: price ${it.price}, should be ${expected}`);
-    if (it.basePrice !== undefined && Number(it.basePrice) !== base) problems.push(`${name}: store price ${it.basePrice}, should be ${base}`);
+    if (it.basePrice !== undefined && Number(it.basePrice) !== storePrice) problems.push(`${name}: store price ${it.basePrice}, should be ${storePrice}`);
     subtotal += expected * q;
   }
   if (!problems.length && Number(order.subtotal) !== subtotal) problems.push(`Subtotal ${order.subtotal}, should be ${subtotal}`);

@@ -28,6 +28,7 @@ import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, c
 import { isBkashTrxId, cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
+import { getLanding, LANDING_GRACE_MS } from './landingPages';
 import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize, shopLookPieceIds } from './data/catalog';
 import { watchLooks } from './looks';
 import QuickAdd from './components/QuickAdd';
@@ -72,6 +73,7 @@ const lazy = (load) => reactLazy(() => load().catch((err) => {
   } catch (e) { /* no storage: show the error */ }
   throw err;
 }));
+const LandingPage = lazy(() => import('./components/LandingPage'));
 const AdminPortal = lazy(() => import('./components/AdminPortal'));
 const CheckoutView = lazy(() => import('./components/CheckoutView'));
 const PolicyPages = lazy(() => import('./components/PolicyPages'));
@@ -123,7 +125,13 @@ export default function App() {
   // ---- Admin shop link: dorzi.store/?shop=name shows only that shop's products, at that shop's prices ----
   // dorzi.store/<key> (or the old dorzi.store/?shop=<key>): the shop's link name, an old alias or its id; shopSlug below
   // is the shop id it points to. A path that is one of the site's own routes (RESERVED_LINKS) is never a shop.
+  // a landing page (src/landingPages.js): dorzi.store/offer/<slug> (main store) or dorzi.store/<shop link>/offer/<slug>
+  const [landingPath] = useState(() => {
+    const m = String(window.location.pathname || '').toLowerCase().match(/^\/(?:([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/)?offer\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])\/?$/);
+    return m ? { handle: m[1] || '', slug: m[2] } : null;
+  });
   const [pathShop] = useState(() => {
+    if (landingPath) return landingPath.handle;
     try {
       const seg = decodeURIComponent(window.location.pathname.replace(/^\/+|\/+$/g, ''));
       return ROOT_LINK_RE.test(seg) && !isReservedLink(seg) ? seg : '';
@@ -134,6 +142,8 @@ export default function App() {
       // the theme picker's preview frame shares this tab's session: it never remembers a shop, and a main-site preview
       // never picks up the shop remembered by the page around it
       if (/[?&]themePreview=/.test(window.location.search)) return pathShop;
+      // a main store landing page is never inside a shop remembered from before
+      if (landingPath && !landingPath.handle) { sessionStorage.removeItem('dorzi_shop'); return ''; }
       if (pathShop) { sessionStorage.setItem('dorzi_shop', pathShop); return pathShop; }
       const q = String(new URLSearchParams(window.location.search).get('shop') || '').toLowerCase();
       if (SLUG_RE.test(q)) { sessionStorage.setItem('dorzi_shop', q); return q; }
@@ -165,9 +175,15 @@ export default function App() {
   const shopPreview = !!shopRaw && !shopVisibleToAll(shopRaw) && shopPreviewOk;
   const shopCtx = shopSlug && shopDoc ? shopDoc : null; // the active shop (null = the main store)
   const shopLoading = !!shopKey && (!shopSlug || shopDoc === undefined);
+  const [landingDoc, setLandingDoc] = useState(undefined); // undefined = loading, null = none
+  const [landingOpen, setLandingOpen] = useState(!!landingPath);
+  useEffect(() => {
+    if (!landingPath) return;
+    getLanding(landingPath.slug).then((d) => setLandingDoc(d || null)).catch(() => setLandingDoc(null));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // the old ?shop=<key> form, an old link name (alias) or the shop id: move the address bar to dorzi.store/<current link>
   useEffect(() => {
-    if (!shopCtx) return;
+    if (!shopCtx || landingPath) return; // a landing page keeps its own address
     try {
       const key = shopLinkKey(shopCtx);
       const viaQuery = !!new URLSearchParams(window.location.search).get('shop');
@@ -775,13 +791,15 @@ export default function App() {
   };
 
   // look = { id, n } when the piece is added as part of a Shop the Look full look (for the full-look discount)
-  const addToCart = (product, selectedColor, selectedSize, quantity = 1, goCheckout = false, look = null) => {
-    const live = retail(product);
+  // landing = { slug, price, basePrice, endsAt } when the customer orders from a landing page (its offer price)
+  const addToCart = (product, selectedColor, selectedSize, quantity = 1, goCheckout = false, look = null, landing = null) => {
+    const base = retail(product);
+    const live = base && landing ? { ...base, price: landing.price, basePrice: landing.basePrice } : base;
     if (!live) { alert('This product is not available in this shop.'); return; }
     const color = selectedColor || (live.colors && live.colors[0]);
     // Three Piece / Saree / Bags: no size picked by the customer → the size with the most stock in that colour
     const size = selectedSize || (sizeFree(live) && hasSizeStock(live) ? autoSize(live, color) : (live.sizes && live.sizes[0]));
-    const cartItemId = `${product.id}-${color || 'default'}-${size || 'default'}`;
+    const cartItemId = `${product.id}-${color || 'default'}-${size || 'default'}${landing ? `-lp-${landing.slug}` : ''}`;
 
     // Never allow more than what is in stock (for that size, and that color when colors have their own stock)
     const byColor = hasColorStock(live);
@@ -802,7 +820,8 @@ export default function App() {
         return prev.map(item => item.cartItemId === cartItemId ? { ...item, quantity: item.quantity + qty, ...(look ? { look: look.id, lookN: look.n, ...(look.pct ? { lookPct: look.pct } : {}) } : {}) } : item);
       }
       const { colorImages, colorGallery, images, ...rest } = live; // extra photos stay out of the cart (keeps it small)
-      return [...prev, { ...rest, image: imageFor(live, color), cartItemId, selectedColor: color, selectedSize: size, quantity: qty, ...(look ? { look: look.id, lookN: look.n, ...(look.pct ? { lookPct: look.pct } : {}) } : {}) }];
+      return [...prev, { ...rest, image: imageFor(live, color), cartItemId, selectedColor: color, selectedSize: size, quantity: qty, ...(look ? { look: look.id, lookN: look.n, ...(look.pct ? { lookPct: look.pct } : {}) } : {}),
+        ...(landing ? { landing: landing.slug, landingEnds: landing.endsAt || 0 } : {}) }];
     });
     trackAddToCart({ ...live, selectedColor: color }, qty);
     if (visitorLocked) {
@@ -996,7 +1015,11 @@ export default function App() {
     // (the payment page refuses an order whose prices do not match the store)
     const repriced = cart.map((item) => {
       const live = retail(item);
-      return live ? { ...item, price: live.price, basePrice: live.basePrice !== undefined ? live.basePrice : live.price } : null;
+      if (!live) return null;
+      // a landing page item keeps its offer price until the offer ends (+ 30 min); the payment server checks it again
+      if (item.landing && (!item.landingEnds || Date.now() <= item.landingEnds + LANDING_GRACE_MS)) return item;
+      const { landing: _l, landingEnds: _e, ...plain } = item;
+      return { ...plain, price: live.price, basePrice: live.basePrice !== undefined ? live.basePrice : live.price };
     });
     if (repriced.some((it, i) => !it || it.price !== cart[i].price || (cart[i].basePrice !== undefined && it.basePrice !== cart[i].basePrice))) {
       setCart(repriced.filter(Boolean));
@@ -1015,7 +1038,8 @@ export default function App() {
         size: item.selectedSize || '',
         color: item.selectedColor || '',
         image: typeof item.image === 'string' && /^https?:\/\//.test(item.image) && item.image.length < 400 ? item.image : '',
-        ...(item.look && lookOff.looks.includes(item.look) ? { look: item.look } : {})
+        ...(item.look && lookOff.looks.includes(item.look) ? { look: item.look } : {}),
+        ...(item.landing ? { landing: item.landing } : {})
       })),
       subtotal,
       discount,
@@ -1674,6 +1698,26 @@ export default function App() {
 
   // Maintenance mode (Owner switch in Admin > Store Settings): visitors see the whole website but cannot order.
   const maintenanceOn = storeSettings.maintenanceMode === true;
+
+  // a landing page: the whole screen until the customer orders (then the normal checkout opens)
+  if (landingPath && landingOpen) {
+    const lpShopOk = landingPath.handle ? !!shopCtx && landingDoc && landingDoc.shop === shopSlug : landingDoc && !landingDoc.shop;
+    const lpProduct = lpShopOk && productsReady ? storefrontProducts.find((p) => String(p.id) === String(landingDoc.productId)) : null;
+    const waiting = landingDoc === undefined || !productsReady || (landingPath.handle && (shopLoading || (!shopCtx && !pathNotFound && shopSlug === '')));
+    return (
+      <Suspense fallback={null}>
+        <LandingPage loading={waiting} landing={lpShopOk ? landingDoc : null} product={lpProduct} shopBrand={shopBrand} storeSettings={storeSettings}
+          isStaff={isAdminLoggedIn}
+          onHome={() => { setLandingOpen(false); setCurrentView('home'); try { window.history.replaceState(window.history.state, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ } }}
+          onOrder={({ color, size, qty, price, basePrice, form }) => {
+            setCheckoutForm((f) => ({ ...f, fullName: form.name || f.fullName, phone: form.phone || f.phone, address: form.address || f.address }));
+            setLandingOpen(false);
+            addToCart(lpProduct, color || undefined, size || undefined, qty || 1, true, null, { slug: landingDoc.slug, price, basePrice, endsAt: Number(landingDoc.endsAt) || 0 });
+            window.scrollTo(0, 0);
+          }} />
+      </Suspense>
+    );
+  }
 
   return (
     <div data-theme={activeTheme.theme} className={`min-h-screen flex flex-col font-sans relative transition-colors duration-300 overflow-x-clip ${isDarkMode ? 'bg-[#0f0f0f] text-gray-100' : activeTheme.theme === 'boutique' ? 'bg-[#FBF7F0] text-gray-900' : 'bg-white text-gray-900'}`}>

@@ -33,9 +33,9 @@ export const COMPARE = [
     ['coupons', false, false, true],
     ['orderEmail', false, false, true],
     ['looks', false, false, true],
+    ['landing', false, true, true],
   ] },
   { group: 'soon', soon: true, rows: [
-    ['landing', false, false, 'soon'],
     ['domain', false, false, 'soon'],
   ] },
 ];

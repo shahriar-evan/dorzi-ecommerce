@@ -1,0 +1,292 @@
+// Landing page (Evan 17 Dec 2026): one product on its own page for ads, dorzi.store/offer/<slug> or
+// dorzi.store/<shop link>/offer/<slug> (src/landingPages.js). Page text in English, the order box in Bangla, numbers in
+// English digits. "Order" puts the product in the cart at the page's price and opens the normal checkout with the name,
+// phone and address filled in (payment and delivery as always). The payment server checks the price again.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Truck, ShieldCheck, Wallet, Phone, Check, ChevronDown, Minus, Plus, Flame } from 'lucide-react';
+import Img from './Img';
+import DorziMark from './DorziMark';
+import { totalStock, productColors, imageFor, stockFor, stockForColor, hasSizeStock, sizeFree } from '../data/catalog';
+import { deliveryFee, WHATSAPP_NUMBER } from '../data/shopConfig';
+import { LANDING_ACCENTS, landingOfferOn } from '../landingPages';
+
+const taka = (n) => `৳${Math.round(n).toLocaleString('en-IN')}`;
+const parseList = (v) => { if (Array.isArray(v)) return v; try { const j = JSON.parse(v || '[]'); return Array.isArray(j) ? j : []; } catch { return []; } };
+const parseMap = (v) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || '{}') || {}; } catch { return {}; } };
+
+// "Why buy" lines from the product description (✓ / • / - lines) when the page has none of its own
+export const pointsFromDescription = (d) => String(d || '').split('\n').map((x) => x.trim())
+  .filter((x) => /^[✓✔•\-*]/.test(x)).map((x) => x.replace(/^[✓✔•\-*]\s*/, '').slice(0, 80)).filter(Boolean).slice(0, 6);
+
+// the price on the page: the offer while it runs (a shop: never under the Dorzi price), else the normal price
+export function landingPrice(landing, product, now = Date.now()) {
+  const shop = !!(landing && landing.shop);
+  const normal = Number(product.price) || 0;
+  const base = shop ? Number(product.basePrice) || normal : normal;
+  if (!landingOfferOn(landing, now)) return { price: normal, basePrice: base, offer: false };
+  const offer = Number(landing.offerPrice);
+  return shop ? { price: Math.max(base, offer), basePrice: base, offer: true } : { price: offer, basePrice: offer, offer: true };
+}
+
+function useCountdown(endsAt) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!endsAt) return undefined; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [endsAt]);
+  const left = Math.max(0, endsAt - now);
+  const d = Math.floor(left / 86400000); const h = Math.floor((left % 86400000) / 3600000); const m = Math.floor((left % 3600000) / 60000); const s = Math.floor((left % 60000) / 1000);
+  return { left, parts: [...(d ? [`${d}d`] : []), ...[h, m, s].map((x) => String(x).padStart(2, '0'))] };
+}
+
+function Logo({ shopBrand }) {
+  if (shopBrand && shopBrand.logo) return <span className="flex items-center gap-2"><img src={shopBrand.logo} alt="" className="h-9 w-9 rounded-full object-cover" /><span className="font-bold">{shopBrand.name}</span></span>;
+  if (shopBrand) return <span className="font-extrabold text-lg">{shopBrand.name}</span>;
+  return <DorziMark className="h-8" />;
+}
+
+export default function LandingPage({ loading, landing, product, shopBrand, storeSettings = {}, onOrder, onHome }) {
+  const p = product;
+  const A = LANDING_ACCENTS[landing && landing.accent] || LANDING_ACCENTS.gold;
+  const [now] = useState(Date.now());
+  const pr = p && landing ? landingPrice(landing, p, now) : null;
+  const endsAt = pr && pr.offer && Number(landing.endsAt) ? Number(landing.endsAt) : 0;
+  const { left, parts } = useCountdown(endsAt);
+  const [color, setColor] = useState('');
+  const [size, setSize] = useState('');
+  const [qty, setQty] = useState(1);
+  const [photo, setPhoto] = useState('');
+  const [form, setForm] = useState({ name: '', phone: '', address: '', area: 'Inside Dhaka' });
+  const [err, setErr] = useState('');
+  const formRef = useRef(null);
+  const photos = useMemo(() => {
+    if (!p) return [];
+    const cImgs = parseMap(p.colorImages); const cGal = parseMap(p.colorGallery);
+    const col = color || productColors(p).find((c) => stockForColor(p, c) > 0) || '';
+    return [...new Set([imageFor({ ...p, colorImages: cImgs }, col), ...(cGal[col] || []), ...parseList(p.images), p.image].filter((u) => typeof u === 'string' && u))];
+  }, [p, color]);
+  useEffect(() => { if (landing) document.title = `${landing.headline || (p && p.name) || 'Offer'} · ${shopBrand ? shopBrand.name : 'Dorzi'}`; }, [landing, p, shopBrand]);
+
+  if (loading) return <div className="min-h-screen grid place-items-center text-gray-500">Loading…</div>;
+  const soldOut = p && totalStock(p) <= 0;
+  if (!landing || landing.active === false || !p || soldOut) {
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center bg-white text-gray-900">
+        <div className="max-w-sm">
+          <div className="flex justify-center mb-6"><Logo shopBrand={shopBrand} /></div>
+          <h1 className="text-2xl font-extrabold">{soldOut ? 'Sold out' : 'This offer is not available'}</h1>
+          <p className="text-gray-500 mt-2">{soldOut ? 'This product is sold out right now.' : 'The page was switched off or the link is wrong.'} See our other products.</p>
+          <button type="button" onClick={onHome} className="mt-6 bg-[#D4AF37] text-black font-bold rounded-xl px-6 py-3">Go to the shop</button>
+        </div>
+      </div>
+    );
+  }
+
+  const cImgs = parseMap(p.colorImages);
+  const colors = productColors(p).filter((c) => stockForColor(p, c) > 0);
+  const col = color || colors[0] || '';
+  const big = photo && photos.includes(photo) ? photo : photos[0];
+  const sizes = (p.sizes || []).filter(Boolean);
+  const noSize = sizeFree(p) || !sizes.length || !hasSizeStock(p);
+  const sizeLeft = (s) => (hasSizeStock(p) ? stockFor(p, s, col) : 99);
+  const pickedSize = noSize ? '' : size;
+  const leftNow = noSize ? (col ? stockForColor(p, col) : totalStock(p)) : pickedSize ? sizeLeft(pickedSize) : (col ? stockForColor(p, col) : totalStock(p));
+  const crossed = Math.max(pr.offer ? Number(p.price) : 0, Number(p.originalPrice) || 0);
+  const old = crossed > pr.price ? crossed : 0;
+  const off = old ? Math.round(((old - pr.price) / old) * 100) : 0;
+  const subtotal = pr.price * qty;
+  const ship = deliveryFee(form.area, 'Cash on Delivery', subtotal, storeSettings);
+  const points = (landing.points && landing.points.length ? landing.points : pointsFromDescription(p.description));
+  const headline = landing.headline || p.name;
+
+  const goForm = () => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const submit = (e) => {
+    e.preventDefault();
+    if (!noSize && !pickedSize) { setErr('সাইজ বেছে নিন (উপরে)'); return; }
+    if (form.name.trim().length < 2) { setErr('আপনার নাম লিখুন'); return; }
+    if (!/^01[3-9]\d{8}$/.test(form.phone.replace(/\D/g, ''))) { setErr('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); return; }
+    if (form.address.trim().length < 10) { setErr('পূর্ণ ঠিকানা লিখুন'); return; }
+    setErr('');
+    onOrder({ color: col, size: pickedSize, qty, price: pr.price, basePrice: pr.basePrice, form: { name: form.name.trim(), phone: form.phone.replace(/\D/g, ''), address: form.address.trim() } });
+  };
+
+  const Btn = ({ children, onClick, className = '', type = 'button' }) => (
+    <button type={type} onClick={onClick} style={{ background: A.bg, color: A.text }} className={`font-bold rounded-xl shadow-lg active:scale-[.98] transition ${className}`}>{children}</button>
+  );
+
+  return (
+    <div className="min-h-screen bg-white text-gray-900 pb-24 lg:pb-0" style={{ fontFamily: '"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif' }}>
+      {/* offer bar (with a countdown when the offer has an end) */}
+      <div style={{ background: A.bg, color: A.text }} className="text-center py-2 px-3 text-sm font-semibold flex items-center justify-center gap-2 flex-wrap">
+        <Flame size={16} /> {off ? `${off}% OFF` : 'Special offer'}
+        {endsAt > 0 && left > 0 && (
+          <>· Offer ends in
+            <span className="inline-flex gap-1 font-mono">{parts.map((x, i) => <span key={i} className="bg-black/80 text-white rounded px-1.5 py-0.5 text-xs">{x}</span>)}</span>
+          </>
+        )}
+      </div>
+
+      {/* top: the shop's logo only (no menu, nothing to wander off to) */}
+      <header className="flex items-center justify-between px-4 sm:px-8 py-3 border-b">
+        <button type="button" onClick={onHome} aria-label="Shop home"><Logo shopBrand={shopBrand} /></button>
+        <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-green-700 flex items-center gap-1"><Phone size={15} /> WhatsApp</a>
+      </header>
+
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 lg:pt-10 grid lg:grid-cols-2 gap-8 lg:gap-12">
+        <div>
+          <div className="relative rounded-2xl overflow-hidden bg-gray-50 aspect-[4/5]">
+            <Img src={big} w={640} alt={p.name} className="w-full h-full object-cover" />
+            {off > 0 && <span style={{ background: A.bg, color: A.text }} className="absolute top-3 left-3 text-sm font-bold rounded-full px-3 py-1">-{off}%</span>}
+          </div>
+          {photos.length > 1 && (
+            <div className="flex gap-2 mt-3 overflow-x-auto pb-1">
+              {photos.slice(0, 8).map((u) => (
+                <button key={u} type="button" onClick={() => setPhoto(u)} className={`shrink-0 w-16 h-20 rounded-lg overflow-hidden border-2 ${u === big ? '' : 'border-transparent opacity-70'}`} style={u === big ? { borderColor: A.bg } : {}}>
+                  <Img src={u} w={80} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col">
+          <span style={{ background: A.soft }} className="self-start text-xs font-bold rounded-full px-3 py-1 mb-3">🔥 {pr.offer ? "Today's offer" : 'Best seller'}</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight">{headline}</h1>
+          {landing.sub && <p className="text-gray-600 mt-3 text-base leading-relaxed">{landing.sub}</p>}
+          {headline !== p.name && <p className="mt-4 font-semibold text-gray-800">{p.name}</p>}
+
+          <div className="flex items-end gap-3 mt-4 flex-wrap">
+            <span className="text-4xl font-extrabold">{taka(pr.price)}</span>
+            {old > 0 && <span className="text-xl text-gray-400 line-through mb-1">{taka(old)}</span>}
+            {old > 0 && <span className="mb-1.5 text-sm font-bold text-green-700">Save {taka(old - pr.price)}</span>}
+          </div>
+          {leftNow > 0 && leftNow <= 10 && <p className="text-red-600 text-sm font-semibold mt-2">⚡ Only {leftNow} left!</p>}
+
+          {colors.length > 1 && (
+            <div className="mt-5">
+              <p className="text-sm font-semibold mb-2">Colour: <span className="font-normal">{col}</span></p>
+              <div className="flex gap-2 flex-wrap">
+                {colors.map((c) => (
+                  <button key={c} type="button" onClick={() => { setColor(c); setPhoto(''); setSize(''); }} className={`w-14 h-16 rounded-lg overflow-hidden border-2 ${c === col ? '' : 'border-gray-200'}`} style={c === col ? { borderColor: A.bg } : {}} title={c}>
+                    <Img src={imageFor({ ...p, colorImages: cImgs }, c)} w={64} alt={c} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!noSize && (
+            <div className="mt-5">
+              <p className="text-sm font-semibold mb-2">Size</p>
+              <div className="flex gap-2 flex-wrap">
+                {sizes.map((s) => {
+                  const n = sizeLeft(s);
+                  return (
+                    <button key={s} type="button" disabled={n <= 0} onClick={() => { setSize(s); setQty((q) => Math.min(q, Math.max(1, n))); }}
+                      className={`min-w-12 px-3 py-2 rounded-lg border-2 text-sm font-semibold disabled:opacity-30 disabled:line-through ${s === pickedSize ? '' : 'border-gray-200'}`}
+                      style={s === pickedSize ? { borderColor: A.bg, background: A.soft } : {}}>{s}</button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-5 flex items-center gap-3">
+            <div className="flex items-center border-2 border-gray-200 rounded-lg">
+              <button type="button" className="p-2.5" aria-label="Less" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus size={16} /></button>
+              <span className="w-8 text-center font-bold">{qty}</span>
+              <button type="button" className="p-2.5" aria-label="More" onClick={() => setQty((q) => Math.max(1, Math.min(5, leftNow, q + 1)))}><Plus size={16} /></button>
+            </div>
+            <Btn onClick={goForm} className="flex-1 py-3.5 text-lg">Order now</Btn>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 mt-6 text-center text-xs">
+            {[[Truck, 'Home delivery all over Bangladesh'], [Wallet, 'Cash on Delivery'], [ShieldCheck, 'Exactly like the photos']].map(([I, t]) => (
+              <div key={t} style={{ background: A.soft }} className="rounded-xl py-3 px-1 flex flex-col items-center gap-1.5"><I size={20} /><span className="font-semibold leading-tight">{t}</span></div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {points.length > 0 && (
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 mt-12">
+          <h2 className="text-2xl font-extrabold mb-4">Why buy?</h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {points.map((t) => (
+              <div key={t} className="flex items-start gap-3 rounded-xl border p-4"><span style={{ background: A.bg, color: A.text }} className="rounded-full p-1 shrink-0"><Check size={14} /></span><span className="font-medium">{t}</span></div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {photos.length > 1 && (
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 mt-12">
+          <h2 className="text-2xl font-extrabold mb-4">More photos</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {photos.slice(0, 8).map((u) => <div key={u} className="rounded-xl overflow-hidden bg-gray-50 aspect-[4/5]"><Img src={u} w={320} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} /></div>)}
+          </div>
+        </section>
+      )}
+
+      {/* the order box (Bangla) */}
+      <section ref={formRef} className="max-w-6xl mx-auto px-4 sm:px-8 mt-12 scroll-mt-4">
+        <div style={{ borderColor: A.bg }} className="rounded-2xl border-2 p-5 sm:p-8 grid lg:grid-cols-[1.2fr_1fr] gap-8">
+          <form onSubmit={submit} className="space-y-3">
+            <h2 className="text-2xl font-extrabold">অর্ডার করতে নিচের তথ্য দিন</h2>
+            <p className="text-sm text-gray-500">নাম, নম্বর আর ঠিকানা দিন। পরের পাতায় জেলা বেছে নিয়ে অর্ডার কনফার্ম করবেন।</p>
+            {[['name', 'আপনার নাম', 'text', 'name'], ['phone', 'মোবাইল নম্বর (01XXXXXXXXX)', 'tel', 'tel'], ['address', 'পূর্ণ ঠিকানা (বাসা, রোড, থানা, জেলা)', 'text', 'street-address']].map(([k, ph, t, ac]) => (
+              <input key={k} type={t} autoComplete={ac} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} placeholder={ph}
+                className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base outline-none focus:border-gray-500" />
+            ))}
+            <div className="grid grid-cols-2 gap-2">
+              {[['Inside Dhaka', 'ঢাকার ভিতরে'], ['Outside Dhaka', 'ঢাকার বাইরে']].map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setForm((f) => ({ ...f, area: k }))} className={`rounded-xl border-2 py-3 font-semibold ${form.area === k ? '' : 'border-gray-200'}`} style={form.area === k ? { borderColor: A.bg, background: A.soft } : {}}>{l}</button>
+              ))}
+            </div>
+            {err && <p className="text-red-600 text-sm font-semibold">{err}</p>}
+            <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন · {taka(subtotal + ship)}</Btn>
+            <p className="text-xs text-gray-500">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে বিকাশে দিতে হবে, বাকি টাকা পণ্য হাতে পেয়ে।</p>
+          </form>
+
+          <div style={{ background: A.soft }} className="rounded-xl p-5 h-fit">
+            <h3 className="font-bold mb-3">অর্ডার সারাংশ</h3>
+            <div className="flex gap-3">
+              <Img src={big} w={80} alt="" className="w-16 h-20 rounded-lg object-cover" />
+              <div className="text-sm">
+                <p className="font-semibold">{p.name}</p>
+                <p className="text-gray-600">{[col, pickedSize].filter(Boolean).join(' · ') || '—'} · {qty}টি</p>
+              </div>
+            </div>
+            <div className="border-t border-black/10 mt-4 pt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between"><span>পণ্যের দাম</span><span>{taka(subtotal)}</span></div>
+              <div className="flex justify-between"><span>ডেলিভারি চার্জ</span><span>{ship ? taka(ship) : 'ফ্রি'}</span></div>
+              <div className="flex justify-between font-extrabold text-base pt-1"><span>মোট</span><span>{taka(subtotal + ship)}</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="max-w-3xl mx-auto px-4 sm:px-8 mt-12 mb-12">
+        <h2 className="text-2xl font-extrabold mb-4 text-center">Questions</h2>
+        {[
+          ['How soon will I get it?', 'Usually 2-3 days inside Dhaka, 3-5 days outside Dhaka.'],
+          ['How do I pay?', 'Pay online in full, or Cash on Delivery: the delivery charge first by bKash, the rest when you get the product.'],
+          ["What if the size doesn't fit?", 'Message us on WhatsApp and we will help.'],
+        ].map(([q, a]) => (
+          <details key={q} className="border-b py-3 group">
+            <summary className="font-semibold cursor-pointer list-none flex justify-between items-center">{q}<ChevronDown size={18} className="group-open:rotate-180 transition" /></summary>
+            <p className="text-gray-600 mt-2 text-sm">{a}</p>
+          </details>
+        ))}
+      </section>
+
+      <footer className="text-center text-xs text-gray-400 pb-8">{shopBrand ? `${shopBrand.name} · Powered by Dorzi` : 'Dorzi · dorzi.store'}</footer>
+
+      {/* phone: price + order button stay at the bottom */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t shadow-[0_-4px_16px_rgba(0,0,0,.08)] px-4 py-3 flex items-center gap-3 z-30">
+        <div className="leading-tight">
+          <div className="text-xl font-extrabold">{taka(pr.price)}</div>
+          {old > 0 && <div className="text-xs text-gray-400 line-through">{taka(old)}</div>}
+        </div>
+        <Btn onClick={goForm} className="flex-1 py-3 text-base">Order now</Btn>
+      </div>
+    </div>
+  );
+}
