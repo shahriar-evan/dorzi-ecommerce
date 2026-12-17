@@ -65,12 +65,9 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
             {navHas('Shoes') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Shoes"); }} className="hover:text-[#D4AF37] transition">SHOES</button>}
             {navHas('Wallets') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Wallets"); }} className="hover:text-[#D4AF37] transition">WALLETS</button>}
             {navHas('Watches') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Watches"); }} className="hover:text-[#D4AF37] transition">WATCHES</button>}
-            <OfferButton offers={offers} isDarkMode={isDarkMode} />
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-4 shrink-0 xl:justify-self-end">
-            {/* phone / tablet: the menu is folded away, so the offer button sits with the icons */}
-            {offers.length > 0 && <div className="xl:hidden"><OfferButton offers={offers} isDarkMode={isDarkMode} compact /></div>}
             <div className={`hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded border text-xs font-semibold ${isDarkMode ? 'bg-[#1a1a1a] border-gray-700 text-white' : 'bg-gray-100 border-gray-300 text-black'}`}>
               <span>{curr.flag}</span>
               <select 
@@ -145,6 +142,8 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
               )}
             </div>
 
+            {/* the cart, with "Today's Offer" hanging below it on a string when there are ON landing pages */}
+            <div className="relative">
             <button 
               data-cart-toggle
               onClick={() => setIsCartOpen((open) => !open)}
@@ -155,6 +154,8 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
                 {cart.reduce((sum, item) => sum + item.quantity, 0)}
               </span>
             </button>
+            <OfferButton hang offers={offers} isDarkMode={isDarkMode} />
+            </div>
           </div>
 
         </div>

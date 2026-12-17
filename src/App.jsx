@@ -1733,9 +1733,20 @@ export default function App() {
     const lpShopOk = landingPath.handle ? !!shopCtx && !!shopFeat.landing && landingDoc && landingDoc.shop === shopSlug : landingDoc && !landingDoc.shop;
     const lpProduct = lpShopOk && productsReady ? storefrontProducts.find((p) => String(p.id) === String(landingDoc.productId)) : null;
     const waiting = landingDoc === undefined || !productsReady || (landingPath.handle && (shopLoading || (!shopCtx && !pathNotFound && shopSlug === '')));
+    // Dorzi's own header (menu, cart, account) and footer around the page (Evan 17 Dec 2026), so a customer from an ad can
+    // walk into the rest of the shop: any menu click first leaves the landing page for the shop's home address
+    const leaveLanding = () => {
+      setLandingOpen(false);
+      try { document.title = shopCtx ? `${shopDisplayName(shopCtx)} · Dorzi` : 'Dorzi (দর্জি) | Online Fashion Shop in Bangladesh · dorzi.store'; } catch (e) { /* ignore */ }
+      try { window.history.pushState(null, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ }
+      window.scrollTo(0, 0);
+    };
+    const lp = (fn) => (...a) => { leaveLanding(); return fn(...a); };
     return (
+      <div className="min-h-screen flex flex-col bg-white text-gray-900 pb-20 lg:pb-0">
+      <Header offers={[]} shopBrand={shopBrand} winterNav={!!shopCtx && navHas('Winter')} onStartSelling={sellAction ? lp(sellAction) : sellAction} sellLabel={sellLabel} onAdminPanel={isAdminLoggedIn ? lp(() => setCurrentView('admin')) : null} cart={cart} curr={curr} currencyKey={currencyKey} currentView="landing" isDarkMode={false} setCurrencyKey={setCurrencyKey} setCurrentView={lp(setCurrentView)} setIsCartOpen={lp(setIsCartOpen)} setIsDarkMode={setIsDarkMode} setIsMobileMenuOpen={lp(setIsMobileMenuOpen)} setSelectedCategory={lp(selectCategory)} navHas={navHas} customerUser={customerUser} displayName={displayName} photoURL={photoURL} goAccount={lp(goAccount)} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} />
       <Suspense fallback={null}>
-        <LandingPage loading={waiting} landing={lpShopOk ? landingDoc : null} product={lpProduct} shopBrand={shopBrand} storeSettings={storeSettings}
+        <LandingPage siteChrome loading={waiting} landing={lpShopOk ? landingDoc : null} product={lpProduct} shopBrand={shopBrand} storeSettings={storeSettings}
           isStaff={isAdminLoggedIn}
           onHome={() => { setLandingOpen(false); setCurrentView('home'); try { window.history.replaceState(window.history.state, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ } }}
           onOrder={({ color, size, qty, price, basePrice, form }) => {
@@ -1748,6 +1759,8 @@ export default function App() {
             window.scrollTo(0, 0);
           }} />
       </Suspense>
+      <Footer shopBrand={shopBrand} onStartSelling={sellAction ? lp(sellAction) : sellAction} sellLabel={sellLabel} navHas={navHas} isDarkMode={false} setCurrentView={lp(setCurrentView)} setSelectedCategory={lp(selectCategory)} customerUser={customerUser} onSignIn={handleCustomerSignIn} goAccount={lp(goAccount)} />
+      </div>
     );
   }
 
