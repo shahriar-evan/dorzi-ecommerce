@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Img from './Img';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 
@@ -87,6 +87,18 @@ export default function HangerRail({
   const pointer = useRef('mouse');
   const sag = variant === 'curve' ? SAG : 0;
 
+  // wire rails: the first (best) piece hangs in the middle and the rest spread out to both sides
+  // (… 4 2 0 1 3 …), so background-free pieces, ranked first, sit in the centre; i stays the product's own index
+  const centred = hook !== 'straight';
+  const order = useMemo(() => {
+    const idx = products.map((_, k) => k);
+    if (!centred) return idx;
+    const left = idx.filter((k) => k > 0 && k % 2 === 0).reverse();
+    const right = idx.filter((k) => k % 2 === 1);
+    return idx.length ? [...left, 0, ...right] : idx;
+  }, [products, centred]);
+
+
   // each hook gets longer or shorter so it meets the sagging rod at its place on the screen
   const update = useCallback(() => {
     const sc = scRef.current;
@@ -110,9 +122,13 @@ export default function HangerRail({
   useLayoutEffect(() => { update(); }, [update, products]);
   useEffect(() => {
     const sc = scRef.current;
-    if (sc) sc.scrollLeft = 0;
+    if (sc) {
+      // start with the first piece in the middle of the screen (wire rails), else at the left
+      const first = centred ? sc.querySelector('[data-first]') : null;
+      sc.scrollLeft = first ? Math.max(0, first.offsetLeft + first.offsetWidth / 2 - sc.clientWidth / 2) : 0;
+    }
     update();
-  }, [activeTab, filter, update]);
+  }, [activeTab, filter, update, centred, products.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -190,10 +206,10 @@ export default function HangerRail({
         <div className="relative">
           <Rod variant={variant} />
           <div ref={scRef} onScroll={update} onPointerDown={onPointerDown} onClickCapture={onClickCapture}
-            className={`dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none ${hook === 'straight' ? 'dorzi-center-row' : ''}`}
+            className={`dorzi-noscroll relative flex items-start gap-3 sm:gap-6 overflow-x-auto px-6 sm:px-12 cursor-grab active:cursor-grabbing select-none dorzi-center-row`}
             style={{ paddingTop: ROD_Y - 8, paddingBottom: 84 }}>
-            {products.map((p0, i) => { const p = hook === 'straight' && !sideView && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
-              <div key={p.pieceKey || p.id} data-hang onTransitionEnd={update}
+            {order.map((i) => { const p0 = products[i]; const p = hook === 'straight' && !sideView && p0.cutoutSide ? { ...p0, cutoutSide: null } : p0; return (
+              <div key={p.pieceKey || p.id} data-hang data-first={i === 0 ? '' : undefined} onTransitionEnd={update}
                 className={`relative shrink-0 transition-[width] duration-500 ease-in-out ${!p.cutout ? (card === 'square' ? 'w-[160px] sm:w-[210px] lg:w-[250px]' : 'w-[158px] sm:w-[200px] lg:w-[230px]')
                   : (p.cutoutSide && hover !== i && tapped !== i) ? 'w-[78px] sm:w-[98px] lg:w-[112px]' : 'w-[136px] sm:w-[172px] lg:w-[196px]'}`}
                 style={{ marginTop: 'var(--sag, 0px)' }}>
