@@ -52,3 +52,8 @@
 
 /* a two-finger sideways trackpad swipe never leaves the page (Back / Forward only with the Back button) */
 html, body { overscroll-behavior-x: none; }
+/* "Today's Offer" tag hanging on a string under the header's cart (OfferButton hang) */
+@keyframes dorziOfferSwing { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(-7deg); } }
+.dorzi-offer-swing { transform-origin: 50% 0; animation: dorziOfferSwing 2.6s ease-in-out infinite; }
+.dorzi-offer-swing:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dorzi-offer-swing { animation: none; } }

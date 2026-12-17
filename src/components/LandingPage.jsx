@@ -44,7 +44,7 @@ function Logo({ shopBrand }) {
   return <DorziMark className="h-8" />;
 }
 
-export default function LandingPage({ loading, landing, product, shopBrand, storeSettings = {}, onOrder, onHome }) {
+export default function LandingPage({ siteChrome = false, loading, landing, product, shopBrand, storeSettings = {}, onOrder, onHome }) {
   const p = product;
   const A = LANDING_ACCENTS[landing && landing.accent] || LANDING_ACCENTS.gold;
   const [now] = useState(Date.now());
@@ -131,7 +131,7 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
   );
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 pb-24 lg:pb-0" style={{ fontFamily: '"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif' }}>
+    <div className={`${siteChrome ? 'flex-1' : 'min-h-screen'} bg-white text-gray-900 pb-24 lg:pb-0`} style={{ fontFamily: '"Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif' }}>
       {/* offer bar (with a countdown when the offer has an end) */}
       <div style={{ background: A.bg, color: A.text }} className="text-center py-2 px-3 text-sm font-semibold flex items-center justify-center gap-2 flex-wrap">
         <Flame size={16} /> {off ? `${off}% OFF` : 'Special offer'}
@@ -142,11 +142,11 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
         )}
       </div>
 
-      {/* top: the shop's logo only (no menu, nothing to wander off to) */}
-      <header className="flex items-center justify-between px-4 sm:px-8 py-3 border-b">
+      {/* top: the shop's logo (when the page is shown without the site's own header) */}
+      {!siteChrome && <header className="flex items-center justify-between px-4 sm:px-8 py-3 border-b">
         <button type="button" onClick={onHome} aria-label="Shop home"><Logo shopBrand={shopBrand} /></button>
         <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-green-700 flex items-center gap-1"><Phone size={15} /> WhatsApp</a>
-      </header>
+      </header>}
 
       <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 lg:pt-10 grid lg:grid-cols-2 gap-8 lg:gap-12">
         <div>
@@ -324,7 +324,7 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
         ))}
       </section>
 
-      <footer className="text-center text-xs text-gray-400 pb-8">{shopBrand ? `${shopBrand.name} · Powered by Dorzi` : 'Dorzi · dorzi.store'}</footer>
+      {!siteChrome && <footer className="text-center text-xs text-gray-400 pb-8">{shopBrand ? `${shopBrand.name} · Powered by Dorzi` : 'Dorzi · dorzi.store'}</footer>}
 
       {/* phone: price + order button stay at the bottom */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t shadow-[0_-4px_16px_rgba(0,0,0,.08)] px-4 py-3 flex items-center gap-3 z-30">
