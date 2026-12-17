@@ -6,8 +6,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Truck, ShieldCheck, Wallet, Phone, Check, ChevronDown, Minus, Plus, Flame } from 'lucide-react';
 import Img from './Img';
 import DorziMark from './DorziMark';
+import SearchSelect from './SearchSelect';
+import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { totalStock, productColors, imageFor, stockFor, stockForColor, hasSizeStock, sizeFree } from '../data/catalog';
-import { deliveryFee, WHATSAPP_NUMBER } from '../data/shopConfig';
+import { deliveryFee, deliveryAreaFor, WHATSAPP_NUMBER } from '../data/shopConfig';
 import { LANDING_ACCENTS, landingOfferOn } from '../landingPages';
 
 const taka = (n) => `৳${Math.round(n).toLocaleString('en-IN')}`;
@@ -53,7 +55,17 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
   const [photo, setPhoto] = useState('');
-  const [form, setForm] = useState({ name: '', phone: '', address: '', area: 'Inside Dhaka' });
+  const [form, setForm] = useState({ name: '', phone: '', address: '', district: '', upazila: '', area: '' });
+  // Bangladesh districts -> thanas / upazilas -> areas, same list and rules as the checkout (Evan 17 Dec 2026)
+  const [places, setPlaces] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    import('../data/bdLocations.json').then((m) => { if (alive) setPlaces(m.default || m); });
+    return () => { alive = false; };
+  }, []);
+  const cityOptions = useMemo(() => places.map((d) => ({
+    value: d.n, label: d.n, sub: DISTRICT_BN[d.n] || '', keys: [DISTRICT_BN[d.n] || '', ...(DISTRICT_OLD[d.n] || [])],
+  })), [places]);
   const [err, setErr] = useState('');
   const formRef = useRef(null);
   const photos = useMemo(() => {
@@ -92,19 +104,26 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
   const old = crossed > pr.price ? crossed : 0;
   const off = old ? Math.round(((old - pr.price) / old) * 100) : 0;
   const subtotal = pr.price * qty;
-  const ship = deliveryFee(form.area, 'Cash on Delivery', subtotal, storeSettings);
+  const districtObj = places.find((d) => d.n === form.district);
+  const upazilaObj = districtObj && districtObj.u.find((u) => u.n === form.upazila);
+  const deliveryArea = deliveryAreaFor(form.district, form.upazila, !!(upazilaObj && upazilaObj.m));
+  const ship = deliveryFee(deliveryArea, 'Cash on Delivery', subtotal, storeSettings);
   const points = (landing.points && landing.points.length ? landing.points : pointsFromDescription(p.description));
   const headline = landing.headline || p.name;
 
+  const box = 'w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base outline-none focus:border-gray-500 bg-white';
   const goForm = () => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const submit = (e) => {
     e.preventDefault();
     if (!noSize && !pickedSize) { setErr('সাইজ বেছে নিন (উপরে)'); return; }
     if (form.name.trim().length < 2) { setErr('আপনার নাম লিখুন'); return; }
     if (!/^01[3-9]\d{8}$/.test(form.phone.replace(/\D/g, ''))) { setErr('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); return; }
-    if (form.address.trim().length < 10) { setErr('পূর্ণ ঠিকানা লিখুন'); return; }
+    if (!form.district) { setErr('জেলা বাছাই করুন'); return; }
+    if (!form.upazila) { setErr('থানা / উপজেলা বাছাই করুন'); return; }
+    if (!form.area.trim()) { setErr('এলাকা / ইউনিয়ন বাছাই করুন'); return; }
+    if (form.address.trim().length < 5) { setErr('বাসা / রোড / গ্রামের নাম লিখুন'); return; }
     setErr('');
-    onOrder({ color: col, size: pickedSize, qty, price: pr.price, basePrice: pr.basePrice, form: { name: form.name.trim(), phone: form.phone.replace(/\D/g, ''), address: form.address.trim() } });
+    onOrder({ color: col, size: pickedSize, qty, price: pr.price, basePrice: pr.basePrice, form: { name: form.name.trim(), phone: form.phone.replace(/\D/g, ''), address: form.address.trim(), district: form.district, upazila: form.upazila, area: form.area.trim(), deliveryArea } });
   };
 
   const Btn = ({ children, onClick, className = '', type = 'button' }) => (
@@ -228,20 +247,48 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
       {/* the order box (Bangla) */}
       <section ref={formRef} className="max-w-6xl mx-auto px-4 sm:px-8 mt-12 scroll-mt-4">
         <div style={{ borderColor: A.bg }} className="rounded-2xl border-2 p-5 sm:p-8 grid lg:grid-cols-[1.2fr_1fr] gap-8">
-          <form onSubmit={submit} className="space-y-3">
+          <form onSubmit={submit} noValidate className="space-y-3">
             <h2 className="text-2xl font-extrabold">অর্ডার করতে নিচের তথ্য দিন</h2>
-            <p className="text-sm text-gray-500">নাম, নম্বর আর ঠিকানা দিন। পরের পাতায় জেলা বেছে নিয়ে অর্ডার কনফার্ম করবেন।</p>
-            {[['name', 'আপনার নাম', 'text', 'name'], ['phone', 'মোবাইল নম্বর (01XXXXXXXXX)', 'tel', 'tel'], ['address', 'পূর্ণ ঠিকানা (বাসা, রোড, থানা, জেলা)', 'text', 'street-address']].map(([k, ph, t, ac]) => (
-              <input key={k} type={t} autoComplete={ac} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} placeholder={ph}
-                className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base outline-none focus:border-gray-500" />
+            <p className="text-sm text-gray-500"><span className="text-red-500">*</span> চিহ্ন দেওয়া ঘরগুলো অবশ্যই পূরণ করতে হবে।</p>
+            {[['name', 'আপনার নাম', 'আপনার নাম লিখুন', 'text', 'name'], ['phone', 'মোবাইল নম্বর', '01XXXXXXXXX', 'tel', 'tel']].map(([k, l, ph, t, ac]) => (
+              <label key={k} className="block">
+                <span className="block text-sm font-semibold mb-1">{l} <span className="text-red-500">*</span></span>
+                <input required type={t} autoComplete={ac} value={form[k]} onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))} placeholder={ph} className={box} />
+              </label>
             ))}
-            <div className="grid grid-cols-2 gap-2">
-              {[['Inside Dhaka', 'ঢাকার ভিতরে'], ['Outside Dhaka', 'ঢাকার বাইরে']].map(([k, l]) => (
-                <button key={k} type="button" onClick={() => setForm((f) => ({ ...f, area: k }))} className={`rounded-xl border-2 py-3 font-semibold ${form.area === k ? '' : 'border-gray-200'}`} style={form.area === k ? { borderColor: A.bg, background: A.soft } : {}}>{l}</button>
-              ))}
+            <div className="grid gap-3">
+              <div>
+                <span className="block text-sm font-semibold mb-1">জেলা <span className="text-red-500">*</span></span>
+                <SearchSelect required className={box} value={form.district}
+                  onChange={(v) => setForm((f) => ({ ...f, district: v, upazila: '', area: '' }))}
+                  options={cityOptions} disabled={!places.length} placeholder={places.length ? 'জেলা বাছাই করুন' : 'Loading...'}
+                  searchPlaceholder="জেলার নাম লিখুন (Dhaka / ঢাকা)" emptyText="কোনো জেলা পাওয়া যায়নি" />
+              </div>
+              <label className="block">
+                <span className="block text-sm font-semibold mb-1">থানা / উপজেলা <span className="text-red-500">*</span></span>
+                <select required disabled={!districtObj} value={form.upazila} onChange={(e) => setForm((f) => ({ ...f, upazila: e.target.value, area: '' }))} className={`${box} disabled:opacity-60`}>
+                  <option value="">{districtObj ? 'থানা বাছাই করুন' : 'আগে জেলা বাছাই করুন'}</option>
+                  {districtObj && districtObj.u.map((u) => <option key={u.n} value={u.n}>{u.n}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-sm font-semibold mb-1">এলাকা / ইউনিয়ন <span className="text-red-500">*</span></span>
+                {upazilaObj && upazilaObj.a.length === 0 ? (
+                  <input required type="text" maxLength={60} value={form.area} onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))} placeholder="এলাকার নাম লিখুন" className={box} />
+                ) : (
+                  <select required disabled={!upazilaObj} value={form.area} onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))} className={`${box} disabled:opacity-60`}>
+                    <option value="">{upazilaObj ? 'এলাকা বাছাই করুন' : 'আগে থানা বাছাই করুন'}</option>
+                    {upazilaObj && upazilaObj.a.map((x, i) => <option key={x[0] + i} value={x[0]}>{x[0]}{x[1] ? ` (PO: ${x[1]})` : ''}</option>)}
+                  </select>
+                )}
+              </label>
             </div>
+            <label className="block">
+              <span className="block text-sm font-semibold mb-1">বাসা / রোড / গ্রাম <span className="text-red-500">*</span></span>
+              <textarea required rows={2} maxLength={250} autoComplete="street-address" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} placeholder="বাসা নম্বর, রোড নম্বর, গ্রাম, কাছের পরিচিত জায়গা" className={box} />
+            </label>
             {err && <p className="text-red-600 text-sm font-semibold">{err}</p>}
-            <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন · {taka(subtotal + ship)}</Btn>
+            <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন{deliveryArea ? ` · ${taka(subtotal + ship)}` : ''}</Btn>
             <p className="text-xs text-gray-500">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে বিকাশে দিতে হবে, বাকি টাকা পণ্য হাতে পেয়ে।</p>
           </form>
 
@@ -256,8 +303,8 @@ export default function LandingPage({ loading, landing, product, shopBrand, stor
             </div>
             <div className="border-t border-black/10 mt-4 pt-3 space-y-1.5 text-sm">
               <div className="flex justify-between"><span>পণ্যের দাম</span><span>{taka(subtotal)}</span></div>
-              <div className="flex justify-between"><span>ডেলিভারি চার্জ</span><span>{ship ? taka(ship) : 'ফ্রি'}</span></div>
-              <div className="flex justify-between font-extrabold text-base pt-1"><span>মোট</span><span>{taka(subtotal + ship)}</span></div>
+              <div className="flex justify-between"><span>ডেলিভারি চার্জ</span><span>{!deliveryArea ? 'জেলা বাছাই করুন' : ship ? taka(ship) : 'ফ্রি'}</span></div>
+              <div className="flex justify-between font-extrabold text-base pt-1"><span>মোট</span><span>{taka(subtotal + ship)}{deliveryArea ? '' : ' + ডেলিভারি'}</span></div>
             </div>
           </div>
         </div>

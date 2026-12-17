@@ -938,7 +938,12 @@ export default function App() {
   const grandTotal = subtotal - discount - couponAmount - lookOff.amount + deliveryCharge;
   useEffect(() => { if (currentView === 'checkout' && cart.length) trackInitiateCheckout(cart, subtotal - discount); }, [currentView]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every visit to checkout starts with an empty city / zone / area (Evan, 5 Dec 2026): a place picked earlier is not kept
-  useEffect(() => { if (currentView === 'checkout' && !readSendMoneyDraft()) setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' })); }, [currentView]);
+  const keepPlaceRef = useRef(false);
+  useEffect(() => {
+    if (currentView !== 'checkout') return;
+    if (keepPlaceRef.current) { keepPlaceRef.current = false; return; }
+    if (!readSendMoneyDraft()) setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' }));
+  }, [currentView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
@@ -1710,7 +1715,10 @@ export default function App() {
           isStaff={isAdminLoggedIn}
           onHome={() => { setLandingOpen(false); setCurrentView('home'); try { window.history.replaceState(window.history.state, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ } }}
           onOrder={({ color, size, qty, price, basePrice, form }) => {
-            setCheckoutForm((f) => ({ ...f, fullName: form.name || f.fullName, phone: form.phone || f.phone, address: form.address || f.address }));
+            // the place picked on the landing page is kept when the checkout opens (keepPlaceRef skips the reset once)
+            keepPlaceRef.current = true;
+            setCheckoutForm((f) => ({ ...f, fullName: form.name || f.fullName, phone: form.phone || f.phone, address: form.address || f.address,
+              district: form.district || '', upazila: form.upazila || '', area: form.area || '', deliveryArea: form.deliveryArea || '' }));
             setLandingOpen(false);
             addToCart(lpProduct, color || undefined, size || undefined, qty || 1, true, null, { slug: landingDoc.slug, price, basePrice, endsAt: Number(landingDoc.endsAt) || 0 });
             window.scrollTo(0, 0);
