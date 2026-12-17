@@ -21,15 +21,16 @@ import PushPrompt from './components/PushPrompt';
 import { watchProducts, loadCatalog, cachedProducts, watchProductCosts, watchProductCommissions, productChanges, requestProductEdit, setProductCommission, saveProductCost, removeProductCost, saveProduct, removeProduct, requestProductDelete, rejectProductDelete, approveProduct, migrateProducts } from './productsStore';
 import { warmPhotos } from './components/Img';
 import { watchStoreSettings, cachedStoreSettings, watchPlans, watchPromos } from './storeSettings';
-import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, couponActive, couponAmountFor, cleanCouponCode, storeCouponActive, storeCouponAmount, lookOffFor } from './data/priceCheck';
+import { visibleShopIds, normalizePlans, effectiveTier, shopIsPaid, basicDue, couponActive, couponAmountFor, cleanCouponCode, storeCouponActive, storeCouponAmount, lookOffFor, toMillis } from './data/priceCheck';
 import { themePreviewFromUrl, cleanTheme, cleanMode } from './data/themes';
 import { watchSiteTheme } from './themeStore';
 import { shopExtrasOf, brandHex, SOCIALS, httpsLinkOk, contactOk, contactHref, contactLabel, effectiveFeatures, FEATURES, shopDisplayName } from './data/shopBrand';
 import { isBkashTrxId, cleanPhone, MANUAL_METHOD, manualBkash, ONLINE_PAY_ON, DELIVERY_AREAS, deliveryFee, parcelUnits, parcelGroups, paymentStatusFor, DEFAULT_STORE_SETTINGS, bestDiscount, nextReward, describeRule } from './data/shopConfig';
 import { INITIAL_PRODUCTS } from './data/products';
 import { CURRENCIES } from './data/currencies';
-import { getLanding, LANDING_GRACE_MS } from './landingPages';
-import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize, shopLookPieceIds } from './data/catalog';
+import { getLanding, loadOnLandings, LANDING_GRACE_MS } from './landingPages';
+import { landingPrice } from './components/LandingPage';
+import { SUB_CATEGORIES, hasSubCategories, defaultCategoryFor, matchesCollectionPage, hasSizeStock, stockForSize, orderedSizes, hasColorStock, stockFor, variantKey, needsChoice, imageFor, supplierOutFor, sizeFree, autoSize, shopLookPieceIds, totalStock } from './data/catalog';
 import { watchLooks } from './looks';
 import QuickAdd from './components/QuickAdd';
 import FeaturedShops from './components/FeaturedShops';
@@ -221,6 +222,29 @@ export default function App() {
         return { ...p, price, basePrice: p.price, originalPrice: shopOldPrice(p, price, (shopCtx.oldPrices || {})[String(p.id)]) };
       })
     : shopProducts;
+  // "Today's Offer" in the header (Evan 17 Dec 2026): the main store's ON landing pages, or on a shop link the shop's own
+  // (Pro / Premium, feature "landing"); only products this storefront sells and has in stock
+  const offerShop = shopCtx ? (shopFeat.landing ? shopCtx.slug : null) : (shopKey ? null : '');
+  const [offerDocs, setOfferDocs] = useState([]);
+  useEffect(() => {
+    if (offerShop === null || landingPath) { setOfferDocs([]); return undefined; }
+    let alive = true;
+    loadOnLandings(offerShop).then((l) => { if (alive) setOfferDocs(l); }).catch(() => { if (alive) setOfferDocs([]); });
+    return () => { alive = false; };
+  }, [offerShop]); // eslint-disable-line react-hooks/exhaustive-deps
+  const headerOffers = useMemo(() => {
+    if (!offerDocs.length || !storefrontProducts.length) return [];
+    const byId = Object.fromEntries(storefrontProducts.map((p) => [String(p.id), p]));
+    const base = shopCtx ? `/${shopLinkKey(shopCtx)}` : '';
+    const now = Date.now();
+    return offerDocs.map((l) => {
+      const p = byId[String(l.productId)];
+      if (!p || totalStock(p) <= 0) return null;
+      const pr = landingPrice(l, p, now);
+      const old = Math.max(pr.offer ? Number(p.price) : 0, Number(p.originalPrice) || 0);
+      return { slug: l.slug, href: `${base}/offer/${l.slug}`, headline: l.headline || p.name, image: p.image, price: pr.price, old, off: old > pr.price ? Math.round(((old - pr.price) / old) * 100) : 0, at: toMillis(l.updatedAt) };
+    }).filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 6);
+  }, [offerDocs, storefrontProducts, shopCtx]); // eslint-disable-line react-hooks/exhaustive-deps
   // Shop the Look on a shop link: Premium (feature "looks") shows Dorzi's looks; pieces the shop did not add are sold at the
   // Dorzi price (no markup; the server accepts them in checkOrderPrices). Other plans: no looks on the shop page.
   const shopLooksOn = !!shopCtx && !!shopFeat.looks;
@@ -1706,7 +1730,7 @@ export default function App() {
 
   // a landing page: the whole screen until the customer orders (then the normal checkout opens)
   if (landingPath && landingOpen) {
-    const lpShopOk = landingPath.handle ? !!shopCtx && landingDoc && landingDoc.shop === shopSlug : landingDoc && !landingDoc.shop;
+    const lpShopOk = landingPath.handle ? !!shopCtx && !!shopFeat.landing && landingDoc && landingDoc.shop === shopSlug : landingDoc && !landingDoc.shop;
     const lpProduct = lpShopOk && productsReady ? storefrontProducts.find((p) => String(p.id) === String(landingDoc.productId)) : null;
     const waiting = landingDoc === undefined || !productsReady || (landingPath.handle && (shopLoading || (!shopCtx && !pathNotFound && shopSlug === '')));
     return (
@@ -1747,7 +1771,7 @@ export default function App() {
       {currentView !== 'home' && <BackButton onClick={goBack} />}
 
       {/* 2. HEADER */}
-      <Header shopBrand={shopBrand} winterNav={!!shopCtx && navHas('Winter')} onStartSelling={sellAction} sellLabel={sellLabel} onAdminPanel={isAdminLoggedIn ? () => setCurrentView('admin') : null} cart={cart} curr={curr} currencyKey={currencyKey} currentView={currentView} isDarkMode={isDarkMode} setCurrencyKey={setCurrencyKey} setCurrentView={setCurrentView} setIsCartOpen={setIsCartOpen} setIsDarkMode={setIsDarkMode} setIsMobileMenuOpen={setIsMobileMenuOpen} setSelectedCategory={selectCategory} navHas={navHas} customerUser={customerUser} displayName={displayName} photoURL={photoURL} goAccount={goAccount} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} />
+      <Header offers={headerOffers} shopBrand={shopBrand} winterNav={!!shopCtx && navHas('Winter')} onStartSelling={sellAction} sellLabel={sellLabel} onAdminPanel={isAdminLoggedIn ? () => setCurrentView('admin') : null} cart={cart} curr={curr} currencyKey={currencyKey} currentView={currentView} isDarkMode={isDarkMode} setCurrencyKey={setCurrencyKey} setCurrentView={setCurrentView} setIsCartOpen={setIsCartOpen} setIsDarkMode={setIsDarkMode} setIsMobileMenuOpen={setIsMobileMenuOpen} setSelectedCategory={selectCategory} navHas={navHas} customerUser={customerUser} displayName={displayName} photoURL={photoURL} goAccount={goAccount} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} />
       {/* a shop link: who sells it (a public seller is not Dorzi itself), Verified for Premium, the Pro / Premium page
           extras (tagline, contact, about, social links) and the Premium ones (announcement, brand color, top picks) */}
       {shopPreview && currentView !== 'admin' && (

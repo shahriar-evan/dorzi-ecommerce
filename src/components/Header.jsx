@@ -3,7 +3,8 @@ import { ShoppingBag, Search, User, Menu, Sun, Moon, Truck } from 'lucide-react'
 import DorziMark from './DorziMark';
 import { CURRENCIES } from '../data/currencies';
 
-export default function Header({ shopBrand = null, onStartSelling, sellLabel = 'Start your own business', onAdminPanel = null, cart, curr, currencyKey, currentView, isDarkMode, setCurrencyKey, setCurrentView, setIsCartOpen, setIsDarkMode, setIsMobileMenuOpen, setSelectedCategory, navHas = () => true, winterNav = false, customerUser, displayName, photoURL, goAccount, onSignIn, onSignOut }) {
+import OfferButton from './OfferButton';
+export default function Header({ shopBrand = null, onStartSelling, sellLabel = 'Start your own business', onAdminPanel = null, cart, curr, currencyKey, currentView, isDarkMode, setCurrencyKey, setCurrentView, setIsCartOpen, setIsDarkMode, setIsMobileMenuOpen, setSelectedCategory, navHas = () => true, winterNav = false, offers = [], customerUser, displayName, photoURL, goAccount, onSignIn, onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -64,9 +65,12 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
             {navHas('Shoes') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Shoes"); }} className="hover:text-[#D4AF37] transition">SHOES</button>}
             {navHas('Wallets') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Wallets"); }} className="hover:text-[#D4AF37] transition">WALLETS</button>}
             {navHas('Watches') && <button onClick={() => { setCurrentView('shop'); setSelectedCategory("Watches"); }} className="hover:text-[#D4AF37] transition">WATCHES</button>}
+            <OfferButton offers={offers} isDarkMode={isDarkMode} />
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-4 shrink-0 xl:justify-self-end">
+            {/* phone / tablet: the menu is folded away, so the offer button sits with the icons */}
+            {offers.length > 0 && <div className="xl:hidden"><OfferButton offers={offers} isDarkMode={isDarkMode} compact /></div>}
             <div className={`hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded border text-xs font-semibold ${isDarkMode ? 'bg-[#1a1a1a] border-gray-700 text-white' : 'bg-gray-100 border-gray-300 text-black'}`}>
               <span>{curr.flag}</span>
               <select 
