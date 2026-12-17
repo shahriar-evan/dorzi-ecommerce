@@ -145,7 +145,7 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-10 grid lg:grid-cols-2 gap-8 lg:gap-12">
         <div>
-          <div className="relative rounded-2xl overflow-hidden bg-gray-50 aspect-[4/5]">
+          <div className="relative rounded-2xl overflow-hidden bg-gray-50 aspect-[4/5] lg:aspect-auto lg:h-[min(640px,calc(100vh-270px))] lg:min-h-[420px]">
             <Img src={big} w={640} alt={p.name} className="w-full h-full object-cover" />
             {off > 0 && <span style={{ background: A.bg, color: A.text }} className="absolute top-3 left-3 text-sm font-bold rounded-full px-3 py-1">-{off}%</span>}
           </div>
