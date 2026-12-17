@@ -1743,12 +1743,18 @@ export default function App() {
       window.scrollTo(0, 0);
     };
     const lp = (fn) => (...a) => { leaveLanding(); return fn(...a); };
+    // two more products for the space under the order button: same category first, best sellers, in stock
+    const lpMore = lpProduct ? storefrontProducts
+      .filter((x) => String(x.id) !== String(lpProduct.id) && totalStock(x) > 0)
+      .sort((a, b) => ((b.category === lpProduct.category) - (a.category === lpProduct.category)) || ((parseInt(b.sold, 10) || 0) - (parseInt(a.sold, 10) || 0)))
+      .slice(0, 2) : [];
     return (
       <div className="min-h-screen flex flex-col bg-white text-gray-900 pb-20 lg:pb-0">
       <Header offers={[]} shopBrand={shopBrand} winterNav={!!shopCtx && navHas('Winter')} onStartSelling={sellAction ? lp(sellAction) : sellAction} sellLabel={sellLabel} onAdminPanel={isAdminLoggedIn ? lp(() => setCurrentView('admin')) : null} cart={cart} curr={curr} currencyKey={currencyKey} currentView="landing" isDarkMode={false} setCurrencyKey={setCurrencyKey} setCurrentView={lp(setCurrentView)} setIsCartOpen={lp(setIsCartOpen)} setIsDarkMode={setIsDarkMode} setIsMobileMenuOpen={lp(setIsMobileMenuOpen)} setSelectedCategory={lp(selectCategory)} navHas={navHas} customerUser={customerUser} displayName={displayName} photoURL={photoURL} goAccount={lp(goAccount)} onSignIn={handleCustomerSignIn} onSignOut={handleCustomerSignOut} />
       <Suspense fallback={null}>
         <LandingPage siteChrome loading={waiting} landing={lpShopOk ? landingDoc : null} product={lpProduct} shopBrand={shopBrand} storeSettings={storeSettings}
           isStaff={isAdminLoggedIn}
+          more={lpMore} onOpenProduct={(x) => { leaveLanding(); setSelectedProduct(x); setCurrentView('product-detail'); }}
           onHome={() => { setLandingOpen(false); setCurrentView('home'); try { window.history.replaceState(window.history.state, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ } }}
           onOrder={({ color, size, qty, price, basePrice, form }) => {
             // the place picked on the landing page is kept when the checkout opens (keepPlaceRef skips the reset once)
@@ -1760,7 +1766,7 @@ export default function App() {
             window.scrollTo(0, 0);
           }} />
       </Suspense>
-      <Footer shopBrand={shopBrand} onStartSelling={sellAction ? lp(sellAction) : sellAction} sellLabel={sellLabel} navHas={navHas} isDarkMode={false} setCurrentView={lp(setCurrentView)} setSelectedCategory={lp(selectCategory)} customerUser={customerUser} onSignIn={handleCustomerSignIn} goAccount={lp(goAccount)} />
+      <Footer shopBrand={shopBrand} onStartSelling={sellAction ? lp(sellAction) : sellAction} sellLabel={sellLabel} navHas={navHas} isDarkMode={false} setCurrentView={lp(setCurrentView)} setSelectedCategory={lp(selectCategory)} customerUser={customerUser} onSignIn={handleCustomerSignIn} goAccount={lp(goAccount)} bottomOnly />
       </div>
     );
   }

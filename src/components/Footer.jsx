@@ -1,11 +1,12 @@
 import React from 'react';
 import DorziMark from './DorziMark';
 
-export default function Footer({ shopBrand = null, onStartSelling, sellLabel = 'Start your own business', navHas = () => true, isDarkMode, setCurrentView, setSelectedCategory, customerUser, onSignIn, goAccount }) {
+export default function Footer({ shopBrand = null, onStartSelling, sellLabel = 'Start your own business', navHas = () => true, isDarkMode, setCurrentView, setSelectedCategory, customerUser, onSignIn, goAccount, bottomOnly = false }) {
+  // bottomOnly: just the © line (landing pages, Evan 18 Dec 2026)
   return (
     <>
-      <footer className={`border-t pt-12 sm:pt-16 pb-12 mt-auto ${isDarkMode ? 'bg-[#121212] border-gray-800 text-gray-300' : 'bg-white border-gray-200 text-gray-700'}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_1fr] gap-8 sm:gap-10 text-xs">
+      <footer className={`border-t ${bottomOnly ? 'pt-0 pb-8' : 'pt-12 sm:pt-16 pb-12'} mt-auto ${isDarkMode ? 'bg-[#121212] border-gray-800 text-gray-300' : 'bg-white border-gray-200 text-gray-700'}`}>
+        {!bottomOnly && <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_1fr] gap-8 sm:gap-10 text-xs">
           <div className="space-y-4">
             {/* logo + name: centered on a phone (one column), left from 640px (grid columns) */}
             <div className="flex items-center justify-center sm:justify-start gap-1.5">
@@ -67,9 +68,9 @@ export default function Footer({ shopBrand = null, onStartSelling, sellLabel = '
               All transactions and customer details are encrypted and securely handled.
             </p>
           </div>
-        </div>
+        </div>}
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12 pt-6 border-t text-center text-gray-500 text-[11px]">
+        <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 text-center text-gray-500 text-[11px] ${bottomOnly ? '' : 'mt-10 sm:mt-12 border-t'}`}>
           &copy; 2026 Dorzi &middot; দর্জি &bull; www.dorzi.store. All rights reserved.
         <span className="block mt-1 text-[10px] text-gray-400">Online payments empowered by Xeronce Pvt. Ltd.</span>
           {/* the team's way in (also dorzi.store/Admin); kept small on purpose */}
