@@ -143,7 +143,7 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
         <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-green-700 flex items-center gap-1"><Phone size={15} /> WhatsApp</a>
       </header>}
 
-      <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 lg:pt-10 grid lg:grid-cols-2 gap-8 lg:gap-12">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-10 grid lg:grid-cols-2 gap-8 lg:gap-12">
         <div>
           <div className="relative rounded-2xl overflow-hidden bg-gray-50 aspect-[4/5]">
             <Img src={big} w={640} alt={p.name} className="w-full h-full object-cover" />
@@ -248,7 +248,7 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
       </section>
 
       {points.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 mt-12">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
           <h2 className="text-2xl font-extrabold mb-4">Why buy?</h2>
           <div className="grid sm:grid-cols-2 gap-3">
             {points.map((t) => (
@@ -259,7 +259,7 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
       )}
 
       {photos.length > 1 && (
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 mt-12">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
           <h2 className="text-2xl font-extrabold mb-4">More photos</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {photos.slice(0, 8).map((u) => <div key={u} className="rounded-xl overflow-hidden bg-gray-50 aspect-[4/5]"><Img src={u} w={320} alt="" loading="lazy" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }} /></div>)}
@@ -268,7 +268,7 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
       )}
 
       {/* the order box (Bangla) */}
-      <section ref={formRef} className="max-w-6xl mx-auto px-4 sm:px-8 mt-12 scroll-mt-4">
+      <section ref={formRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 scroll-mt-4">
         <div style={{ borderColor: A.bg }} className="rounded-2xl border-2 p-5 sm:p-8 grid lg:grid-cols-[1.2fr_1fr] gap-8">
           <form onSubmit={submit} noValidate className="space-y-3">
             <h2 className="text-2xl font-extrabold">অর্ডার করতে নিচের তথ্য দিন</h2>
