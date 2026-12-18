@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Truck, Search, User, Check } from 'lucide-react';
-import { trackOrder } from '../guestOrders';
+import { Truck, User, Check } from 'lucide-react';
+import FindOrder from './FindOrder';
 import { formatDateTime } from '../utils/dates';
 
 const STEPS = ['Pending', 'Processing', 'Shipped', 'Delivered'];
 const STEP_BN = { Pending: 'অর্ডার গ্রহণ', Processing: 'প্রসেসিং', Shipped: 'শিপড', Delivered: 'ডেলিভার্ড' };
 
-function Timeline({ status, isDarkMode }) {
+export function Timeline({ status, isDarkMode }) {
   if (status === 'Cancelled') {
     return <p className="text-sm font-bold text-red-500 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">Order cancelled (অর্ডার বাতিল হয়েছে)</p>;
   }
@@ -28,10 +28,6 @@ function Timeline({ status, isDarkMode }) {
 }
 
 export default function OrderTracking({ customerUser, myOrders = [], onSignIn, formatPrice, isDarkMode, setCurrentView }) {
-  const [code, setCode] = useState('');
-  const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [found, setFound] = useState([]); // tracked by code + phone (an order of another account is only shown here)
   const [openId, setOpenId] = useState(null); // null = the first order is open
   const mine = new Set(myOrders.map((o) => o.id));
@@ -40,7 +36,6 @@ export default function OrderTracking({ customerUser, myOrders = [], onSignIn, f
   const shownId = openId === null && orders[0] ? orders[0].id : openId;
 
   const card = `rounded-lg border p-5 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`;
-  const input = `w-full border rounded px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#0f0f0f] border-gray-700' : 'bg-white border-gray-300'}`;
 
   if (!customerUser) {
     return (
@@ -54,36 +49,12 @@ export default function OrderTracking({ customerUser, myOrders = [], onSignIn, f
     );
   }
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const { order } = await trackOrder(code, phone);
-      setFound((prev) => [order, ...prev.filter((x) => x.id !== order.id)]);
-      setOpenId(order.id); setCode(''); setPhone('');
-    } catch (err) {
-      const m = err && err.message;
-      setError(m === 'bad-code' ? 'Tracking code looks like KYV-261030-1234 (ট্র্যাকিং কোড ঠিক নয়).'
-        : m === 'bad-phone' ? 'Enter the phone number used on the order (অর্ডারের ফোন নম্বর দিন).'
-        : m === 'too-fast' ? 'Too many tries. Please wait 10 minutes and try again. (১০ মিনিট পর আবার চেষ্টা করুন)'
-        : m !== 'no-match' ? 'Could not check right now. Please try again. (আবার চেষ্টা করুন)'
-        : 'Tracking code and phone number do not match. Please check and try again. (কোড বা ফোন নম্বর মিলছে না)');
-    }
-    setBusy(false);
-  };
-
   return (
     <div className="flex-1 max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 w-full space-y-6">
       <div className={card}>
         <h1 className="text-xl font-serif font-bold flex items-center gap-2 mb-1"><Truck size={20} className="text-[#D4AF37]" /> Track your consignment</h1>
         <p className="text-xs text-gray-500 mb-4">Enter the tracking code from your order confirmation, and the phone number you used.</p>
-        <form onSubmit={submit} className="grid sm:grid-cols-[1.2fr_1fr_auto] gap-3">
-          <input className={input} placeholder="Tracking code e.g. KYV-261030-1234" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} required />
-          <input className={input} placeholder="Phone e.g. 01712345678" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={16} required />
-          <button disabled={busy} className="bg-[#D4AF37] text-black font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-60"><Search size={14} />{busy ? 'Checking…' : 'Track'}</button>
-        </form>
-        {error && <p className="mt-3 text-xs p-3 rounded border border-red-500/40 text-red-500 bg-red-500/10">{error}</p>}
+        <FindOrder isDarkMode={isDarkMode} onFound={({ order }) => { setFound((prev) => [order, ...prev.filter((x) => x.id !== order.id)]); setOpenId(order.id); }} />
       </div>
 
       {orders.length === 0 && <p className="text-sm text-gray-500 text-center"><User size={14} className="inline mr-1" />No orders yet.</p>}

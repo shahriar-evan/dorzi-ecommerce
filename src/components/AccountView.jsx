@@ -9,6 +9,10 @@ import { imageFileToDataURL } from '../utils/imageUpload';
 import { watchMySubscription, setMySubscription } from '../subscribers';
 import { pushSupported, pushPermission, enablePush, disablePush, myPushOn } from '../push';
 import { ReviewForm } from './Reviews';
+import FindOrder from './FindOrder';
+import { loadDeviceOrders } from '../guestOrders';
+import { Timeline } from './OrderTracking';
+import { sizeFree } from '../data/catalog';
 import { watchMyReviews, reviewId } from '../reviews';
 
 const STATUS_STYLE = {
@@ -68,6 +72,12 @@ export default function AccountView({
   };
   const [cancelling, setCancelling] = useState('');
   const [cancelMsg, setCancelMsg] = useState('');
+  const [foundMsg, setFoundMsg] = useState('');
+  const [deviceOrders, setDeviceOrders] = useState(null); // signed out: orders placed on this device
+  const [deviceError, setDeviceError] = useState(false);
+  const loadDevice = () => loadDeviceOrders().then((l) => { setDeviceOrders(l); setDeviceError(false); }).catch(() => setDeviceError(true));
+  useEffect(() => { if (!customerUser && activeTab === 'orders') loadDevice(); }, [customerUser, activeTab]);
+  const lastPhone = (myOrders[0] && myOrders[0].customer && myOrders[0].customer.phone) || ''; // newest order's number
 
   // keeps the "minutes left to cancel" fresh
   useEffect(() => {
@@ -100,6 +110,84 @@ export default function AccountView({
 
   const card = `rounded-lg border p-5 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`;
   const input = `w-full border rounded px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#0f0f0f] border-gray-700' : 'bg-white border-gray-300'}`;
+
+  // one order (My Orders, also signed out: this device's orders)
+  const orderCard = (o) => (
+    <div key={o.id} className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-bold text-sm">{o.orderNumber}</p>
+          <p className="text-xs text-gray-500">{formatDateTime(o.createdAt)}</p>
+        </div>
+        <span className={`inline-block px-3 py-1 rounded text-[11px] font-bold uppercase tracking-wider ${STATUS_STYLE[o.status] || ''}`}>{o.status}</span>
+      </div>
+      <div className="mt-4"><Timeline status={o.status} isDarkMode={isDarkMode} /></div>
+      <ul className="mt-4 text-xs space-y-3">
+        {(o.items || []).map((it, i) => (
+          <li key={i} className="flex items-start gap-3">
+            {it.image && <Img src={it.image} w={56} loading="lazy" alt={it.name} className="w-14 h-16 rounded object-cover object-top shrink-0" />}
+            <div className="min-w-0 pt-1"><span className="font-semibold">{it.quantity} x {it.name}</span>{it.size && it.size !== 'Standard' && !sizeFree(it) ? ` (${it.size})` : ''}{it.color ? ` · ${it.color}` : ''}
+            {o.status === 'Delivered' && !o.returned && customerUser && i < 30 && (
+              <div className="mt-0.5"><ReviewForm order={o} item={it} index={i} user={{ ...customerUser, displayName: displayName || customerUser.displayName }} existing={myReviews[reviewId(o.orderNumber, String(it.id))]} isDarkMode={isDarkMode} /></div>
+            )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 pt-3 border-t text-xs flex flex-wrap justify-between gap-2">
+        <span className="text-gray-500">{o.paymentMethod} &middot; {o.deliveryArea}{o.discount > 0 ? ` · Discount ${formatPrice(o.discount)}` : ''}</span>
+        <span className="font-bold text-sm text-[#D4AF37]">{formatPrice(o.total)}</span>
+      </div>
+      {o.paymentStatus === 'Paid' && <p className="mt-1 text-xs font-semibold text-green-600">Paid in full</p>}
+      {o.paymentMethod === 'Cash on Delivery' && Number(o.advancePaid) > 0 && (
+        <p className="mt-1 text-xs font-semibold text-green-600">Delivery charge paid: {formatPrice(o.advancePaid)}{o.status !== 'Delivered' && o.status !== 'Cancelled' ? ` · Pay on delivery: ${formatPrice(Math.max(0, o.total - o.advancePaid))}` : ''}</p>
+      )}
+      {o.customer && (
+        <div className={`mt-3 rounded p-3 text-xs space-y-0.5 ${isDarkMode ? 'bg-[#0f0f0f]' : 'bg-gray-50'}`}>
+          <p className="font-semibold">{o.customer.name}</p>
+          <p>Phone: <span className="font-semibold">{o.customer.phone}</span></p>
+          <p className="text-gray-500">{o.customer.address}</p>
+        </div>
+      )}
+      {o.status === 'Pending' && (o.paymentStatus === 'Paid' || Number(o.advancePaid) > 0) && (
+        <p className="mt-4 text-xs text-gray-500">This order is already paid online, so it cannot be cancelled here. To cancel it, please message us on WhatsApp or contactdorzifashion@gmail.com.</p>
+      )}
+      {customerUser && msLeft(o) > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button disabled={cancelling === o.id} onClick={() => cancelOrder(o)} className="px-5 py-2.5 rounded text-sm font-bold border-2 border-red-500 text-red-500 hover:bg-red-500 hover:text-white transition disabled:opacity-50">
+            {cancelling === o.id ? 'Cancelling...' : 'Cancel order'}
+          </button>
+          <div className="text-sm">
+            <span className="font-semibold">Time left to cancel: </span>
+            <span className="font-mono font-bold text-base text-red-500 tabular-nums">{clock(msLeft(o))}</span>
+            <p className="text-xs text-gray-500">You can cancel until this timer ends or the team confirms your order.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  // Signed out: the orders placed on this device without signing in stay here
+  if (!customerUser && activeTab === 'orders') {
+    return (
+      <div className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 w-full space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+          <h1 className="text-xl sm:text-2xl font-serif font-bold">My Orders</h1>
+          <button onClick={onSignIn} className="border border-[#D4AF37] text-[#D4AF37] font-bold px-4 py-2 rounded text-[11px] uppercase tracking-widest hover:bg-[#D4AF37]/10">Continue with Google</button>
+        </div>
+        {deviceOrders === null && !deviceError && <p className="text-sm text-gray-500">Loading your orders…</p>}
+        {deviceError && <p className="text-sm text-red-500">Could not load your orders right now. Please try again in a few minutes. (একটু পরে আবার চেষ্টা করুন)</p>}
+        {(deviceOrders || []).map(orderCard)}
+        {deviceOrders && deviceOrders.length === 0 && <div className={card}><p className="text-sm text-gray-500">No orders on this device yet.</p></div>}
+        <div className={card}>
+          <p className="font-bold text-sm mb-1">Find an order</p>
+          <p className="text-xs text-gray-500 mb-4">Enter the order code and the phone number you used. (অর্ডার কোড ও ফোন নম্বর দিন)</p>
+          <FindOrder isDarkMode={isDarkMode} onFound={loadDevice} />
+        </div>
+        {deviceOrders && deviceOrders.length > 0 && <p className="text-xs text-gray-500">Sign in with Google to see these orders on your other devices too. (Google দিয়ে সাইন ইন করলে অন্য ফোনেও দেখতে পাবেন)</p>}
+      </div>
+    );
+  }
 
   // Saved items work without an account (they stay on this device). Orders, wallet and settings need a Google sign-in.
   if (!customerUser && activeTab === 'saved') {
@@ -204,53 +292,23 @@ export default function AccountView({
         <div className="space-y-4">
           {myOrders.length === 0 && (
             <div className={card}>
-              <p className="text-sm text-gray-500">No orders yet. Ordered without signing in? Add it with the order code and your phone number. (লগইন ছাড়া অর্ডার করে থাকলে অর্ডার কোড ও ফোন নম্বর দিন)</p>
+              <p className="text-sm text-gray-500">No orders yet.</p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <button onClick={() => setCurrentView('tracking')} className="bg-[#D4AF37] text-black font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest">Find my order</button>
                 <button onClick={() => setCurrentView('shop')} className="border border-[#D4AF37] text-[#D4AF37] font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest">Start shopping</button>
               </div>
             </div>
           )}
           {cancelMsg && <p className="text-xs p-3 rounded border border-red-500/40 text-red-500 bg-red-500/10">{cancelMsg}</p>}
-          {myOrders.map((o) => (
-            <div key={o.id} className={card}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-bold text-sm">{o.orderNumber}</p>
-                  <p className="text-xs text-gray-500">{formatDateTime(o.createdAt)}</p>
-                </div>
-                <span className={`inline-block px-3 py-1 rounded text-[11px] font-bold uppercase tracking-wider ${STATUS_STYLE[o.status] || ''}`}>{o.status}</span>
-              </div>
-              <ul className="mt-3 text-xs space-y-1">
-                {(o.items || []).map((it, i) => (
-                  <li key={i}>{it.quantity} x {it.name}{it.size && it.size !== 'Standard' ? ` (${it.size})` : ''}
-                    {o.status === 'Delivered' && !o.returned && customerUser && i < 30 && (
-                      <div className="mt-0.5"><ReviewForm order={o} item={it} index={i} user={{ ...customerUser, displayName: displayName || customerUser.displayName }} existing={myReviews[reviewId(o.orderNumber, String(it.id))]} isDarkMode={isDarkMode} /></div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 pt-3 border-t text-xs flex flex-wrap justify-between gap-2">
-                <span className="text-gray-500">{o.paymentMethod} &middot; {o.deliveryArea}{o.discount > 0 ? ` · Discount ${formatPrice(o.discount)}` : ''}</span>
-                <span className="font-bold text-sm text-[#D4AF37]">{formatPrice(o.total)}</span>
-              </div>
-              {o.status === 'Pending' && (o.paymentStatus === 'Paid' || Number(o.advancePaid) > 0) && (
-                <p className="mt-4 text-xs text-gray-500">This order is already paid online, so it cannot be cancelled here. To cancel it, please message us on WhatsApp or contactdorzifashion@gmail.com.</p>
-              )}
-              {msLeft(o) > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <button disabled={cancelling === o.id} onClick={() => cancelOrder(o)} className="px-5 py-2.5 rounded text-sm font-bold border-2 border-red-500 text-red-500 hover:bg-red-500 hover:text-white transition disabled:opacity-50">
-                    {cancelling === o.id ? 'Cancelling...' : 'Cancel order'}
-                  </button>
-                  <div className="text-sm">
-                    <span className="font-semibold">Time left to cancel: </span>
-                    <span className="font-mono font-bold text-base text-red-500 tabular-nums">{clock(msLeft(o))}</span>
-                    <p className="text-xs text-gray-500">You can cancel until this timer ends or the team confirms your order.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+          {myOrders.map(orderCard)}
+        </div>
+      )}
+
+      {activeTab === 'orders' && (
+        <div className={`${card} mt-4`}>
+          <p className="font-bold text-sm">Ordered without signing in?</p>
+          <p className="text-xs text-gray-500 mt-1 mb-4">Enter the order code and the phone number you used; the order will be added here. (লগইন ছাড়া অর্ডার করে থাকলে অর্ডার কোড ও ফোন নম্বর দিন, অর্ডারটি এখানে যোগ হবে)</p>
+          <FindOrder isDarkMode={isDarkMode} onFound={({ linked, order }) => setFoundMsg(linked ? `${order.orderNumber} is in My Orders now. (অর্ডারটি যোগ হয়েছে)` : `${order.orderNumber}: ${order.status}. This order belongs to another account, so it cannot be added here. (অর্ডারটি অন্য account-এর)`)} />
+          {foundMsg && <p className="mt-3 text-xs p-3 rounded border border-green-600/40 text-green-600 bg-green-600/10">{foundMsg}</p>}
         </div>
       )}
 
@@ -302,6 +360,12 @@ export default function AccountView({
             <label className="block text-xs font-semibold mb-1.5">Email</label>
             <input value={customerUser.email || ''} readOnly className={`${input} opacity-60`} />
           </div>
+          {lastPhone && !isStaff && (
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">Phone (from your last order)</label>
+              <input value={lastPhone} readOnly className={`${input} opacity-60`} />
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold mb-1.5">Password</label>
             <p className="text-xs text-gray-500">You sign in with Google, so there is no Dorzi password. To change your password, update your Google account password at myaccount.google.com.</p>
