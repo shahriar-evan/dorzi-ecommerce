@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Img from './Img';
 import { askConfirm } from './AlertCenter';
-import { Heart, User, Package, Wallet, Settings, LogOut, Store, Truck } from 'lucide-react';
+import { Heart, User, Package, Wallet, Settings, LogOut, Store, Truck, Mail, MessageCircle } from 'lucide-react';
 import SellerDashboard from './SellerDashboard';
 import { formatDateTime, toDate } from '../utils/dates';
 import { CANCEL_WINDOW_MINUTES } from '../orders';
@@ -13,6 +13,7 @@ import FindOrder from './FindOrder';
 import { loadDeviceOrders } from '../guestOrders';
 import { Timeline } from './OrderTracking';
 import { sizeFree } from '../data/catalog';
+import { WHATSAPP_NUMBER, toBanglaDigits } from '../data/shopConfig';
 import { watchMyReviews, reviewId } from '../reviews';
 
 const STATUS_STYLE = {
@@ -123,6 +124,18 @@ export default function AccountView({
 
   // Tracking next to a product: signed in = open / close that order's details; signed out = Google sign-in first, and
   // the same order opens by itself after it (openOrder stays, this page is not left)
+  // taka the delivery man takes (null = do not show: finished, or the money due now is not in yet)
+  const cashDue = (o) => {
+    if (!['Pending', 'Processing', 'Shipped'].includes(o.status)) return null;
+    if (o.paymentStatus === 'Paid') return 0;
+    if (o.paymentMethod !== 'Cash on Delivery' || !(Number(o.advancePaid) > 0 || o.shipping === 0)) return null;
+    return Math.max(0, Math.round(Number(o.total) - (Number(o.advancePaid) || 0)));
+  };
+  // ready message to Dorzi: a cancel request before the order is confirmed, else a question
+  const helpText = (o) => (o.status === 'Pending' ? `Hello Dorzi, I want to cancel my order ${o.orderNumber}.` : `Hello Dorzi, I need help with my order ${o.orderNumber}.`);
+  const helpWa = (o) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(helpText(o))}`;
+  const helpMail = (o) => `mailto:contactdorzifashion@gmail.com?subject=${encodeURIComponent(`${o.status === 'Pending' ? 'Cancel request' : 'Help with order'} ${o.orderNumber}`)}&body=${encodeURIComponent(helpText(o))}`;
+
   const isOpen = (o) => !!customerUser && openOrder === o.id;
   const tracking = (o) => {
     if (!customerUser) { setOpenOrder(o.id); onSignIn(); return; }
@@ -174,6 +187,9 @@ export default function AccountView({
       {o.paymentMethod === 'Cash on Delivery' && Number(o.advancePaid) > 0 && (
         <p className="mt-1 text-xs font-semibold text-green-600">Delivery charge paid: {formatPrice(o.advancePaid)}{o.status !== 'Delivered' && o.status !== 'Cancelled' ? ` · Pay on delivery: ${formatPrice(Math.max(0, o.total - o.advancePaid))}` : ''}</p>
       )}
+      {cashDue(o) !== null && (
+        <p className="mt-2 text-sm font-bold">{cashDue(o) > 0 ? `পণ্য হাতে পেয়ে ডেলিভারি ম্যানকে দিতে হবে ৳${toBanglaDigits(cashDue(o))}` : 'ডেলিভারি ম্যানকে কোনো টাকা দিতে হবে না'}</p>
+      )}
       {o.customer && (
         <div className={`mt-3 rounded p-3 text-xs space-y-0.5 ${isDarkMode ? 'bg-[#0f0f0f]' : 'bg-gray-50'}`}>
           <p className="font-semibold">{o.customer.name}</p>
@@ -181,8 +197,16 @@ export default function AccountView({
           <p className="text-gray-500">{o.customer.address}</p>
         </div>
       )}
-      {o.status === 'Pending' && (o.paymentStatus === 'Paid' || Number(o.advancePaid) > 0) && (
-        <p className="mt-4 text-xs text-gray-500">This order is already paid online, so it cannot be cancelled here. To cancel it, please message us on WhatsApp or contactdorzifashion@gmail.com.</p>
+      {['Pending', 'Processing', 'Shipped'].includes(o.status) && msLeft(o) === 0 && (
+        <div className="mt-4">
+          <p className="text-xs text-gray-500">{o.status === 'Pending'
+            ? 'You can ask us to cancel this order until Dorzi confirms it. Once it is confirmed, it cannot be cancelled. To send a cancel request, message us:'
+            : 'Dorzi has confirmed this order, so it cannot be cancelled now. For any help, message us:'}</p>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <a href={helpWa(o)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 py-3 rounded bg-[#25D366] text-white text-xs font-bold hover:opacity-90 transition"><MessageCircle size={16} /> WhatsApp</a>
+            <a href={helpMail(o)} className="flex items-center justify-center gap-2 py-3 rounded border border-[#D4AF37] text-[#D4AF37] text-xs font-bold hover:bg-[#D4AF37]/10 transition"><Mail size={16} /> Email</a>
+          </div>
+        </div>
       )}
       {msLeft(o) > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
