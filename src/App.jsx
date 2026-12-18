@@ -720,8 +720,8 @@ export default function App() {
     const stopProfile = watchProfile(customerUid, (p) => { setProfile(p); setProfileReady(true); });
     const stopOrders = watchMyOrders(customerUid, setMyOrders, (err) => console.error('Could not load your orders:', err));
     // orders placed on this device before signing in join the account (watchMyOrders then shows them by itself)
-    linkGuestOrders().catch((err) => console.warn('Guest orders not linked yet:', err.message));
-    return () => { stopProfile(); stopOrders(); };
+    linkGuestOrders(customerUid).catch((err) => console.warn('Guest orders not linked yet:', err.message));
+    return () => { stopProfile(); stopOrders(); setMyOrders([]); };
   }, [customerUid]);
 
   // Keep a visitor's favourites on this device
@@ -739,6 +739,11 @@ export default function App() {
   useEffect(() => {
     if (displayName) setCheckoutForm(f => (f.fullName ? f : { ...f, fullName: displayName }));
   }, [displayName]);
+  // ... and the phone number of their last order (not for the team: they also order for other people)
+  const lastOrderPhone = (myOrders[0] && myOrders[0].customer && myOrders[0].customer.phone) || '';
+  useEffect(() => {
+    if (currentView === 'checkout' && lastOrderPhone && !isAdminLoggedIn) setCheckoutForm(f => (f.phone ? f : { ...f, phone: lastOrderPhone }));
+  }, [currentView, lastOrderPhone, isAdminLoggedIn]);
 
   // Products. The team watches Firestore live (every product). Customers get the server's cached list (refreshed every
   // 15 minutes; far fewer Firestore reads); if that fails they watch Firestore like before.

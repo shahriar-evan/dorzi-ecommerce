@@ -1,6 +1,8 @@
 // Orders placed without signing in, put on the customer's account later (My Orders + Order Tracking).
-//   POST /api/plan?action=my-order  signed in (Firebase ID token), body { orders: [{ number, phone }] } (≤ 10)
+//   POST /api/plan?action=my-order  body { orders: [{ number, phone }] } (≤ 10)
 //     → { results: [{ number, ok, linked, order? }] }
+// Signed in (Firebase ID token): guest orders are linked as below. Not signed in (no Authorization header): only the short
+// view, nothing is written (My Orders on the device that placed the order).
 // The order number AND the phone on the order must match (the same answer for "no such order" and "wrong phone").
 //   * order without an account (guest)  → uid + email of the caller are saved on it, so the normal "my orders" rules apply
 //   * order already on this account     → linked: true, nothing is written
@@ -10,7 +12,7 @@ import { PROJECT, FS, accessToken, getOrder } from '../_sslc.js';
 const lastTen = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 
-// 20 order checks in 10 minutes per account and per visitor (per server instance), so phone + code cannot be guessed
+// 20 WRONG order checks in 10 minutes per account and per visitor (per server instance), so phone + code cannot be guessed
 const recent = new Map();
 function tooMany(key, add) {
   const now = Date.now();
@@ -21,6 +23,8 @@ function tooMany(key, add) {
   recent.set(key, list);
   return false;
 }
+// right answers do not count (they are taken first and given back, so many requests at once cannot pass the limit)
+const giveBack = (key, n) => { const l = recent.get(key); if (l && n) l.splice(-n, n); };
 
 // Firestore accepts the login token only when it is real; the rules let a person read only their own users/{uid}
 async function caller(req) {
@@ -39,7 +43,7 @@ const view = (o) => ({
   id: o.id, orderNumber: o.id, createdAt: o.createdAt || '', status: o.status || 'Pending',
   paymentMethod: o.paymentMethod || '', paymentStatus: o.paymentStatus || '', deliveryArea: o.deliveryArea || '',
   total: Number(o.total) || 0, advancePaid: Number(o.advancePaid) || 0,
-  items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((it) => ({ name: clip(it.name, 120), quantity: Number(it.quantity) || 1, size: clip(it.size, 20), color: clip(it.color, 40) })),
+  items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((it) => ({ name: clip(it.name, 120), quantity: Number(it.quantity) || 1, size: clip(it.size, 20), color: clip(it.color, 40), category: clip(it.category, 40), image: /^https:\/\//.test(String(it.image || '')) ? clip(it.image, 400) : '' })),
   history: (Array.isArray(o.history) ? o.history : []).slice(-20).map((h) => ({ status: clip(h && h.status, 60), at: clip(h && h.at, 40) })),
 });
 
@@ -68,17 +72,21 @@ export default async function myOrder(req, res) {
     .filter((x) => /^KYV-[0-9]{6}-[0-9]{4}$/.test(x.number) && x.phone.length >= 7);
   if (!asked.length) return res.status(400).json({ error: 'bad-order' });
   try {
-    const me = await caller(req);
-    if (!me) return res.status(401).json({ error: 'sign-in' });
+    const guest = !req.headers.authorization;
+    const me = guest ? null : await caller(req);
+    if (!guest && !me) return res.status(401).json({ error: 'sign-in' });
     const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
-    if (tooMany(`u:${me.uid}`, asked.length) || tooMany(`i:${ip}`, asked.length)) return res.status(429).json({ error: 'too-fast' });
+    const keys = [`i:${ip}`, ...(me ? [`u:${me.uid}`] : [])];
+    if (keys.some((k) => tooMany(k, asked.length))) return res.status(429).json({ error: 'too-fast' });
     const results = [];
     for (const { number, phone } of asked) {
       const o = await getOrder(number);
       if (!o || lastTen((o.customer || {}).phone) !== phone) { results.push({ number, ok: false }); continue; }
+      if (guest) { results.push({ number, ok: true, linked: false, order: view(o) }); continue; }
       if (!o.uid) { await putOnAccount(number, me); results.push({ number, ok: true, linked: true, order: view(o) }); continue; }
       results.push({ number, ok: true, linked: o.uid === me.uid, order: view(o) });
     }
+    keys.forEach((k) => giveBack(k, results.filter((x) => x.ok).length));
     return res.status(200).json({ results });
   } catch (e) {
     console.error('my-order', e);
