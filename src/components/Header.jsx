@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShoppingBag, Search, User, Menu, Sun, Moon, Truck } from 'lucide-react';
+import { ShoppingBag, Search, User, Menu, Sun, Moon } from 'lucide-react';
 import DorziMark from './DorziMark';
 import { CURRENCIES } from '../data/currencies';
 
@@ -47,6 +47,13 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
                   a shop with its own logo shows only that logo (no Dorzi mark) */}
               {shopBrand && shopBrand.logo && <img src={shopBrand.logo} alt="" className="h-9 w-9 sm:h-11 sm:w-11 rounded object-cover border border-gray-300/40" />}
               {!(shopBrand && shopBrand.logo) && <DorziMark dark={isDarkMode} icon={!!(shopBrand && shopBrand.wordmark)} title="Dorzi logo" className={`${shopBrand && shopBrand.wordmark ? 'h-7 sm:h-9' : 'h-10 min-[400px]:h-11 sm:h-14'} w-auto shrink-0`} />}
+              {/* phones: the Bangla name next to the logo, like the footer (not on a shop's own brand; too narrow under 350px) */}
+              {!(shopBrand && (shopBrand.wordmark || shopBrand.logo)) && (
+                <span className={`hidden min-[350px]:flex md:hidden items-center gap-1 whitespace-nowrap leading-none ${isDarkMode ? 'text-[#D4AF37]' : 'text-black'}`}>
+                  <span className="text-[26px] font-black leading-none" aria-hidden="true">&middot;</span>
+                  <span className="text-[21px] font-normal" lang="bn">দর্জি</span>
+                </span>
+              )}
               {shopBrand && (shopBrand.wordmark || shopBrand.logo) ? (
                 <div className="flex flex-col items-start min-w-0">
                   <span className="text-lg sm:text-2xl font-serif font-bold tracking-wide truncate max-w-[9rem] sm:max-w-[16rem]" style={{ color: shopBrand.color }}>{shopBrand.name}</span>
@@ -91,14 +98,6 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
               {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
-            <button
-              onClick={() => setCurrentView('tracking')}
-              className={`transition p-1 hidden md:flex items-center gap-1 ${isDarkMode ? 'text-gray-300 hover:text-[#D4AF37]' : 'text-gray-700 hover:text-[#D4AF37]'}`}
-              title="Order Tracking"
-            >
-              <Truck size={18} /><span className="hidden lg:inline text-xs font-semibold">Order Tracking</span>
-            </button>
-
             <button 
               onClick={() => setCurrentView('shop')}
               className={`transition p-1 ${isDarkMode ? 'text-gray-300 hover:text-[#D4AF37]' : 'text-gray-700 hover:text-[#D4AF37]'}`}
@@ -129,7 +128,6 @@ export default function Header({ shopBrand = null, onStartSelling, sellLabel = '
                       <button onClick={() => go(onSignIn)} className={itemCls}>Sign In</button>
                     )}
                     <button onClick={() => go(() => goAccount('orders'))} className={itemCls}>My Orders</button>
-                    <button onClick={() => go(() => setCurrentView('tracking'))} className={itemCls}>Order Tracking</button>
                     <button onClick={() => go(() => goAccount('settings'))} className={itemCls}>My Account Settings</button>
                     <button onClick={() => go(() => goAccount('wallet'))} className={itemCls}>My Wallet</button>
                     <button onClick={() => go(() => goAccount('saved'))} className={itemCls}>My Saved Items</button>

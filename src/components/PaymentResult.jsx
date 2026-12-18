@@ -4,7 +4,7 @@ import { startOnlinePayment } from '../payment';
 import { WHATSAPP_NUMBER, toBanglaDigits, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, manualBkash, isBkashTrxId } from '../data/shopConfig';
 
 // Shown when the customer comes back from the SSLCommerz payment page (?pay=ok|fail|cancel|check&order=...)
-export default function PaymentResult({ result, isDarkMode, setCurrentView, storeSettings = null }) {
+export default function PaymentResult({ onMyOrders, result, isDarkMode, setCurrentView, storeSettings = null }) {
   const { status, order, kind, amount } = result || {};
   const adv = kind === 'advance';
   const [busy, setBusy] = useState(false);
@@ -101,7 +101,7 @@ export default function PaymentResult({ result, isDarkMode, setCurrentView, stor
               </button>
             )}
             {order && (
-              <button type="button" onClick={() => setCurrentView('tracking')} className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg hover:-translate-y-0.5 transition ${ok ? 'text-black shadow-lg shadow-[#D4AF37]/25 hover:shadow-xl' : 'border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10'}`} style={ok ? { background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' } : undefined}>
+              <button type="button" onClick={onMyOrders} className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 text-center text-xs font-bold px-5 sm:px-7 py-3.5 tracking-widest uppercase rounded-lg hover:-translate-y-0.5 transition ${ok ? 'text-black shadow-lg shadow-[#D4AF37]/25 hover:shadow-xl' : 'border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10'}`} style={ok ? { background: 'linear-gradient(135deg,#f3dc8b,#D4AF37 55%,#b8932a)' } : undefined}>
                 <Truck size={16} /> Track Order
               </button>
             )}

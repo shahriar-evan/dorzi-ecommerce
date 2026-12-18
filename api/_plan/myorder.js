@@ -1,4 +1,4 @@
-// Orders placed without signing in, put on the customer's account later (My Orders + Order Tracking).
+// Orders placed without signing in, put on the customer's account later (My Orders).
 //   POST /api/plan?action=my-order  body { orders: [{ number, phone }] } (≤ 10)
 //     → { results: [{ number, ok, linked, order? }] }
 // Signed in (Firebase ID token): guest orders are linked as below. Not signed in (no Authorization header): only the short
