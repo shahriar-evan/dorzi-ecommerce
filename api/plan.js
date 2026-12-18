@@ -17,6 +17,7 @@
 //   POST /api/plan?action=media-upload team: upload token for a product's extra photo / video (Vercel Blob, media kit)
 //   POST /api/plan?action=media-delete team: delete one media kit file
 //   POST /api/plan?action=lead        public: save an incomplete order (phone + picked products) for the team (CRM)
+//   POST /api/plan?action=my-order    signed in: put an order placed without sign-in on my account (code + phone)
 //   POST /api/plan?action=courier-check team: courier delivery / return history of a phone number (CRM, FraudBD)
 //   POST /api/plan?action=bkash-sms   the Owner's phone forwards bKash "You have received" SMS (key in BKASH_SMS_KEY)
 //   POST /api/plan?action=bkash-check public: is this Send Money TrxID received, unused and enough? (checkout)
@@ -40,12 +41,13 @@ import catalog from './_plan/catalog.js';
 import { mediaUpload, mediaDelete } from './_plan/media.js';
 import courierCheck from './_plan/courier.js';
 import lead from './_plan/lead.js';
+import myOrder from './_plan/myorder.js';
 import { bkashSms, bkashCheck } from './_plan/bkashsms.js';
 
 // 300 s: a Premium (high quality) Shop the Look picture can take 1-3 minutes (Vercel fluid compute allows up to 300 s)
 export const config = { maxDuration: 300 };
 
-const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, page, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead, 'bkash-sms': bkashSms, 'bkash-check': bkashCheck };
+const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, page, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead, 'my-order': myOrder, 'bkash-sms': bkashSms, 'bkash-check': bkashCheck };
 
 export default async function handler(req, res) {
   const action = String((req.query && req.query.action) || '');

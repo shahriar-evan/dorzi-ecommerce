@@ -15,6 +15,7 @@ import { shopPriceClamp, shopOldPrice, productInCollection, WHATSAPP_NUMBER } fr
 import { serverTimestamp } from 'firebase/firestore';
 import { readSendMoneyDraft, clearSendMoneyDraft } from './data/sendMoneyDraft';
 import { placeOrder, watchOrders, cancelMyOrder } from './orders';
+import { rememberGuestOrder, linkGuestOrders } from './guestOrders';
 import { watchProfile, saveProfile, watchMyOrders, saveCartSummary } from './customerData';
 import { ensureSubscribed } from './subscribers';
 import PushPrompt from './components/PushPrompt';
@@ -718,6 +719,8 @@ export default function App() {
     setProfileReady(false);
     const stopProfile = watchProfile(customerUid, (p) => { setProfile(p); setProfileReady(true); });
     const stopOrders = watchMyOrders(customerUid, setMyOrders, (err) => console.error('Could not load your orders:', err));
+    // orders placed on this device before signing in join the account (watchMyOrders then shows them by itself)
+    linkGuestOrders().catch((err) => console.warn('Guest orders not linked yet:', err.message));
     return () => { stopProfile(); stopOrders(); };
   }, [customerUid]);
 
@@ -1100,6 +1103,7 @@ export default function App() {
     setPlacingOrder(true);
     try {
       const { orderNumber } = await placeOrder(order);
+      if (!order.uid) rememberGuestOrder(orderNumber, phone); // joins My Orders after a later sign-in
       // an order from a shop link: email its owner (Premium "Order email notification"; the server checks the plan,
       // sends once and never includes the customer's details). Best effort, never blocks the order.
       if (order.shop) { try { fetch('/api/shop-request-notify?action=order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderNumber }) }).catch(() => {}); } catch (e) { /* ignore */ } }
@@ -1962,7 +1966,7 @@ export default function App() {
           return async () => { if (await deleteProduct(own.id)) goBack(); };
         })()} />}
 
-      {currentView === 'tracking' && <OrderTracking customerUser={customerUser} onSignIn={handleCustomerSignIn} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
+      {currentView === 'tracking' && <OrderTracking customerUser={customerUser} myOrders={myOrders} onSignIn={handleCustomerSignIn} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
       {currentView === 'pricing' && (
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={choosePlan} busy={pricingBusy} signedIn={!!customerUser} />
