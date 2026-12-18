@@ -204,8 +204,11 @@ export default function AccountView({
         <div className="space-y-4">
           {myOrders.length === 0 && (
             <div className={card}>
-              <p className="text-sm text-gray-500">No orders yet. Orders you place while signed in will show up here.</p>
-              <button onClick={() => setCurrentView('shop')} className="mt-4 bg-[#D4AF37] text-black font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest">Start shopping</button>
+              <p className="text-sm text-gray-500">No orders yet. Ordered without signing in? Add it with the order code and your phone number. (লগইন ছাড়া অর্ডার করে থাকলে অর্ডার কোড ও ফোন নম্বর দিন)</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button onClick={() => setCurrentView('tracking')} className="bg-[#D4AF37] text-black font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest">Find my order</button>
+                <button onClick={() => setCurrentView('shop')} className="border border-[#D4AF37] text-[#D4AF37] font-bold px-6 py-2.5 rounded text-xs uppercase tracking-widest">Start shopping</button>
+              </div>
             </div>
           )}
           {cancelMsg && <p className="text-xs p-3 rounded border border-red-500/40 text-red-500 bg-red-500/10">{cancelMsg}</p>}

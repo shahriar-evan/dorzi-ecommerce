@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Truck, Search, User, Check } from 'lucide-react';
-import { claimOrder, loadTrackedOrders } from '../orders';
+import { trackOrder } from '../guestOrders';
 import { formatDateTime } from '../utils/dates';
 
 const STEPS = ['Pending', 'Processing', 'Shipped', 'Delivered'];
@@ -27,25 +27,20 @@ function Timeline({ status, isDarkMode }) {
   );
 }
 
-export default function OrderTracking({ customerUser, onSignIn, formatPrice, isDarkMode, setCurrentView }) {
+export default function OrderTracking({ customerUser, myOrders = [], onSignIn, formatPrice, isDarkMode, setCurrentView }) {
   const [code, setCode] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [orders, setOrders] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const [openId, setOpenId] = useState('');
+  const [found, setFound] = useState([]); // tracked by code + phone (an order of another account is only shown here)
+  const [openId, setOpenId] = useState(null); // null = the first order is open
+  const mine = new Set(myOrders.map((o) => o.id));
+  const tracked = found.filter((o) => !mine.has(o.id));
+  const orders = [...tracked, ...myOrders];
+  const shownId = openId === null && orders[0] ? orders[0].id : openId;
 
   const card = `rounded-lg border p-5 ${isDarkMode ? 'bg-[#161616] border-gray-800' : 'bg-white border-gray-200 shadow-sm'}`;
   const input = `w-full border rounded px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37] ${isDarkMode ? 'bg-[#0f0f0f] border-gray-700' : 'bg-white border-gray-300'}`;
-
-  const uid = customerUser ? customerUser.uid : '';
-  useEffect(() => {
-    if (!customerUser) { setOrders([]); setLoaded(false); return; }
-    let live = true;
-    loadTrackedOrders(customerUser).then((list) => { if (live) { setOrders(list); setLoaded(true); if (list[0]) setOpenId(list[0].id); } }).catch(() => live && setLoaded(true));
-    return () => { live = false; };
-  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!customerUser) {
     return (
@@ -64,16 +59,15 @@ export default function OrderTracking({ customerUser, onSignIn, formatPrice, isD
     setError('');
     setBusy(true);
     try {
-      const o = await claimOrder(customerUser, code, phone);
-      if (!o) { setError('Order not found.'); }
-      else {
-        setOrders((prev) => [o, ...prev.filter((x) => x.id !== o.id)]);
-        setOpenId(o.id); setCode(''); setPhone('');
-      }
+      const { order } = await trackOrder(code, phone);
+      setFound((prev) => [order, ...prev.filter((x) => x.id !== order.id)]);
+      setOpenId(order.id); setCode(''); setPhone('');
     } catch (err) {
       const m = err && err.message;
       setError(m === 'bad-code' ? 'Tracking code looks like KYV-261030-1234 (ট্র্যাকিং কোড ঠিক নয়).'
         : m === 'bad-phone' ? 'Enter the phone number used on the order (অর্ডারের ফোন নম্বর দিন).'
+        : m === 'too-fast' ? 'Too many tries. Please wait 10 minutes and try again. (১০ মিনিট পর আবার চেষ্টা করুন)'
+        : m !== 'no-match' ? 'Could not check right now. Please try again. (আবার চেষ্টা করুন)'
         : 'Tracking code and phone number do not match. Please check and try again. (কোড বা ফোন নম্বর মিলছে না)');
     }
     setBusy(false);
@@ -92,18 +86,18 @@ export default function OrderTracking({ customerUser, onSignIn, formatPrice, isD
         {error && <p className="mt-3 text-xs p-3 rounded border border-red-500/40 text-red-500 bg-red-500/10">{error}</p>}
       </div>
 
-      {loaded && orders.length === 0 && <p className="text-sm text-gray-500 text-center"><User size={14} className="inline mr-1" />No tracked orders yet.</p>}
+      {orders.length === 0 && <p className="text-sm text-gray-500 text-center"><User size={14} className="inline mr-1" />No orders yet.</p>}
 
       {orders.map((o) => (
         <div key={o.id} className={card}>
-          <button type="button" onClick={() => setOpenId(openId === o.id ? '' : o.id)} className="w-full flex flex-wrap items-center justify-between gap-2 text-left">
+          <button type="button" onClick={() => setOpenId(shownId === o.id ? '' : o.id)} className="w-full flex flex-wrap items-center justify-between gap-2 text-left">
             <div>
               <p className="font-bold text-sm">{o.orderNumber}</p>
               <p className="text-xs text-gray-500">{formatDateTime(o.createdAt)}</p>
             </div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#D4AF37]">{o.status}</span>
           </button>
-          {openId === o.id && (
+          {shownId === o.id && (
             <div className="mt-5 space-y-4">
               <Timeline status={o.status} isDarkMode={isDarkMode} />
               <ul className="text-xs space-y-1 pt-2">
