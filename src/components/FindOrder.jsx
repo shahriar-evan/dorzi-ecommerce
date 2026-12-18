@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import { trackOrder } from '../guestOrders';
 
 // Order code + phone → the order (and, when it was placed without signing in, it joins My Orders).
-// Used in Order Tracking and in My Account → My Orders.
+// Used in My Account → My Orders (signed in and signed out).
 export default function FindOrder({ onFound, phone: startPhone = '', isDarkMode }) {
   const [code, setCode] = useState('');
   const [phone, setPhone] = useState(startPhone);

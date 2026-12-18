@@ -11,7 +11,7 @@ import { pushSupported, pushPermission, enablePush, disablePush, myPushOn } from
 import { ReviewForm } from './Reviews';
 import FindOrder from './FindOrder';
 import { loadDeviceOrders } from '../guestOrders';
-import { Timeline } from './OrderTracking';
+import OrderTimeline from './OrderTimeline';
 import { sizeFree } from '../data/catalog';
 import { WHATSAPP_NUMBER, toBanglaDigits } from '../data/shopConfig';
 import { watchMyReviews, reviewId } from '../reviews';
@@ -169,7 +169,7 @@ export default function AccountView({
         ))}
       </ul>
       {isOpen(o) && (<>
-      <div className="mt-3 pt-5 border-t"><Timeline status={o.status} isDarkMode={isDarkMode} /></div>
+      <div className="mt-3 pt-5 border-t"><OrderTimeline status={o.status} isDarkMode={isDarkMode} /></div>
       {o.status === 'Delivered' && !o.returned && (
         <ul className="mt-4 text-xs space-y-2">
           {(o.items || []).slice(0, 30).map((it, i) => (

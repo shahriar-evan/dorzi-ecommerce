@@ -83,7 +83,6 @@ const OrderSuccess = lazy(() => import('./components/OrderSuccess'));
 const ChatWidget = lazy(() => import('./components/ChatWidget'));
 const AccountView = lazy(() => import('./components/AccountView'));
 const SellPricing = lazy(() => import('./components/SellPricing'));
-const OrderTracking = lazy(() => import('./components/OrderTracking'));
 const PaymentResult = lazy(() => import('./components/PaymentResult'));
 const PageLoading = () => <div className="flex-1 min-h-[50vh] flex items-center justify-center text-sm text-gray-500">Loading...</div>;
 
@@ -1971,7 +1970,6 @@ export default function App() {
           return async () => { if (await deleteProduct(own.id)) goBack(); };
         })()} />}
 
-      {currentView === 'tracking' && <OrderTracking customerUser={customerUser} myOrders={myOrders} onSignIn={handleCustomerSignIn} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
       {currentView === 'pricing' && (
         <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <SellPricing formatPrice={formatPrice} isDarkMode={isDarkMode} onChoose={choosePlan} busy={pricingBusy} signedIn={!!customerUser} />
@@ -1985,7 +1983,7 @@ export default function App() {
 
       {/* ORDER CONFIRMATION */}
       {['privacy', 'terms', 'refund'].includes(currentView) && <PolicyPages page={currentView} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
-      {currentView === 'payment-result' && payResult && <PaymentResult result={payResult} isDarkMode={isDarkMode} setCurrentView={setCurrentView} storeSettings={storeSettings} />}
+      {currentView === 'payment-result' && payResult && <PaymentResult onMyOrders={() => goAccount('orders')} result={payResult} isDarkMode={isDarkMode} setCurrentView={setCurrentView} storeSettings={storeSettings} />}
       {currentView === 'order-success' && <OrderSuccess payNotice={payNotice} order={orderCompleteData} formatPrice={formatPrice} isDarkMode={isDarkMode} setCurrentView={setCurrentView} />}
 
       {/* ADMIN PORTAL VIEW (GOOGLE SIGN-IN, WHITELISTED EMAILS ONLY) */}
