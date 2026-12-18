@@ -328,7 +328,9 @@ export default function App() {
   // /?sell=1 opens the shop plans page (sent here from the Facebook / Instagram app browser to sign in with Google)
   const [sellLink] = useState(() => { try { return new URLSearchParams(window.location.search).get('sell') === '1'; } catch (e) { return false; } });
   // back from the bKash app with the Send Money box open (page reloaded): open the checkout again
-  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : readSendMoneyDraft() ? 'checkout' : 'home');
+  // ?view=terms|privacy|refund opens that policy page (links from the landing page's order box open it in a new tab)
+  const [policyLink] = useState(() => { try { const v = new URLSearchParams(window.location.search).get('view'); return ['terms', 'privacy', 'refund'].includes(v) ? v : ''; } catch (e) { return ''; } });
+  const [currentView, setCurrentView] = useState(payResult ? 'payment-result' : isAdminPath ? 'admin' : sellLink ? 'pricing' : policyLink || (readSendMoneyDraft() ? 'checkout' : 'home'));
   // ?gsi=1: sent from the app browser's "Sign in with Google": go straight to Google (it comes back to this page,
   // so ?sell=1 stays until then and the plans page opens again, signed in)
   const [gsiLink] = useState(cameForGoogle);
@@ -970,6 +972,8 @@ export default function App() {
     if (!readSendMoneyDraft()) setCheckoutForm((f) => ({ ...f, district: '', upazila: '', area: '', deliveryArea: '' }));
   }, [currentView]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // landing page "Pay" (see onOrder): once the cart and the checkout form are set, run the normal checkout submit
+  const [landingPay, setLandingPay] = useState(null);
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
     if (placingOrder || cart.length === 0) return;
@@ -1125,6 +1129,14 @@ export default function App() {
     }
     setPlacingOrder(false);
   };
+  useEffect(() => {
+    if (!landingPay || currentView !== 'checkout' || placingOrder) return;
+    if (Date.now() - landingPay.at > 15000) { setLandingPay(null); return; } // only right after the landing page's Pay
+    if (!cart.some((i) => i.landing === landingPay.slug)) return;
+    const via = landingPay.payVia;
+    setLandingPay(null);
+    handleCheckoutSubmit({ preventDefault() {}, nativeEvent: { submitter: { value: via } } });
+  }, [landingPay, currentView, cart, checkoutForm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Google Sign-In Handler (only owners and team members with access ON can log in)
   const handleGoogleSignIn = async () => {
@@ -1756,12 +1768,21 @@ export default function App() {
           isStaff={isAdminLoggedIn}
           more={lpMore} onOpenProduct={(x) => { leaveLanding(); setSelectedProduct(x); setCurrentView('product-detail'); }}
           onHome={() => { setLandingOpen(false); setCurrentView('home'); try { window.history.replaceState(window.history.state, '', landingPath.handle ? `/${landingPath.handle}` : '/'); } catch (e) { /* ignore */ } }}
-          onOrder={({ color, size, qty, price, basePrice, form }) => {
+          onOrder={({ color, size, qty, price, basePrice, form, payVia, paymentMethod, agree }) => {
             // the place picked on the landing page is kept when the checkout opens (keepPlaceRef skips the reset once)
             keepPlaceRef.current = true;
             setCheckoutForm((f) => ({ ...f, fullName: form.name || f.fullName, phone: form.phone || f.phone, address: form.address || f.address,
-              district: form.district || '', upazila: form.upazila || '', area: form.area || '', deliveryArea: form.deliveryArea || '' }));
+              district: form.district || '', upazila: form.upazila || '', area: form.area || '', deliveryArea: form.deliveryArea || '',
+              ...(paymentMethod ? { paymentMethod } : {}), agree: !!agree }));
             setLandingOpen(false);
+            // paid from the landing page itself (Evan 18 Dec 2026): when the cart holds nothing else, the order is placed
+            // and the payment page opens at once (same handleCheckoutSubmit as the checkout); otherwise the checkout shows
+            // the whole cart first. A line of this landing page already in the cart is replaced, not added to.
+            const slug = landingDoc.slug;
+            if (payVia && payVia !== 'checkout' && agree && !visitorLocked && cart.every((i) => i.landing === slug)) {
+              setCart((c) => c.filter((i) => i.landing !== slug));
+              setLandingPay({ payVia, slug, at: Date.now() });
+            }
             addToCart(lpProduct, color || undefined, size || undefined, qty || 1, true, null, { slug: landingDoc.slug, price, basePrice, endsAt: Number(landingDoc.endsAt) || 0 });
             window.scrollTo(0, 0);
           }} />
