@@ -350,11 +350,13 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
             {err && <p className="text-red-600 text-sm font-semibold">{err}</p>}
             {ONLINE_PAY_ON ? (
               <div className="grid gap-2">
-                <button type="submit" value="bkash" className="w-full py-4 rounded-xl bg-[#E2136E] text-white font-bold text-lg shadow-lg active:scale-[.98] transition">
-                  {MFS_LABEL} দিয়ে পেমেন্ট করুন{payNow > 0 ? ` · ${taka(payNow)}` : ''}
+                <button type="submit" value="bkash" className="w-full py-4 rounded-xl bg-[#E2136E] text-white font-bold text-base sm:text-lg tracking-wide shadow-lg hover:opacity-90 active:scale-[.98] transition">
+                  Pay with {MFS_LABEL} (Online){payNow > 0 ? ` ${taka(payNow)}` : ''}
                 </button>
-                {showCard && <Btn type="submit" value="card" className="w-full py-3.5 text-base">কার্ডে পেমেন্ট করুন{deliveryArea ? ` · ${taka(payNow + cardFee)}` : ''}</Btn>}
-                {manualOn && <button type="button" onClick={() => submit(null, 'checkout')} className="text-sm font-semibold text-[#E2136E] underline">বিকাশে Send Money করে দিতে চান? এখানে চাপুন →</button>}
+                {manualOn && <button type="button" onClick={() => submit(null, 'checkout')} className="w-full py-3.5 rounded-xl border-2 border-[#E2136E] text-[#E2136E] font-bold text-sm sm:text-base tracking-wide hover:bg-[#E2136E]/10 active:scale-[.98] transition">
+                  Send Money to {MFS_LABEL}{payNow > 0 ? ` ${taka(payNow)}` : ''} <span className="font-normal text-xs">(সেন্ড মানি)</span>
+                </button>}
+                {showCard && <Btn type="submit" value="card" className="w-full py-3.5 text-base">Pay with Card{deliveryArea ? ` ${taka(payNow + cardFee)}` : ''}</Btn>}
               </div>
             ) : (
               <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন{deliveryArea ? ` · ${taka(total)}` : ''}</Btn>
