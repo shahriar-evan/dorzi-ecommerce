@@ -10,7 +10,8 @@ import DorziMark from './DorziMark';
 import SearchSelect from './SearchSelect';
 import { DISTRICT_BN, DISTRICT_OLD } from '../data/bdDistrictBn';
 import { totalStock, productColors, imageFor, stockFor, stockForColor, hasSizeStock, sizeFree } from '../data/catalog';
-import { deliveryFee, deliveryAreaFor, WHATSAPP_NUMBER } from '../data/shopConfig';
+import { deliveryFee, deliveryAreaFor, WHATSAPP_NUMBER, ONLINE_PAY_ON, PAY_PROVIDER, CARD_PAY_ON, MFS_LABEL, manualBkash } from '../data/shopConfig';
+import { cardAllowed, cardFeeFor, CARD_FEE_PCT } from '../data/cardFee';
 import { LANDING_ACCENTS, landingOfferOn } from '../landingPages';
 
 const taka = (n) => `৳${Math.round(n).toLocaleString('en-IN')}`;
@@ -68,6 +69,9 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
     value: d.n, label: d.n, sub: DISTRICT_BN[d.n] || '', keys: [DISTRICT_BN[d.n] || '', ...(DISTRICT_OLD[d.n] || [])],
   })), [places]);
   const [err, setErr] = useState('');
+  // pay right here (Evan 18 Dec 2026): Cash on Delivery (delivery charge now) or Online Payment (everything now)
+  const [payMethod, setPayMethod] = useState('Cash on Delivery');
+  const [agree, setAgree] = useState(false);
   const formRef = useRef(null);
   const photos = useMemo(() => {
     if (!p) return [];
@@ -108,27 +112,40 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
   const districtObj = places.find((d) => d.n === form.district);
   const upazilaObj = districtObj && districtObj.u.find((u) => u.n === form.upazila);
   const deliveryArea = deliveryAreaFor(form.district, form.upazila, !!(upazilaObj && upazilaObj.m));
-  const ship = deliveryFee(deliveryArea, 'Cash on Delivery', subtotal, storeSettings);
+  const ship = deliveryFee(deliveryArea, payMethod, subtotal, storeSettings);
+  const total = subtotal + ship;
+  const online = ONLINE_PAY_ON && payMethod === 'Online Payment';
+  // what is paid now: Online Payment = everything, Cash on Delivery = the delivery charge (same as the checkout)
+  const payNow = !ONLINE_PAY_ON ? 0 : online ? total : (deliveryArea ? ship : 0);
+  const spCard = PAY_PROVIDER === 'shadhinpay';
+  const showCard = ONLINE_PAY_ON && CARD_PAY_ON && (!spCard || (online && (!deliveryArea || cardAllowed(payNow))));
+  const cardFee = spCard && showCard && deliveryArea ? cardFeeFor(payNow) : 0;
+  const manualOn = ONLINE_PAY_ON && !!manualBkash(storeSettings);
   const points = (landing.points && landing.points.length ? landing.points : pointsFromDescription(p.description));
   const headline = landing.headline || p.name;
 
   const box = 'w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base outline-none focus:border-gray-500 bg-white';
   const goForm = () => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const submit = (e) => {
-    e.preventDefault();
+  // +8801XXXXXXXXX / 8801XXXXXXXXX / 01XXXXXXXXX all work (Evan 18 Dec 2026)
+  const phoneDigits = form.phone.replace(/\D/g, '').replace(/^88(?=01)/, '');
+  const submit = (e, how) => {
+    if (e && e.preventDefault) e.preventDefault();
+    // which button: 'bkash' | 'card' | 'any' (Place Order) | 'checkout' (Send Money: finish on the checkout page)
+    const payVia = how || (e && e.nativeEvent && e.nativeEvent.submitter && e.nativeEvent.submitter.value) || 'any';
     if (!noSize && !pickedSize) { setErr('সাইজ বেছে নিন (উপরে)'); return; }
     if (form.name.trim().length < 2) { setErr('আপনার নাম লিখুন'); return; }
-    if (!/^01[3-9]\d{8}$/.test(form.phone.replace(/\D/g, ''))) { setErr('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); return; }
+    if (!/^01[3-9]\d{8}$/.test(phoneDigits)) { setErr('সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)'); return; }
     if (!form.district) { setErr('জেলা বাছাই করুন'); return; }
     if (!form.upazila) { setErr('থানা / উপজেলা বাছাই করুন'); return; }
     if (!form.area.trim()) { setErr('এলাকা / ইউনিয়ন বাছাই করুন'); return; }
     if (form.address.trim().length < 5) { setErr('বাসা / রোড / গ্রামের নাম লিখুন'); return; }
+    if (payVia !== 'checkout' && !agree) { setErr('Terms & Conditions-এ টিক দিন'); return; }
     setErr('');
-    onOrder({ color: col, size: pickedSize, qty, price: pr.price, basePrice: pr.basePrice, form: { name: form.name.trim(), phone: form.phone.replace(/\D/g, ''), address: form.address.trim(), district: form.district, upazila: form.upazila, area: form.area.trim(), deliveryArea } });
+    onOrder({ color: col, size: pickedSize, qty, price: pr.price, basePrice: pr.basePrice, payVia, paymentMethod: ONLINE_PAY_ON ? payMethod : 'Cash on Delivery', agree: payVia !== 'checkout' && agree, form: { name: form.name.trim(), phone: phoneDigits, address: form.address.trim(), district: form.district, upazila: form.upazila, area: form.area.trim(), deliveryArea } });
   };
 
-  const Btn = ({ children, onClick, className = '', type = 'button' }) => (
-    <button type={type} onClick={onClick} style={{ background: A.bg, color: A.text }} className={`font-bold rounded-xl shadow-lg active:scale-[.98] transition ${className}`}>{children}</button>
+  const Btn = ({ children, onClick, className = '', type = 'button', value }) => (
+    <button type={type} value={value} onClick={onClick} style={{ background: A.bg, color: A.text }} className={`font-bold rounded-xl shadow-lg active:scale-[.98] transition ${className}`}>{children}</button>
   );
 
   return (
@@ -313,8 +330,38 @@ export default function LandingPage({ siteChrome = false, loading, landing, prod
               <textarea required rows={2} maxLength={250} autoComplete="street-address" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} placeholder="বাসা নম্বর, রোড নম্বর, গ্রাম, কাছের পরিচিত জায়গা" className={box} />
             </label>
             {err && <p className="text-red-600 text-sm font-semibold">{err}</p>}
-            <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন{deliveryArea ? ` · ${taka(subtotal + ship)}` : ''}</Btn>
-            <p className="text-xs text-gray-500">ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ আগে বিকাশে দিতে হবে, বাকি টাকা পণ্য হাতে পেয়ে।</p>
+            {ONLINE_PAY_ON && (
+              <div className="pt-1">
+                <span className="block text-sm font-semibold mb-1">পেমেন্ট পদ্ধতি <span className="text-red-500">*</span></span>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {[['Cash on Delivery', 'ক্যাশ অন ডেলিভারি', 'ডেলিভারি চার্জ এখন, বাকি টাকা পণ্য হাতে পেয়ে'], ['Online Payment', 'অনলাইন পেমেন্ট', 'পুরো টাকা এখনই']].map(([m, t, d]) => (
+                    <label key={m} className={`flex items-start gap-2 rounded-xl border-2 p-3 cursor-pointer ${payMethod === m ? '' : 'border-gray-200'}`} style={payMethod === m ? { borderColor: A.bg, background: A.soft } : {}}>
+                      <input type="radio" name="lpPay" checked={payMethod === m} onChange={() => setPayMethod(m)} className="mt-1 accent-[#D4AF37]" />
+                      <span className="text-sm leading-tight"><span className="block font-bold">{t}</span><span className="text-xs text-gray-600">{d}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="flex items-start gap-2 text-xs cursor-pointer">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-[#D4AF37]" />
+              <span>আমি <a href="/?view=terms" target="_blank" rel="noreferrer" className="font-bold underline">Terms &amp; Conditions</a>, <a href="/?view=privacy" target="_blank" rel="noreferrer" className="font-bold underline">Privacy Policy</a> ও <a href="/?view=refund" target="_blank" rel="noreferrer" className="font-bold underline">Return &amp; Refund Policy</a> মেনে নিচ্ছি</span>
+            </label>
+            {err && <p className="text-red-600 text-sm font-semibold">{err}</p>}
+            {ONLINE_PAY_ON ? (
+              <div className="grid gap-2">
+                <button type="submit" value="bkash" className="w-full py-4 rounded-xl bg-[#E2136E] text-white font-bold text-lg shadow-lg active:scale-[.98] transition">
+                  {MFS_LABEL} দিয়ে পেমেন্ট করুন{payNow > 0 ? ` · ${taka(payNow)}` : ''}
+                </button>
+                {showCard && <Btn type="submit" value="card" className="w-full py-3.5 text-base">কার্ডে পেমেন্ট করুন{deliveryArea ? ` · ${taka(payNow + cardFee)}` : ''}</Btn>}
+                {manualOn && <button type="button" onClick={() => submit(null, 'checkout')} className="text-sm font-semibold text-[#E2136E] underline">বিকাশে Send Money করে দিতে চান? এখানে চাপুন →</button>}
+              </div>
+            ) : (
+              <Btn type="submit" className="w-full py-4 text-lg">অর্ডার কনফার্ম করুন{deliveryArea ? ` · ${taka(total)}` : ''}</Btn>
+            )}
+            <p className="text-xs text-gray-500">{!ONLINE_PAY_ON ? 'পণ্য হাতে পেয়ে টাকা দিবেন।'
+              : online ? `পুরো ${deliveryArea ? taka(total) : 'টাকা'} এখনই ${MFS_LABEL}-এ (নম্বর → OTP → PIN) দিবেন।${showCard ? ` কার্ডে দিলে ${CARD_FEE_PCT}% কার্ড চার্জ যোগ হবে।` : ''}`
+              : `ক্যাশ অন ডেলিভারিতে ডেলিভারি চার্জ${deliveryArea && ship ? ` ${taka(ship)}` : ''} এখন ${MFS_LABEL}-এ দিবেন, বাকি ${deliveryArea ? taka(total - ship) : 'টাকা'} পণ্য হাতে পেয়ে।`}</p>
           </form>
 
           <div style={{ background: A.soft }} className="rounded-xl p-5 h-fit">
