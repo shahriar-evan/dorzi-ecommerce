@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import supplierTestServer from './scripts/supplierTestServer.js'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), supplierTestServer()],
   build: {
     rollupOptions: {
       output: {

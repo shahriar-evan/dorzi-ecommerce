@@ -1077,11 +1077,13 @@ service cloud.firestore {
       // Not free: the area charge, plus the extra-per-item amount a whole number of times (the number of items
       // cannot be checked here, so the rule only allows the right steps: base, base + extra, base + 2 x extra ...)
       // Two suppliers = two parcels (Evan 13 Dec 2026, parcelUnits in src/data/shopConfig.js): twice the area charge + extras.
+      // Three suppliers (dropshipping.com.bd, 20 Dec 2026) = three times.
       function validShipping(net, method, area, shipping) {
+        let base = baseShipping(area);
+        let ex = deliveryCfg('deliveryExtraPerItem', 15);
         return isFreeDelivery(net, method)
           ? shipping == 0
-          : (shipSteps(shipping, baseShipping(area), deliveryCfg('deliveryExtraPerItem', 15))
-             || shipSteps(shipping, baseShipping(area) * 2, deliveryCfg('deliveryExtraPerItem', 15)));
+          : (shipSteps(shipping, base, ex) || shipSteps(shipping, base * 2, ex) || shipSteps(shipping, base * 3, ex));
       }
       function shipSteps(shipping, base, ex) {
         return shipping >= base && shipping <= base + ex * 1000 && (ex == 0 ? shipping == base : (shipping - base) % ex == 0);

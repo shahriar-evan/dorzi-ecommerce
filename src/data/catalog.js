@@ -225,7 +225,7 @@ export const autoSize = (p, color) => {
 // needs two parcels. Supplier here = the product photo's host (public anyway); unknown host = sold.
 export const photoSupplier = (p) => {
   const t = JSON.stringify(p ? [p.image, p.images, p.colorImages] : '');
-  return /selfshop/i.test(t) ? 'SelfShop' : /shop\s*base/i.test(t) ? 'ShopBase BD' : '';
+  return /selfshop/i.test(t) ? 'SelfShop' : /shop\s*base/i.test(t) ? 'ShopBase BD' : /mohasagor/i.test(t) ? 'dropshipping.com.bd' : '';
 };
 export const lookExtraPiece = (p) => !!p && /\b(shoes|watches|wallets)\b/i.test(`${p.gender || ''} ${p.category || ''}`);
 // the ids of a look's items that are sold with it (byId: product id -> product)

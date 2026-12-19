@@ -26,10 +26,11 @@ import SellerDashBannerSettings from './SellerDashBannerSettings';
 import StorePromoCodes from './StorePromoCodes';
 import ShopTheLookPage from './ShopTheLookPage';
 import LandingPagesAdmin from './LandingPagesAdmin';
+import SupplierImport from './SupplierImport';
 import SellerDashLayout from './SellerDashLayout';
 import { AdminDashboard } from './AdminDashboard';
 import AdminCRM from './AdminCRM';
-import { LayoutDashboard, Contact, ShoppingBag, Package, PlusCircle, Boxes, Users, Store, UserCheck, Gem, ShieldCheck, Settings, Palette, ShoppingBasket, Shirt, LayoutTemplate } from 'lucide-react';
+import { LayoutDashboard, Contact, ShoppingBag, Package, PlusCircle, Boxes, Users, Store, UserCheck, Gem, ShieldCheck, Settings, Palette, ShoppingBasket, Shirt, LayoutTemplate, Truck } from 'lucide-react';
 import ThemePicker from './ThemePicker';
 import { watchSiteTheme, saveSiteTheme } from '../themeStore';
 import SellersPanel from './SellersPanel';
@@ -161,7 +162,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
     : stockFilter === 'low' ? products.filter(isLowStock).sort((a, b) => totalStock(a) - totalStock(b))
     : stockFilter === 'none' ? products.filter(isNoStock) : null;
   const searched = stockMatched ? stockMatched : linkIds ? products.filter((p) => linkIds.has(String(p.id)))
-    : psq ? products.filter((p) => [p.name, p.category, p.gender, p.brand, p.id, p.supplierName].some((v) => String(v || '').toLowerCase().includes(psq))) : products;
+    : psq ? products.filter((p) => [p.name, p.category, p.gender, p.brand, p.id, p.supplierName, (productCosts[String(p.id)] || {}).supplierName].some((v) => String(v || '').toLowerCase().includes(psq))) : products;
   // products that wait for an Approve (pending, hidden, colours back in stock) come first; the rest keep their order
   const needsApprove = (p) => (p.status || 'approved') !== 'approved' || backColours(p).length > 0;
   const byAdded = addedFilter ? searched.filter((p) => addedKey(p) === addedFilter) : searched;
@@ -530,6 +531,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
                   { key: 'my-products', label: `My Products (${products.filter((p) => p.addedBy && String(p.addedBy).toLowerCase() === String(loggedInUserEmail || '').toLowerCase()).length})`, icon: Boxes },
                   ...(canManageTeam ? [{ key: 'looks', label: 'Shop the Look', icon: Shirt }] : []),
                   ...(canManageTeam ? [{ key: 'landing', label: 'Landing Pages', icon: LayoutTemplate }] : []),
+                  ...(isOwner && isCloud ? [{ key: 'supplier-import', label: 'Supplier Import', icon: Truck }] : []),
                 ] },
                 { title: 'Team & Shops', items: [
                   { key: 'stats', label: isOwner ? 'Team Stats' : 'My Stats', icon: Users },
@@ -545,6 +547,7 @@ export default function AdminPortal({ adminEditAll = false, adminCanCreateShop =
               ]}>
               {adminTab === 'dashboard' && <AdminDashboard orders={orders} products={products} adminRole={adminRole} adminName={adminName} formatPrice={formatPrice} isDarkMode={isDarkMode} goTab={goTab} canSeeProfit={canSeeSupplier} openStock={(k) => goTab('products', () => { setStockFilter(k); setCatKey(''); setAddedFilter(''); setProductSearch(''); })} />}
               {adminTab === 'looks' && canManageTeam && <ShopTheLookPage products={products} productCosts={productCosts} isDarkMode={isDarkMode} formatPrice={formatPrice} staff={{ email: loggedInUserEmail, name: adminName }} openLookId={openLookId} onLookOpened={onLookOpened} />}
+              {adminTab === 'supplier-import' && isOwner && isCloud && <SupplierImport products={products} productCosts={productCosts} productCommissions={productCommissions} onEdit={startEditProduct} isDarkMode={isDarkMode} staff={{ email: loggedInUserEmail, name: adminName }} onOpenProducts={() => goTab('products')} />}
               {adminTab === 'landing' && canManageTeam && (
                   <LandingPagesAdmin shops={[{ slug: '', link: '', name: 'Dorzi' }]} products={products.filter((p) => (p.status || 'approved') === 'approved')} costs={canSeeSupplier ? productCosts : null} byName={adminName || loggedInUserEmail} isDarkMode={isDarkMode} />
               )}

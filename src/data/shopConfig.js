@@ -65,7 +65,8 @@ export const freeDeliveryApplies = (netTotal, method, settings) => {
 // units = number of items in the cart (all quantities added). The area charge covers the first "deliveryIncludedItems"
 // items (default 2); every item after that adds "deliveryExtraPerItem" (default 15), because the supplier charges extra per item.
 // units may also be a list = items per parcel (parcelUnits): every parcel pays the area charge + its own extras (Evan
-// 13 Dec 2026: SelfShop and ShopBase BD each charge us their own delivery, so two suppliers = two delivery charges).
+// 13 Dec 2026: SelfShop and ShopBase BD each charge us their own delivery, so two suppliers = two delivery charges;
+// 20 Dec 2026: dropshipping.com.bd is the third one, three suppliers = three charges).
 export const deliveryFee = (area, method, netTotal, settings, units = 1) => {
   if (!area) return 0;
   const s = normalizeSettings(settings);

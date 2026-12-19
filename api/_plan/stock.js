@@ -17,10 +17,12 @@
 //   SelfShop  public API api-v1.selfshop.com.bd/api/product-details/<slug> (qty + status, no login)
 //   ShopBase  needs a reseller login: Vercel env SHOPBASE_USERNAME (phone) + SHOPBASE_PASSWORD, set by the Owner.
 //             Without them ShopBase links are skipped (nothing changes for those colours).
+//   dropshipping.com.bd  their API (MOHASAGOR_API_KEY + MOHASAGOR_SECRET_KEY, api/_plan/supplierapi.js), 100 products a request.
 // A link that cannot be read counts as "in stock", so a supplier hiccup never takes products down.
 import { FS, PROJECT, SITE, accessToken, val, quotaMsg } from '../_sslc.js';
 import { ownerEmails, emailOwners } from '../_owners.js';
 import { pushToUid } from './nudges.js';
+import { mohasagorCode, mohasagorStock } from './supplierapi.js';
 import { totalStock } from '../../src/data/catalog.js';
 import { normalizePlans, shopIsPaid, shopPriceClamp } from '../../src/data/priceCheck.js';
 
@@ -83,7 +85,7 @@ function claimsOf(req) {
   try { return { idToken, claims: JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')) }; } catch (e) { return { idToken, claims: {} }; }
 }
 // team entry read with the caller's own token (so the token is real); the fixed Owner has no entry (404 for a valid login)
-async function teamMember(req) {
+export async function teamMember(req) {
   const { idToken, claims } = claimsOf(req);
   const email = String(claims.email || '').toLowerCase();
   if (!email) return null;
@@ -276,9 +278,13 @@ async function runCheck(token, { manual = false } = {}) {
   const startAt = state.cursor ? queue.findIndex((p) => String(p.id) > String(state.cursor)) : 0;
   const todo = startAt < 0 ? [] : queue.slice(startAt);
   const sb = await shopbaseSession().catch(() => null);
+  const codes = [...new Set(todo.flatMap((p) => (JSON.stringify(costById[p.id]).match(/https?:[^"\\]+/g) || []).map(mohasagorCode)).filter(Boolean))];
+  const mohasagor = codes.length ? await mohasagorStock(process.env, codes).catch(() => new Map()) : new Map();
   const memo = new Map();
   const check = (u) => {
     if (memo.has(u)) return memo.get(u);
+    const code = mohasagorCode(u);
+    if (code) return Promise.resolve(mohasagor.has(code) ? mohasagor.get(code) : null);
     const slug = selfshopSlug(u), id = shopbaseId(u);
     const job = (slug ? selfshopInStock(slug) : id && sb ? sb(id) : Promise.resolve(null)).catch(() => null);
     memo.set(u, job);
