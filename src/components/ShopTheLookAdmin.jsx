@@ -71,7 +71,7 @@ const COUPLE_AUTO_POSES = ['walk', 'hug', 'back', 'hands', 'lean', 'laugh', 'twi
 const COUPLE_PIN = { him: { top: { x: 66, y: 33 }, bottom: { x: 66, y: 68 }, shoes: { x: 66, y: 95 } }, her: { dress: { x: 34, y: 60 }, bag: { x: 34, y: 45 }, shoes: { x: 34, y: 95 } } };
 // one look = one supplier (Evan 13 Dec 2026): SelfShop and ShopBase BD send separate parcels, so a look whose pieces come
 // from both is not made with AI. A product's suppliers = its main + other links (productCosts, Owner / Manager only), else the photo host.
-const SUPPLIERS = [[/selfshop/i, 'SelfShop'], [/shop\s*base/i, 'ShopBase BD']];
+const SUPPLIERS = [[/selfshop/i, 'SelfShop'], [/shop\s*base/i, 'ShopBase BD'], [/mohasagor|dropshipping\.com\.bd/i, 'dropshipping.com.bd']];
 const suppliersOf = (p, costs) => {
   if (!p) return [];
   const c = (costs && costs[String(p.id)]) || {};
@@ -315,7 +315,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
   const makeAi = async () => {
     if (picLocked) return;
     if (form.items.length < 2) { setMsg({ type: 'err', text: 'Pick at least 2 products first.' }); return; }
-    if (mixedSupplier) { setMsg({ type: 'err', text: 'These products come from different suppliers. One look = one supplier (SelfShop or ShopBase BD): remove the others, then ✨ Make with AI.' }); return; }
+    if (mixedSupplier) { setMsg({ type: 'err', text: 'These products come from different suppliers. One look = one supplier (SelfShop, ShopBase BD or dropshipping.com.bd): remove the others, then ✨ Make with AI.' }); return; }
     setBusy('ai'); setMsg(null); setStartedAt(Date.now());
     try {
       const bagAt = form.who === 'women' ? form.items.findIndex((it) => byId[it.id] && lookSlots(byId[it.id]).includes('bag')) : -1;
@@ -414,7 +414,7 @@ export default function ShopTheLookAdmin({ products = [], productCosts = {}, isD
     const women = who === 'women';
     const couple = who === 'couple';
     const plan = couple ? couplePlan() : women ? oneSupplierPlans(womenPlan).map((l, k) => ({ ...l, name: WOMEN_AUTO[k] || l.name })) : oneSupplierPlans(autoPlan);
-    if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) from one supplier (SelfShop or ShopBase BD) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
+    if (!plan.length) { setMsg({ type: 'err', text: couple ? 'Not enough in-stock men\'s outfits (top, pant, shoes) and women\'s outfits (dress + bag) from one supplier (SelfShop, ShopBase BD or dropshipping.com.bd) to make couple looks.' : women ? 'Not enough in-stock dresses (saree / three piece / borka) and bags to make looks.' : 'Not enough in-stock tops, pants and shoes to make looks.' }); return; }
     // every look gets its own name: a name already used (another look or this batch) = the first free name idea
     const usedNames = (looks || []).map((x) => x.name).filter(Boolean);
     plan.forEach((l) => {

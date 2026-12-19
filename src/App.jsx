@@ -939,7 +939,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [currentView, isAdminLoggedIn, cart, checkoutForm.phone, checkoutForm.fullName, shopSlug]);
 
-  // one parcel per supplier (SelfShop / ShopBase BD): each parcel pays its own delivery charge
+  // one parcel per supplier (SelfShop / ShopBase BD / dropshipping.com.bd): each parcel pays its own delivery charge
   const parcels = parcelUnits(cart, productsByIdForParcels);
   const parcelNames = parcels.length > 1 ? parcelGroups(cart, productsByIdForParcels) : [];
   const deliveryCharge = deliveryFee(checkoutForm.deliveryArea, checkoutForm.paymentMethod, subtotal - discount, storeSettings, parcels);
