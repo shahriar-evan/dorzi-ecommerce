@@ -23,6 +23,7 @@
 //   POST /api/plan?action=bkash-check public: is this Send Money TrxID received, unused and enough? (checkout)
 //   POST /api/plan?action=ai-photo    team: a front / side product photo made by Gemini (Admin product form, home page photo)
 //   POST /api/plan?action=supplier    the Owner reads dropshipping.com.bd's product list (Admin > Supplier Import)
+//   POST /api/plan?action=supplier-order  Owner / Manager: send an order to dropshipping.com.bd, read its tracking
 import init from './_plan/init.js';
 import callback from './_plan/callback.js';
 import sync from './_plan/sync.js';
@@ -38,6 +39,7 @@ import removeShop from './_plan/removeshop.js';
 import aiPhoto from './_plan/aiphoto.js';
 import stock from './_plan/stock.js';
 import supplier from './_plan/supplierapi.js';
+import supplierOrder from './_plan/supplierorder.js';
 import chat from './_plan/chat.js';
 import catalog from './_plan/catalog.js';
 import { mediaUpload, mediaDelete } from './_plan/media.js';
@@ -49,7 +51,7 @@ import { bkashSms, bkashCheck } from './_plan/bkashsms.js';
 // 300 s: a Premium (high quality) Shop the Look picture can take 1-3 minutes (Vercel fluid compute allows up to 300 s)
 export const config = { maxDuration: 300 };
 
-const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, page, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, supplier, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead, 'my-order': myOrder, 'bkash-sms': bkashSms, 'bkash-check': bkashCheck };
+const ACTIONS = { init, callback, sync, reminders, 'seller-earnings': sellerEarnings, comp, 'set-plan': setPlan, warn, billing, sitemap, page, 'remove-shop': removeShop, 'ai-photo': aiPhoto, stock, supplier, 'supplier-order': supplierOrder, chat, catalog, 'media-upload': mediaUpload, 'media-delete': mediaDelete, 'courier-check': courierCheck, lead, 'my-order': myOrder, 'bkash-sms': bkashSms, 'bkash-check': bkashCheck };
 
 export default async function handler(req, res) {
   const action = String((req.query && req.query.action) || '');

@@ -170,6 +170,15 @@ export default function AccountView({
       </ul>
       {isOpen(o) && (<>
       <div className="mt-3 pt-5 border-t"><OrderTimeline status={o.status} isDarkMode={isDarkMode} /></div>
+      {/* the courier's own tracking of a parcel (server writes orders.tracking; no supplier name in it) */}
+      {o.tracking && o.status !== 'Cancelled' && (
+        <div className={`mt-4 rounded p-3 text-xs space-y-1 ${isDarkMode ? 'bg-[#0f0f0f]' : 'bg-gray-50'}`}>
+          <p className="font-bold text-sm flex items-center gap-1.5"><Truck size={15} /> {o.tracking.courier ? `Courier: ${o.tracking.courier}` : 'Your parcel'} · {o.tracking.status}</p>
+          {(o.items || []).length > 1 && (o.tracking.items || []).length > 0 && <p className="text-gray-500">{o.tracking.items.join(', ')}</p>}
+          {o.tracking.trackingId && <p>Tracking number: <span className="font-semibold select-all">{o.tracking.trackingId}</span></p>}
+          {/^https:\/\//.test(o.tracking.link || '') && <a href={o.tracking.link} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 px-4 py-2 rounded bg-[#D4AF37] text-black font-bold">Track parcel</a>}
+        </div>
+      )}
       {o.status === 'Delivered' && !o.returned && (
         <ul className="mt-4 text-xs space-y-2">
           {(o.items || []).slice(0, 30).map((it, i) => (

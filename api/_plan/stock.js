@@ -40,7 +40,7 @@ const enc = (v) => {
   if (Array.isArray(v)) return { arrayValue: { values: v.map(enc) } };
   return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };
 };
-const fromDoc = (d) => ({ id: d.name.split('/').pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, val(v)])) });
+export const fromDoc = (d) => ({ id: d.name.split('/').pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, val(v)])) });
 
 async function listAll(token, collection) {
   const out = [];
@@ -55,14 +55,14 @@ async function listAll(token, collection) {
   return out;
 }
 
-async function readOne(token, path) {
+export async function readOne(token, path) {
   const r = await fetch(`${FS}/documents/${path}`, { headers: { Authorization: `Bearer ${token}` } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`Could not read ${path}.`);
   return fromDoc(await r.json());
 }
 
-async function commit(token, writes) {
+export async function commit(token, writes) {
   for (let i = 0; i < writes.length; i += 400) {
     const r = await fetch(`${FS}/documents:commit`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -72,7 +72,7 @@ async function commit(token, writes) {
   }
 }
 const docName = (path) => `${FS.replace('https://firestore.googleapis.com/v1/', '')}/documents/${path}`;
-const patch = (path, data, mustExist = true) => ({
+export const patch = (path, data, mustExist = true) => ({
   update: { name: docName(path), fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, enc(v)])) },
   updateMask: { fieldPaths: Object.keys(data) },
   ...(mustExist ? { currentDocument: { exists: true } } : {}),
