@@ -16,6 +16,7 @@ import { emailOwners, ownerEmails, pushToOwners } from '../_owners.js';
 import { readPlans } from '../_plans.js';
 import { unpaidOrders, cartReminders } from './nudges.js';
 import { purgeOldRemovedShops } from './removeshop.js';
+import { refreshSupplierOrders } from './supplierorder.js';
 import { toMillis, planPrice, basicPrice, basicCharging, orderMarkup, planDays } from '../../src/data/priceCheck.js';
 
 export const config = { maxDuration: 60 };
@@ -177,6 +178,8 @@ export default async function handler(req, res) {
     // shops the Owner removed more than 30 days ago are deleted for good
     let purged = 0;
     try { purged = await purgeOldRemovedShops(token, now); } catch (e) { console.error('purge removed shops', e); }
+    // tracking of the orders sent to dropshipping.com.bd
+    try { await refreshSupplierOrders(token, process.env); } catch (e) { console.error('supplier status', e.message); }
     const plans = await readPlans(token);
     if (!plans.enabled) return res.status(200).json({ sent: 0, reason: 'plans off', cleanup, unpaid, carts, purged });
     let sent = 0;

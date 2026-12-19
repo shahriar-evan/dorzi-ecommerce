@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Img from './Img';
+import SupplierSendBox from './SupplierSendBox';
+import { callSupplierOrder } from '../supplierOrder';
 import { askConfirm, askInput } from './AlertCenter';
 import { ORDER_STATUSES, DELIVERY_AREA_BN, parcelGroups, splitByParcel, toBanglaDigits } from '../data/shopConfig';
 import { requestDelivered, confirmDelivered, rejectDelivered, markDeliveryReceived } from '../orders';
@@ -328,16 +330,36 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
     return searchBits(o).some((v) => String(v || '').toLowerCase().includes(q));
   });
 
+  // ---- dropshipping.com.bd: confirming an order also sends it there (Owner / Manager, SupplierSendBox) ----
+  const [sendReady, setSendReady] = useState({});
+  const onSendReady = (id, r) => setSendReady((m) => (m[id] === r ? m : { ...m, [id]: r }));
+  const fromMohasagor = (o) => showSupplier && supplyInfo(o).groups.some((g) => g.items.some((it) => /dropshipping\.com\.bd\/shop\//i.test(it.link)));
+  const sendBox = (o) => (['Pending', 'Processing', 'Shipped', 'Delivered'].includes(o.status) && fromMohasagor(o) && !isUnpaid(o) && !needsVerify(o)
+    ? <SupplierSendBox order={o} isOwner={isOwner} isDarkMode={isDarkMode} formatPrice={formatPrice} onReady={onSendReady}
+        demo={import.meta.env.DEV ? { order: o, costs: Object.fromEntries((o.items || []).map((it) => [String(it.id), productCosts[String(it.id)] || null])) } : null} />
+    : null);
+  // tracking of sent orders: asked when the Orders page opens, the server asks the supplier at most once an hour
+  useEffect(() => { if (showSupplier && !import.meta.env.DEV) callSupplierOrder('status').catch((e) => console.error('Supplier tracking:', e.message)); }, [showSupplier]);
+  const confirmAndSend = async (o, warning) => {
+    const r = sendReady[o.id];
+    if (!r) { setStatus(o, 'Processing', warning); return; }
+    if (!(await askConfirm(`${warning ? `${warning}\n\n` : ''}Confirm order ${o.orderNumber} and send it to dropshipping.com.bd?\n\nArea: ${r.area}\nDelivery man collects: ${formatPrice(r.collect)}\n\nThis is a real order. They start packing it at once.`))) return;
+    // sent only when the confirm went through (stock was enough)
+    if (await setStatus(o, 'Processing', '')) await r.send();
+  };
+
   const run = async (orderId, fn) => {
     setError('');
     setBusyId(orderId);
-    try { await fn(); } catch (err) { setError(err.code === 'permission-denied' ? 'Permission denied. Make sure the latest Firestore rules are published.' : (err.message || 'Could not update the order.')); }
+    let ok = true;
+    try { await fn(); } catch (err) { ok = false; setError(err.code === 'permission-denied' ? 'Permission denied. Make sure the latest Firestore rules are published.' : (err.message || 'Could not update the order.')); }
     setBusyId(null);
+    return ok;
   };
 
   const setStatus = async (o, status, confirmText) => {
-    if (confirmText && !(await askConfirm(confirmText))) return;
-    run(o.id, async () => {
+    if (confirmText && !(await askConfirm(confirmText))) return false;
+    return run(o.id, async () => {
       const { skipped } = await updateOrderStatus(o.id, status, staff);
       if (skipped && skipped.length) {
         alert('The order was updated, but the stock of these items was NOT changed (they are not in Firestore yet, or the size no longer exists):\n' + skipped.join('\n') + '\nUpdate their stock by hand.');
@@ -776,7 +798,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                             </li>
                           ))}
                         </ul>
-                        {!finished && g.plan && (
+                        {!finished && g.plan && g.key !== 'dropshipping_com_bd' && (
                           <div className="rounded p-2 bg-blue-600/10 text-[11px] leading-relaxed">
                             <p className="font-bold text-blue-600 mb-0.5">On {g.name}'s confirm page:</p>
                             {g.plan.mode === 'full' ? (
@@ -822,6 +844,8 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                 </div>
               );
             })()}
+
+            {sendBox(o)}
 
             {/* history */}
             <div className="text-[11px] text-gray-500 space-y-0.5">
@@ -887,7 +911,7 @@ export default function OrdersPanel({ orders, products = [], productCosts = {}, 
                 <span className="self-center text-[11px] font-semibold text-orange-600">Waiting for the Owner to check the bKash TrxID, then it can be confirmed.</span>
               )}
               {o.status === 'Pending' && !isUnpaid(o) && !needsVerify(o) && (
-                <button disabled={busy} onClick={() => setStatus(o, 'Processing', priceCheck(o).ok ? '' : `The prices in order ${o.orderNumber} do not match the store:\n\n${priceCheck(o).problems.join('\n')}\n\nConfirm it anyway?`)} className={`${btn} bg-green-600 text-white hover:opacity-90`}>Confirm &amp; start processing</button>
+                <button disabled={busy} onClick={() => confirmAndSend(o, priceCheck(o).ok ? '' : `The prices in order ${o.orderNumber} do not match the store:\n\n${priceCheck(o).problems.join('\n')}\n\nConfirm it anyway?`)} className={`${btn} bg-green-600 text-white hover:opacity-90`}>{sendReady[o.id] ? 'Confirm & send to dropshipping.com.bd' : <>Confirm &amp; start processing</>}</button>
               )}
               {o.status === 'Processing' && (
                 <button disabled={busy} onClick={() => setStatus(o, 'Shipped')} className={`${btn} bg-purple-600 text-white hover:opacity-90`}>Mark as shipped</button>

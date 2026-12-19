@@ -5,8 +5,8 @@
 //   SELFSHOP_API_URL, SELFSHOP_API_KEY, SELFSHOP_API_SECRET           SelfShop > Developers API
 //
 // Mohasagor facts (their docs, read 20 Dec 2026): 5 requests a minute, 50 products a page, sale_price = what we pay,
-// price = suggested selling price. POST /order/store makes a REAL order that goes straight to packing (no test mode),
-// so nothing here sends one: buildMohasagorOrder only builds and checks the body.
+// price = suggested selling price. POST /order/store makes a REAL order that goes straight to packing (no test mode):
+// only mohasagorSend does that, called only by api/_plan/supplierorder.js. buildMohasagorOrder only builds and checks the body.
 const MOHASAGOR = 'https://mohasagor.com/api/reseller';
 const SELFSHOP = 'https://api-v1.selfshop.com.bd/api';
 
@@ -102,8 +102,9 @@ export async function mohasagorCities(env) {
 }
 
 // The body for POST /order/store, plus every reason their side would refuse it or hold it for review. Sends nothing.
-export function buildMohasagorOrder(env, { invoiceNo, customer = {}, city, subCityId, items = [], discount = 0, paid = 0, note = '' }) {
-  const shipping = num(city && city.delivery_charge) || 0;
+export function buildMohasagorOrder(env, { invoiceNo, customer = {}, city, subCityId, items = [], shipping: charged, discount = 0, paid = 0, note = '' }) {
+  const regular = num(city && city.delivery_charge) || 0;
+  const shipping = charged === undefined ? regular : num(charged) || 0; // what the customer pays us for delivery
   const goods = items.reduce((n, x) => n + Number(x.price) * Number(x.quantity), 0);
   const problems = [];
   if (!num(env.MOHASAGOR_RESELLER_ID)) problems.push('MOHASAGOR_RESELLER_ID is not set.');
@@ -131,7 +132,7 @@ export function buildMohasagorOrder(env, { invoiceNo, customer = {}, city, subCi
         sub_city_id: subCityId || null,
         note,
         shipping_cost: shipping,
-        regular_shipping_cost: shipping,
+        regular_shipping_cost: regular,
         total: goods + shipping - discount,
         discount,
         paid,
@@ -142,6 +143,42 @@ export function buildMohasagorOrder(env, { invoiceNo, customer = {}, city, subCi
       }],
     },
   };
+}
+
+// { <code>: { available, cost, updatedAt } } (a code they do not know is left out)
+export async function mohasagorPrices(env, codes) {
+  const j = await getJson(`${MOHASAGOR}/product/availability?codes=${codes.slice(0, 100).join(',')}`, mohasagorHeaders(env), 'dropshipping.com.bd');
+  return Object.fromEntries((j.data || []).map((x) => [String(x.product_code), { available: x.available === true && x.in_stock !== false, cost: num(x.your_price), updatedAt: x.updated_at || '' }]));
+}
+
+// The sizes / colours of one product. Their list has no "by code" filter, but updated_since lists the oldest change first,
+// so asking from the product's own updated_at puts it on the first page. null = not found there.
+export async function mohasagorVariants(env, code, updatedAt) {
+  const t = Date.parse(updatedAt);
+  if (!t) return null;
+  const since = new Date(t).toISOString().replace('.000Z', 'Z');
+  const j = await getJson(`${MOHASAGOR}/product?updated_since=${encodeURIComponent(since)}`, mohasagorHeaders(env), 'dropshipping.com.bd');
+  const box = j.products || j.data || [];
+  const p = (Array.isArray(box) ? box : box.data || []).find((x) => String(x.product_code) === String(code));
+  return p ? (p.product_variants || []).map((v) => ({ id: v.variant_id, attribute: String(v.attribute || ''), value: String(v.variant || '').trim() })) : null;
+}
+
+export async function mohasagorStatus(env, ids) {
+  return (await getJson(`${MOHASAGOR}/order/status?invoice_no=${ids.slice(0, 50).join(',')}`, mohasagorHeaders(env), 'dropshipping.com.bd')).data || [];
+}
+
+// Sends ONE order. { orderId, status, review } = made; { rejected, message } = surely not made;
+// { message } = no clear answer (network, timeout, server error): it may exist, so never send it again by itself.
+export async function mohasagorSend(env, body) {
+  let r; let j = null;
+  try {
+    r = await fetch(`${MOHASAGOR}/order/store`, { method: 'POST', headers: { ...mohasagorHeaders(env), Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(45000) });
+    j = await r.json().catch(() => null);
+  } catch (e) { return { message: e.message }; }
+  const row = j && Array.isArray(j.data) ? j.data[0] : null;
+  if (row && row.order_id) return { orderId: String(row.order_id), status: String(row.status || ''), review: String(row.review || '') };
+  const message = String((j && j.message) || `error ${r.status}`).slice(0, 300);
+  return [400, 401, 403, 404, 422, 429].includes(r.status) ? { rejected: true, message } : { message };
 }
 
 // ---------- SelfShop ----------

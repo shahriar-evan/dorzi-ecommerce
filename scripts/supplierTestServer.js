@@ -1,7 +1,8 @@
 // Dev server only (vite `apply: 'serve'`): answers /__supplier/* for supplier-test.html. Never part of a build or deploy.
 // Keys are read from .env.local on this computer; the page only learns whether they are set.
 import { loadEnv } from 'vite';
-import { supplierStatus, mohasagorProducts, mohasagorCities, buildMohasagorOrder, selfshopProducts } from '../api/_plan/supplierapi.js';
+import { supplierStatus, mohasagorProducts, mohasagorCities, buildMohasagorOrder, selfshopProducts, mohasagorPrices, mohasagorVariants } from '../api/_plan/supplierapi.js';
+import { prepare, codeOf } from '../api/_plan/supplierorder.js';
 
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -25,6 +26,35 @@ export default function supplierTestServer() {
     apply: 'serve',
     configureServer(server) {
       // Admin > Supplier Import on localhost (vite has no /api; here only this computer can ask, so no sign-in check)
+      // Orders > dropshipping.com.bd box on localhost: real stock / price / area answers, but SENDING IS PRETENDED here
+      // (mohasagorSend is not even imported). The order comes from the page, because there is no server database.
+      const pretend = new Map();
+      server.middlewares.use('/api/plan', async (req, res, next) => {
+        if (!/[?&]action=supplier-order(&|$)/.test(req.url) || req.method !== 'POST') return next();
+        const send = (status, data) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
+        if (!LOCAL.has(String(req.headers.host || '').replace(/:\d+$/, ''))) return send(403, { error: 'Local only.' });
+        try {
+          const body = await readBody(req);
+          const env = loadEnv('development', server.config.root, ['MOHASAGOR_']);
+          if (pretend.has(body.id)) return send(200, { sent: pretend.get(body.id), test: true });
+          const { order, costs } = body.demo || {};
+          if (!order) return send(400, { error: 'No order.' });
+          const codes = [...new Set((order.items || []).map((it) => codeOf(it, costs)).filter(Boolean))];
+          const cities = await cached('cities', () => mohasagorCities(env));
+          const info = await cached(`p${codes}`, async () => {
+            const out = await mohasagorPrices(env, codes);
+            for (const c of codes) if (out[c]) out[c].variants = await mohasagorVariants(env, c, out[c].updatedAt);
+            return out;
+          });
+          const p = prepare(env, { order, costs, info, cities, cityId: body.cityId, subCityId: body.subCityId });
+          if (body.op === 'send') {
+            if (p.problems.length) return send(409, { error: p.problems.join('\n') });
+            pretend.set(body.id, { state: 'sent', supplierOrder: 'M00000', status: 'approved', review: '', code: 3 });
+            return send(200, { ok: true, orderId: 'M00000', status: 'approved', review: '', test: true });
+          }
+          return send(200, { ...p, body: undefined, cities: cities.map((c) => ({ id: c.city_id, name: c.name.trim(), charge: Number(c.delivery_charge), areas: (c.sub_cities || []).map((s) => [s.sub_city_id, s.name.trim()]) })) });
+        } catch (e) { return send(e.status || 500, { error: e.message }); }
+      });
       server.middlewares.use('/api/plan', async (req, res, next) => {
         if (!/[?&]action=supplier(&|$)/.test(req.url) || req.method !== 'POST') return next();
         const send = (status, data) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };

@@ -44,6 +44,7 @@ const view = (o) => ({
   paymentMethod: o.paymentMethod || '', paymentStatus: o.paymentStatus || '', deliveryArea: o.deliveryArea || '',
   total: Number(o.total) || 0, advancePaid: Number(o.advancePaid) || 0,
   items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((it) => ({ name: clip(it.name, 120), quantity: Number(it.quantity) || 1, size: clip(it.size, 20), color: clip(it.color, 40), category: clip(it.category, 40), image: /^https:\/\//.test(String(it.image || '')) ? clip(it.image, 400) : '' })),
+  tracking: o.tracking ? { status: clip(o.tracking.status, 40), courier: clip(o.tracking.courier, 60), trackingId: clip(o.tracking.trackingId, 80), link: /^https:\/\//.test(String(o.tracking.link || '')) ? clip(o.tracking.link, 400) : '', items: (Array.isArray(o.tracking.items) ? o.tracking.items : []).slice(0, 30).map((x) => clip(x, 160)) } : null,
   history: (Array.isArray(o.history) ? o.history : []).slice(-20).map((h) => ({ status: clip(h && h.status, 60), at: clip(h && h.at, 40) })),
 });
 
